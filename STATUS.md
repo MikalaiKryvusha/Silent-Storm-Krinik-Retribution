@@ -13,7 +13,7 @@
 
 Владелец задал порядок работы по полному ТЗ переноса существующего кода в браузер. `MASTER_PLAN.md`
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
-В фазе 0 закрепили исходники и стенды. Текущая работа — [план 20, карта совместимости](plans/20_epic10_2_compare_controls.md).
+В фазе 0 закрепили исходники и записали карту совместимости. Текущая работа — [план 13, первый модуль за PAL](plans/13_epic12_1_first_pal_module.md).
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
 
 Веб-стенд на `kr_core` проверяет WebGPU, ввод, DPR и тестовую сцену. C1–C10 и K1 прошли при DPR 1 и 2.
@@ -32,8 +32,8 @@ Krinik собирает собственную оболочку и адапте�
 
 | Фаза ТЗ | Состояние | План |
 |---|---|---|
-| 0 — Контрольная база | Ревизии закреплены, открыта карта совместимости | [20](plans/20_epic10_2_compare_controls.md) |
-| 1–2 — PAL и WASM | После контрольной базы | [13](plans/13_epic12_1_first_pal_module.md) |
+| 0 — Контрольная база | Ревизии и карта закреплены | [20](plans/20_DONE_epic10_2_compare_controls.md) |
+| 1–2 — PAL и WASM | Фаза 1 в работе | [13](plans/13_epic12_1_first_pal_module.md) |
 | 3 — NGfx-WebGPU | После WASM-ядра | [15](plans/15_epic14_1_ngfx_contract.md) |
 | 4–5 — Срез и Reconstruction | После первого кадра NGfx | [17](plans/17_epic16_1_reference_scene.md) |
 | 6–7 — Ресурсы и платформы | После принятого среза | [19](plans/19_epic18_1_resources_baseline.md) |
@@ -43,8 +43,8 @@ Krinik собирает собственную оболочку и адапте�
 ## 🤖 Пул автономных задач (без человека и без особого железа)
 
 - [x] [Фаза 0: закрепить ревизии и контрольные среды](plans/11_DONE_epic10_1_pin_sources.md)
-- [ ] [Фаза 0: проверить контрольные сборки и карту совместимости](plans/20_epic10_2_compare_controls.md)
-- [ ] [Фаза 1: staging и первый существующий модуль за PAL](plans/13_epic12_1_first_pal_module.md), после принятия фазы 0
+- [x] [Фаза 0: записать контрольные сборки и карту совместимости](plans/20_DONE_epic10_2_compare_controls.md)
+- [ ] [Фаза 1: staging и первый существующий модуль за PAL](plans/13_epic12_1_first_pal_module.md)
 - [ ] Эпик 03: [инвентаризация координат и сравнение раскладок](plans/04_epic03_1_coordinate_inventory.md)
 - [ ] `.clang-tidy` / `.clang-format` и команда `npm run lint` для проверяемых адаптеров
 
@@ -69,7 +69,7 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Начать с ТЗ, [закреплённой исходной базы](researches/09_port_input_baseline.md) и [операционного плана 20](plans/20_epic10_2_compare_controls.md). Составить карту Jan03 и Reconstruction по `FileIO`, Lua, PAL, `NGfx` и форматам данных.
+3. Начать с ТЗ, [карты совместимости и нативного `.res`-контроля](researches/10_port_compatibility.md) и [операционного плана 13](plans/13_epic12_1_first_pal_module.md). Подготовить staging выбранного модуля и сопоставить результат со штатным инструментом Reconstruction.
 4. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1 и 2. Существующая проверка сохраняется как стенд для адаптеров.
 
