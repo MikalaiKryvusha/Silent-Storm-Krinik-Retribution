@@ -20,6 +20,7 @@
 | Web shell (`web/`) | thin HTML/JS around the WASM module | canvas, resize / devicePixelRatio, HUD DOM; Emscripten owns the input callbacks |
 | Toolchain registry (`tools/toolchain.mjs`) | the one machine-readable list of tool paths | every script imports paths from it; `tools/doctor.mjs` proves them |
 | Standalone FileIO probe (`port/fileio-probe/`) | a standard C++ preamble around five staged upstream translation units | open the authored package through `CFileStream`, deserialize its index with `CStructureSaver`, read one record through `CPackageStream` |
+| Standalone Lua probe (`port/lua-probe/`) | pinned upstream language VM behind a standard trace sink | queue an authored script, execute VM threads, inspect the numeric result or parser diagnostic |
 | Methodology layer (KAIF, `.kaif/`, skills, hooks) | the agent's operating framework | canon documents, rituals, refresh hooks, guards |
 | UI design layer (KUIPS, `design/flow-map/`) | screen flow map outside the code | screens, transitions, states; built and shot by the `kuips` MCP |
 
@@ -45,6 +46,7 @@ scripts ──paths──▶ tools/toolchain.mjs ◀──proves── tools/doc
 - JavaScript is a thin shell: no game rules in JS, no per-draw-call JS↔WASM traffic.
 - A tool path appears in exactly one machine place — `tools/toolchain.mjs`.
 - The standalone FileIO build exposes the stdio read path. Its staging removes the Win32 updater and rejects saved-object teardown, which is outside the package index contract of the fixture.
+- The standalone browser probes instantiate one modular Emscripten program per case. The FileIO case writes its authored bytes to the virtual filesystem before `callMain`. Lua receives the authored script as a command argument.
 
 ## Key decisions embedded in the architecture
 

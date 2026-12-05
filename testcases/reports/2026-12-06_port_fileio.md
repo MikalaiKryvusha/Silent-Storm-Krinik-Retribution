@@ -44,4 +44,4 @@ The independent run twice hit a 5-second first-launch timeout. Direct runs and t
 
 ## 7. Verdict
 
-Pass for the native FileIO phase. The browser and Lua parity gate belongs to [phase 2](../../plans/21_epic12_2_wasm_bringup.md).
+Pass for the native FileIO phase. [Phase 2](../../plans/21_DONE_epic12_2_wasm_bringup.md) records browser and Lua parity.

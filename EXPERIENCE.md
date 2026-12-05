@@ -56,7 +56,7 @@
 > <!-- classes: question-already-answered, guard-not-proven-against-threat, shown-as-link,
 >      claim-before-evidence, owner-decision-not-applied, text-in-agents-world,
 >      etalon-from-dirty-tree, shell-lied, escaping-layer, twins-missed,
->      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close -->
+>      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -73,6 +73,7 @@
 > | `field-dropped-in-rebuild` | a field or section silently lost when an artifact was regenerated |
 > | `source-pin-drift` | a staging receipt depends on mutable checkout or remote config |
 > | `premature-process-input-close` | a subprocess handshake closes stdin before the last expected response |
+> | `vm-work-queued` | a host reads execution state after the VM has only scheduled the work |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -81,6 +82,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0012 · 2026-12-06 · ✅ · #wasm #lua #staging
+class: vm-work-queued
+**Lesson:** In this Lua fork, `lua_dostring` reports parsing and queues execution. Drive `lua_executeThreads` before reading the result. Exercise malformed source with the same exception configuration as the success path.
+**Repro:** `node tools/test-port-lua.mjs` compares real Win32 and Chromium output for values 42 and 48 and parser exit 3.
+**Trigger:** Reusing the pinned VM for an authored script or a later host integration.
+**Not for:** Contemporary Lua APIs whose string execution is synchronous.
+mechanized: tools/test-port-lua.mjs
 
 ### EXP-0011 · 2026-12-06 · ❌→✅ · #mcp #doctor #windows
 class: premature-process-input-close

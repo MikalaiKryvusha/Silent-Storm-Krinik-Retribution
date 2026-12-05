@@ -1,6 +1,6 @@
 # Research 10 — Source compatibility and the first FileIO fixture
 
-> **Created:** 2026-12-06 · **Parent:** `plans/20_DONE_epic10_2_compare_controls.md` · **Status:** Native record read verified 2026-12-06 02:12 +03:00 · **Outbound:** `plans/21_epic12_2_wasm_bringup.md`
+> **Created:** 2026-12-06 · **Parent:** `plans/20_DONE_epic10_2_compare_controls.md` · **Status:** FileIO and Lua verified in Win32 and Chromium 2026-12-06 02:33 +03:00 · **Outbound:** `plans/21_DONE_epic12_2_wasm_bringup.md`
 
 The source identities come from the [pinned baseline](09_port_input_baseline.md). `git diff --stat` between imported Reconstruction `61b033f` and local `37357c5`, limited to `FileIO Script Main`, reports 184 changed files. That comparison measures updates within Reconstruction. The table separately compares the 2003 source and current reference seams.
 
@@ -21,7 +21,7 @@ At 2026-12-06 01:42:15 +03:00 the actual Reconstruction `build/Release/PkgBuilde
 | File entry | ID `67`, 20 bytes, SHA-256 `bb6a02afe8caddb5fdd61be04b094c28ebd066644cca66accf98d440b55fab45` |
 | Package | Signature `0x95938921`, index offset 28, length 76, SHA-256 `e5361fcdd1040e61468158379bbe5edf5465e9940ae32ee6eec58b2576ea1425` |
 
-The staged reader returned the reference ID, payload length and SHA-256 in [native CTest](../testcases/reports/2026-12-06_port_fileio.md). The browser parity gate comes next. The Windows startup control and Android stand availability are recorded in [the source baseline](09_port_input_baseline.md).
+The staged reader returned the reference ID, payload length and SHA-256 in [native CTest](../testcases/reports/2026-12-06_port_fileio.md) and [Chromium](../testcases/reports/2026-12-06_port_wasm.md). The Windows startup control and Android stand availability are recorded in [the source baseline](09_port_input_baseline.md).
 
 ## FileIO read seam
 
@@ -33,3 +33,9 @@ The staged reader returned the reference ID, payload length and SHA-256 in [nati
 | `FileIO/StdAfx.h:13–57`, `Misc/StdAfx.h` | Both preambles pull in MSVC and Windows headers. Keep platform declarations at the staging boundary. The Android approach also separates include-path normalization and platform adapters (see [Android staging inventory](01_source_and_toolchain_recon.md#browser-port-inventory-from-the-android-staging-rules)). |
 
 `CFilesPackage::Open` converts exceptions from file opening and index checking to the same `false` result. The probe needs a file-open check at its boundary to preserve the distinction required by plan 13. The existing stream path still performs record lookup and reading.
+
+## Standalone Lua 4.0 seam
+
+The pinned `Script/l*.cpp` translation units compile as C++ and retain their dependency on `BasicChunk1`, `Streams`, `Cruncher` and `Basic2`. The VM in `Script/ldo.cpp:369–383` queues the parsed chunk on a separate thread. A successful `lua_dostring` therefore needs `lua_executeThreads` (`Script/lapi.cpp:472`) before the host reads a result with `lua_getglobal` and `lua_tonumber`. The parser returns `LUA_ERRSYNTAX` (`Script/lua.h:54`) and writes its diagnostic to `NScript::luaLastError` (`Script/ldo.cpp:409–450`). The Emscripten build needs C++ exceptions enabled for the parse error path.
+
+`Script/StdAfx.h` imports Windows headers. The `lvm.cpp:27,180–181` nil-global warning also uses the engine console. Stage the language VM with a standard preamble and stderr diagnostics. The standalone probe omits runtime registration of `CLuaThread` for save-object serialization (`Script/lstate.cpp:168`). It intentionally runs authored arithmetic and parser cases.

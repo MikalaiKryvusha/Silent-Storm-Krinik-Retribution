@@ -36,7 +36,11 @@
       },
       "port-fileio": {
         "files": ["^port/fileio-probe/.*\\.(?:cpp|h|mjs)$", "^tools/test-port-fileio\\.mjs$"],
-        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-port-fileio\\.mjs\\s*$"]
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-port-fileio\\.mjs(?:\\s+--wasm)?\\s*$"]
+      },
+      "port-wasm": {
+        "files": ["^port/lua-probe/.*\\.(?:cpp|h)$", "^tools/(?:stage-reconstruction|test-port-lua|wasm-probe)\\.mjs$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-port-lua\\.mjs\\s*$"]
       },
       "doctor-mcp": {
         "files": ["^tools/(?:doctor|mcp-probe)\\.mjs$", "^tests/doctor_mcp\\.mjs$"],

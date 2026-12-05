@@ -16,17 +16,17 @@
 
 Владелец задал порядок работы по полному ТЗ переноса существующего кода в браузер. `MASTER_PLAN.md`
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
-В фазе 0 закрепили исходники и записали карту совместимости. В фазе 1 подготовили FileIO и прочитали авторский архив в Win32. Текущая работа — [план 21, FileIO и Lua в браузере](plans/21_epic12_2_wasm_bringup.md).
+В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. Текущая работа — [план 15, граница NGfx и первый вызов](plans/15_epic14_1_ngfx_contract.md).
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
 
 Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32 и Chromium с CRC32 `5506aeb4`.
-Подготовленный FileIO из той же ревизии прочитал 20 байт записи 67 в Win32 и вернул отдельные ошибки для отсутствующего файла и неверной сигнатуры.
-[Прогон zlib](testcases/reports/2026-12-06_port_codec.md) · [Прогон FileIO](testcases/reports/2026-12-06_port_fileio.md)
+Подготовленный FileIO из той же ревизии прочитал 20 байт записи 67 с одинаковым SHA-256 в Win32 и Chromium. Lua 4.0 в обеих средах вернул 42 и 48 на контрольных выражениях и код 3 на ошибочном скрипте.
+[Прогон zlib](testcases/reports/2026-12-06_port_codec.md) · [FileIO и Lua](testcases/reports/2026-12-06_port_wasm.md)
 
 Проверка `doctor` теперь держит stdin открытым до ответа MCP-сервера. Все 17 проверок окружения прошли, Serena вернула 28 инструментов. [Отчёт](testcases/reports/2026-12-06_doctor_mcp.md)
 
 Веб-стенд на `kr_core` проверяет WebGPU, ввод, DPR и тестовую сцену. C1–C10 и K1 прошли при DPR 1 и 2.
-Веха WASM для переноса проверяется вызовом C/C++ и Lua из закреплённого upstream через наш PAL.
+Вызов FileIO и Lua из закреплённой ревизии проверен на отдельных модулях WASM с авторскими входами.
 [Прогон стенда](testcases/reports/2026-12-06_tactical_paths.md) · [Исходная база](researches/08_engine_port_phase_baseline.md)
 
 Reconstruction `37357c5` собран в Win32. С подготовленными шрифтами и текстурами отрисовал `INTERMISSION`
@@ -39,8 +39,8 @@ Krinik собирает собственную оболочку и адапте�
 | Фаза ТЗ | Состояние | План |
 |---|---|---|
 | 0 — Контрольная база | Ревизии и карта закреплены | [20](plans/20_DONE_epic10_2_compare_controls.md) |
-| 1–2 — PAL и WASM | Фаза 1 проверена, открыта фаза 2 | [13](plans/13_DONE_epic12_1_first_pal_module.md) · [21](plans/21_epic12_2_wasm_bringup.md) |
-| 3 — NGfx-WebGPU | После WASM-ядра | [15](plans/15_epic14_1_ngfx_contract.md) |
+| 1–2 — PAL и WASM | Проверены FileIO и Lua | [13](plans/13_DONE_epic12_1_first_pal_module.md) · [21](plans/21_DONE_epic12_2_wasm_bringup.md) |
+| 3 — NGfx-WebGPU | Начали инвентаризацию первого вызова | [15](plans/15_epic14_1_ngfx_contract.md) |
 | 4–5 — Срез и Reconstruction | После первого кадра NGfx | [17](plans/17_epic16_1_reference_scene.md) |
 | 6–7 — Ресурсы и платформы | После принятого среза | [19](plans/19_epic18_1_resources_baseline.md) |
 
@@ -51,7 +51,8 @@ Krinik собирает собственную оболочку и адапте�
 - [x] [Фаза 0: закрепить ревизии и контрольные среды](plans/11_DONE_epic10_1_pin_sources.md)
 - [x] [Фаза 0: записать контрольные сборки и карту совместимости](plans/20_DONE_epic10_2_compare_controls.md)
 - [x] [Фаза 1: staging и первый существующий модуль за PAL](plans/13_DONE_epic12_1_first_pal_module.md)
-- [ ] [Фаза 2: FileIO и Lua 4.0 в Chromium](plans/21_epic12_2_wasm_bringup.md)
+- [x] [Фаза 2: FileIO и Lua 4.0 в Chromium](plans/21_DONE_epic12_2_wasm_bringup.md)
+- [ ] [Фаза 3: проследить вызов NGfx и описать контроль геометрии](plans/15_epic14_1_ngfx_contract.md)
 - [ ] Эпик 03: [инвентаризация координат и сравнение раскладок](plans/04_epic03_1_coordinate_inventory.md)
 - [ ] `.clang-tidy` / `.clang-format` и команда `npm run lint` для проверяемых адаптеров
 
@@ -76,13 +77,13 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Открыть [план 21](plans/21_epic12_2_wasm_bringup.md). Повторить `node tools/test-port-fileio.mjs` и сравнить те же случаи в Chromium. Собрать контрольный запуск Lua 4.0 из закреплённой ревизии.
+3. Открыть [план 15](plans/15_epic14_1_ngfx_contract.md). Проследить первый вызов NGfx от буфера до команды отрисовки и задать авторский контроль для WebGPU. FileIO и Lua повторяются командами `node tools/test-port-fileio.mjs --wasm` и `node tools/test-port-lua.mjs`.
 4. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1 и 2. Существующая проверка сохраняется как стенд для адаптеров.
 
 Черновик `plans/silent-storm-wasm-port-plan.md` находится в локальной рабочей папке. Рабочий план переноса — восемь фаз `MASTER_PLAN.md` и связанные эпики по ТЗ.
 
-KNOWLEDGE: upstream FileIO уже читает через stdio. Staging изолировал заголовки и упаковщик, а Win32 подтвердил чтение записи 67. Команда и границы проверки записаны в [отчёте FileIO](testcases/reports/2026-12-06_port_fileio.md) и [карте совместимости](researches/10_port_compatibility.md).
+KNOWLEDGE: FileIO читает через stdio из виртуальной файловой системы WASM. `lua_dostring` в этой ревизии ставит скрипт в очередь, которую выполняет `lua_executeThreads`. Границы и результаты записаны в [отчёте WASM](testcases/reports/2026-12-06_port_wasm.md) и [карте совместимости](researches/10_port_compatibility.md).
 
 KNOWLEDGE: в Chromium на Windows команда колеса Playwright и полученный страницей DOM deltaY могут
 различаться. Проверка сравнивает ядро с доставленным событием. Команда и наблюдения — в
