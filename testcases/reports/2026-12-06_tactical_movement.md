@@ -41,7 +41,7 @@ Functional run: opened the WASM prototype, clicked and tapped reachable and unre
 
 ## 5. Found
 
-[Bug 05](../../bugs/05_DONE_tap_resize_moves_unit.md) — a held touch could resolve to a different cell after resize. The fixed build preserves the starting AP and passes the subsequent movement sequence.
+- [Bug 05](../../bugs/05_DONE_tap_resize_moves_unit.md) — a held touch could resolve to a different cell after resize. The fixed build preserves the starting AP and passes the subsequent movement sequence.
 
 ## 6. Traces
 
