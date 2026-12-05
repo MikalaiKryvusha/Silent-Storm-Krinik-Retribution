@@ -15,6 +15,10 @@
 Chromium проверены оба направления щипка, отмена жеста и resize. Ядро получает значения для будущей
 камеры. Следующий игровой шаг — тактическая сетка по фазе 2. [Отчёт прогона](testcases/reports/2026-12-05_browser_input.md).
 
+KAIF обновлён до стабильной 2.10. В Codex вход через `$resume`, в Kimi — через `/skill:resume`.
+Хуки Codex зарегистрированы в проекте. Первый живой вызов проверяется в новом доверенном чате после
+одобрения в Settings → Hooks.
+
 | Фаза (`MASTER_PLAN.md`) | Статус | Что там |
 |-------|--------|--------------|
 | 0 — Фундамент | ✅ | KAIF + Kimi ✅, инструменты ✅, двуязычный README ✅ |
@@ -50,7 +54,7 @@ Chromium проверены оба направления щипка, отмен
 
 ## Где продолжить в следующей сессии
 
-1. Запустить `/skill:resume` (не путать с встроенным восстановлением сессий Kimi).
+1. Запустить `$resume` в Codex или `/skill:resume` в Kimi Code.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
 3. Пересобрать веб командой `npm run build:web`. В PowerShell задать `$env:KR_BROWSER_HEADED='1'` и выполнить
    `npm run test:browser`. Эталон при DPR 1 — C1–C6 и K1 из `testcases/TC_browser_input.md`.

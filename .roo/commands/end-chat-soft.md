@@ -17,6 +17,8 @@ or above the project's closing level: `node .kaif/hooks/context-window.mjs --mea
 Run the closing as the skill where the agent system knows it — with hooks running, the context-window gate measures at the call and
 denies an early one; an agent system can withhold the project's hooks and skills from a session (a folder it does not trust), and then
 this step IS the gate. «The window feels full» is not a measurement: a session closed «by the window» at 53 % (KAIF 2.10).
+Once the measured window reaches the closing level, do not take another task in this chat: enter this closure and finish it. A new owner
+message does not clear that obligation while the window remains above the level. Save the handover before automatic compaction. If Codex reaches compaction first, report the failed context control and resume in a new chat from the last saved state.
 
 ## Phase A. The advance order — keep working to a natural cut
 
@@ -38,6 +40,12 @@ Run the steps **in order**, narrate briefly. Don't skip steps. A step fails — 
 human, don't continue blindly.
 
 ### Step 1. Record status & the handover in STATUS.md
+
+**Expedited Codex close at 90%.** Follow this branch as soon as the monitor asks you to expedite, even if an earlier soft-closure step is underway. Run `--begin-handoff` if needed, then save `STATUS.md` and the farewell with the patch tool. Record unfinished testing, work-area notes, and skipped closing checks in `STATUS.md` for the next chat. Run `--handoff` after saving both files. Add `--defer-knowledge` when open work-area checks remain and you have recorded them. Finish this chat after handoff. At 95% follow the forced closing skill.
+
+In Codex, run `node .kaif/hooks/codex-context.mjs --begin-handoff` before writing either handover file (origin: `framework/hooks/`). At 90% expedite this handover and use `node .kaif/hooks/test-after-code.mjs --status` to record outstanding tests and their next checks in `STATUS.md`.
+
+When the project registers work areas, run `node .kaif/hooks/work-area-knowledge.mjs pending --current` before saving the handover. Close each current-session check through its notes or a reasoned repeat, using the hook's session ID if requested.
 
 Update `STATUS.md`:
 - **What was done in this chat** — concrete, tied to bugs/features and files.
@@ -153,6 +161,10 @@ the five steps BEFORE the farewell, never after it — and if a place could not 
 place and its missing retraction command instead of answering `none`.
 
 ## Notes
+
+In Codex, after saving STATUS and the farewell and just before sending the farewell, run
+`node .kaif/hooks/codex-context.mjs --handoff` (origin: `framework/hooks/`). This disarms
+the autonomous loop and identifies this thread to the Stop farewell hook.
 
 - The family in one line: **/skill:pause — the chat continues later; /skill:end-chat-soft — finish properly,
   then say goodbye; /skill:end-chat-force — capture the essentials and say goodbye right now.**

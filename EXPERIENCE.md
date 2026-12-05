@@ -80,6 +80,17 @@
 
 ## Entries
 
+### EXP-0005 · 2026-12-05 · ✅ · #kaif #kimi #context-window
+class: owner-decision-not-applied
+**Context:** Updating the project from the KAIF 2.10 prerelease to the stable release.
+**Tried / did:** Compared the released window hook with the current Kimi configuration and the project's threshold fixtures.
+**Result:** With `auto_compact = false`, Kimi reports the project's cut at 80% and soft closure at 85% of the full window.
+**Lesson:** The same Kimi thresholds land at different token counts depending on whether native compaction is enabled.
+**Repro:** `node .kaif/hooks/context-window.mjs --selftest`.
+**Trigger:** Updating the Kimi window hook or changing its compaction settings.
+**Not for:** Codex, which measures its own current thread.
+mechanized: .kaif/hooks/context-window.mjs --selftest
+
 ### EXP-0004 · 2026-12-05 · ❌→✅ · #browser #windows #input
 class: claim-before-evidence
 **Context:** Checking how the WebAssembly adapter forwards wheel input.

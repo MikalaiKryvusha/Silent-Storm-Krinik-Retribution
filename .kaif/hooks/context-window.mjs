@@ -19,6 +19,9 @@
 // spacing around it (−10 · −5 · +7); a derived step that does not climb above the step before it is dropped. A field session saw a 1M
 // window auto-compact at ≈ 89 % (887 621 tokens, origin #188) — the 92 % step may never come there; a project whose sessions compact
 // earlier sets its own steps. After a compaction the steps re-arm (keptLevels).
+// Kimi addition (bugs/150, decisions №166–167): Kimi steps are 70 · 75 · 80 · 90 % of the compaction point. A soft entry never
+// satisfies force; after force only STATUS/FAREWELL, date and git/commit handover commands pass. PostCompact rearms measurement,
+// but compaction is an incident, not acceptance. A hard auto-compaction prohibition belongs to the engine (`auto_compact = false`).
 // The window size: no hook event carries it (vendor hooks reference); the rule — the project's `.kaif/kaif.json` → `contextWindow.tokens`
 // wins; else `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` → 200 000; else the model of the record: a `[1m]` suffix, or a family the vendor runs
 // with 1M by default (Fable 5 and later, Sonnet 5 and later, Haiku 5.5, Opus 4.7 and later — code.claude.com/docs/en/model-config) →
@@ -28,8 +31,13 @@
 // window is below closePct and without the owner's word in the skill's args (`owner: «<his words asking to close>»`) is denied with the
 // measured share; the agent keeps working. Origin: the source's session 100 closed «by the window» at 53 % by feeling, and a field deployment
 // carried the same gate after closing at 68 % «by the feeling of the limit» (its owner: you closed the chat too early again — fix the hook);
-// nothing to measure (no transcript, no usage) — the gate does not block. It never stops a turn otherwise. Any internal error → exit 0
-// silently. Lines are English: the agent reads them.
+// nothing to measure (no transcript, no usage) — the gate does not block. The Claude branch never stops a turn otherwise; Kimi's repeated
+// closure refusal is the named exception above. Unrelated internal errors → exit 0 silently; a computed closure refusal still goes out if state
+// persistence fails. Lines are English: the agent reads them.
+// [TESTED: 2026-11-23 · bugs/153,154,155,158 hygiene — focused selftests/probes and K8–K10 mutants; live current-session --measure printed tokens;
+//  evidence in the four bug docs. Live overlapping Kimi delivery and post-force shell execution were not run]
+// [TESTED: 2026-11-22 · bugs/150 hygiene only — closureRequirement boundaries, repeated PreToolUse, closure entry, owner-prompt re-arm,
+//  PostCompact reset, forced level; mutants K4/K5 red on exactly their cases; deployed hook green in s14. Live refill after the fix: NOT observed]
 // [TESTED: 2026-11-17 · the gate, `--measure` and `--alive` — hygiene: --selftest all ok, mutants G1–G6 of tools/sandbox/probes/gate-close-mutant.mjs
 //  red on exactly their cases, s14 on the deployed hook; functional: `--measure` and `--alive` LIVE in a session whose hooks the agent system
 //  withheld (54 %, exit 1 · «NOT running … by session id», exit 1); the gate at a live skill call — NOT observed: the origin's folder had no
@@ -54,6 +62,8 @@ const DEPLOYMENT = join('.kaif', 'kaif.json');
 const TAIL_BYTES = 4 * 1024 * 1024;    // the last records of the transcript — the usage of the newest main-thread answer lives there
 const SESSIONS_KEPT = 20;
 export const DEFAULTS = { warnPct: 75, cutPct: 80, closePct: 85, forcePct: 92 };   // decision №161 of the origin
+export const KIMI_DEFAULTS = { warnPct: 70, cutPct: 75, closePct: 80, forcePct: 90 };   // decision №167 of the origin
+export const kimiThresholds = (cfg = {}) => ({ ...KIMI_DEFAULTS, ...cfg });
 const KINDS = ['warn', 'cut', 'close', 'force'];
 // The steps of a project — pure: (thresholds) → [{ kind, at }] climbing. A number the project set is kept as set; a missing one is derived
 // from closePct at the owner's spacing; a derived step at or below the step before it is dropped (a project 70 / 75 — warning 70, closing
@@ -89,15 +99,56 @@ function bigByDefault(model) {
 }
 export const usedOf = (u) => (u ? (Number(u.input_tokens) || 0) + (Number(u.cache_creation_input_tokens) || 0) + (Number(u.cache_read_input_tokens) || 0) : 0);
 export const kimiUsedOf = (u) => (u ? (Number(u.inputOther) || 0) + (Number(u.inputCacheCreation) || 0) + (Number(u.inputCacheRead) || 0) : 0);
+// The session's model is not always known to the hook (Kimi's measured record carries none): then Kimi's own `default_model` (a top-level
+// key, before the first table) names it — without it the window fell to the generic 1 000 000 floor (session 104, a real Kimi wire).
+export function kimiDefaultModel(configText) {
+  const m = /^\s*default_model\s*=\s*"([^"]+)"/m.exec(String(configText).split(/^\[/m)[0]);   // the text before the first table
+  return m ? m[1] : '';
+}
+export function kimiConfiguredWindow(model, configText) {
+  const names = new Set([String(model || ''), String(model || '').split('/').pop()].filter(Boolean));
+  for (const section of String(configText).split(/(?=^\[)/m)) {
+    const header = /^\[models\."([^"]+)"\]/.exec(section);
+    if (!header || ![...names].some((name) => header[1] === name || header[1].endsWith('/' + name))) continue;
+    const m = /^\s*max_context_size\s*=\s*(\d+)\s*$/m.exec(section);
+    if (m) return Number(m[1]);
+  }
+  return null;
+}
 
-// [TESTED: 2026-11-21 15:22 +03:00 · real PostToolUse + fixtures; report testcases/reports/2026-11-21_kimi_context_window.md] Kimi's display count is a record of its own.
+// Kimi compacts the context BY ITSELF before every step once used ≥ ratio · window OR used + reserved ≥ window (agent-core-v2
+// fullCompaction/strategy.ts:18-28, 118-134; the same code in the installed 2.7.2 bundle): ratio = [loop_control] compaction_trigger_ratio
+// (0.5..0.99, default 0.85), reserved = [loop_control] reserved_context_size (default 50 000). The KAIF steps under Kimi are counted against
+// that point, not the whole window — the cut and the soft closure come before stock Kimi's compaction. This hook only reads the
+// trigger; the later hard prohibition (decision №168) belongs to the engine's `auto_compact = false`, not to observation-only PreCompact. Pure: (window, Kimi config text) → the token count where Kimi compacts.
+export const KIMI_COMPACTION = { ratio: 0.85, reserved: 50000 };
+export function kimiCompactionPoint(win, configText = '') {
+  const lc = String(configText).split(/(?=^\[)/m).find((s) => /^\[loop_control\]\s*$/m.test(s.split('\n')[0])) || '';
+  // With native compaction disabled, the configured steps measure the full Kimi window.
+  if (/^\s*auto_compact\s*=\s*false\s*(?:#.*)?$/m.test(lc)) return win;
+  const num = (k) => { const m = new RegExp(`^\\s*${k}\\s*=\\s*([0-9._]+)\\s*(?:#.*)?$`, 'm').exec(lc); return m ? Number(m[1].replaceAll('_', '')) : null; };
+  const r = num('compaction_trigger_ratio'), res = num('reserved_context_size');
+  const ratio = r !== null && r >= 0.5 && r <= 0.99 ? r : KIMI_COMPACTION.ratio;
+  const reserved = res !== null && res >= 0 ? res : KIMI_COMPACTION.reserved;
+  let point = Math.floor(win * ratio);
+  if (reserved > 0 && reserved < win) point = Math.min(point, win - reserved);
+  return point;
+}
+
+function kimiWindowLine(line, point, full) {
+  if (point === full) return line;
+  return line.replace('the window is', `the room before Kimi's own compaction (it compacts at ${point} of ${full} tokens) is`);
+}
+
+// [NOT-TESTED: 2026-11-21 15:22 +03:00 the script was proven by events fed to it directly (s14); Kimi itself never ran its PostToolUse entry —
+//  the fragment's matcher was «*» (bugs/145); the live run is plans/143 KA9] Kimi's display count is a record of its own.
 export function lastKimiContext(text) {
   const lines = String(text).split('\n');
   for (let i = lines.length - 1; i >= 0; i--) {
     if (!/token_counting\.measured|usage\.record|context\.apply_compaction/.test(lines[i])) continue;
     try {
       const r = JSON.parse(lines[i]);
-      if (r.agentId !== 'main') continue;
+      if (r.agentId !== undefined && r.agentId !== 'main') continue;
       if (r.type === 'context.apply_compaction') return null;
       if (r.type === 'token_counting.measured' && Number(r.tokens) > 0) return { used: Number(r.tokens), model: '' };
       if (r.type === 'usage.record' && kimiUsedOf(r.usage) > 0) return { used: kimiUsedOf(r.usage), model: String(r.model || '') };
@@ -118,6 +169,42 @@ export function kimiWireOf(id, home = process.env.KIMI_CODE_HOME || join(homedir
     }
   } catch { /* no Kimi session store */ }
   return '';
+}
+
+// A hand command may lack the agent's session id (observed in Kimi's VS Code tools): use the newest session of THIS project,
+// never a newer-looking record of the other agent system. The output names this fallback; simultaneous chats remain ambiguous.
+export function latestKimiSession(root, home = process.env.KIMI_CODE_HOME || join(homedir(), '.kimi-code')) {
+  const base = join(home, 'sessions'), same = (a, b) => {
+    const x = resolve(a), y = resolve(b);
+    return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y;
+  };
+  let found = null;
+  try {
+    for (const workdir of readdirSync(base)) {
+      for (const id of readdirSync(join(base, workdir))) {
+        const dir = join(base, workdir, id), wire = join(dir, 'agents', 'main', 'wire.jsonl'), state = readJson(join(dir, 'state.json'));
+        if (!state || !state.cwd || !same(projectRoot(state.cwd), root) || !existsSync(wire)) continue;
+        const mtimeMs = statSync(wire).mtimeMs;
+        if (!found || mtimeMs > found.mtimeMs || (mtimeMs === found.mtimeMs && id > found.id)) found = { id, path: wire, mtimeMs };
+      }
+    }
+  } catch { /* no Kimi session store */ }
+  return found;
+}
+function kimiFallbackId(root, home) {
+  const marker = readJson(join(root, DEPLOYMENT)) || {};
+  if (!Array.isArray(marker.agents) || !marker.agents.includes('kimi-code')) return '';
+  const k = latestKimiSession(root, home);
+  if (!k) return '';
+  const t = transcriptOf(root);
+  return !t || k.mtimeMs >= statSync(t.path).mtimeMs ? k.id : '';
+}
+// With no system id, a newer Claude transcript must not become evidence for an existing Kimi session. Claude-only projects keep their route.
+function kimiFallbackConflict(root, home) {
+  const marker = readJson(join(root, DEPLOYMENT)) || {};
+  if (!Array.isArray(marker.agents) || !marker.agents.includes('kimi-code')) return null;
+  const k = latestKimiSession(root, home), t = transcriptOf(root);
+  return k && t && k.mtimeMs < statSync(t.path).mtimeMs ? { kimi: k.id, claude: t.id } : null;
 }
 
 // The newest main-thread assistant record with usage, from the transcript's tail.
@@ -142,10 +229,10 @@ export const LINES = {
     'work in hand to a logical cut — finish the current step, run it, commit it green; take no new heavy task.' +
     (atOf(L, 'close') ? ` The soft closure comes at ${atOf(L, 'close')} %.` : ''),
   close: (pct, used, win, L) => `KAIF context: the window is ${pct} % full (${used} of ${win} tokens). The step of ${atOf(L, 'close')} %: start ` +
-    'the soft closure now — /skill:end-chat-soft; first finish the current work to its logical cut if it is not there. Never a forced closure at this step.',
+    'the soft closure now — /end-chat-soft; first finish the current work to its logical cut if it is not there. Never a forced closure at this step.',
   force: (pct, used, win, L) => `KAIF context: the window is ${pct} % full (${used} of ${win} tokens). The step of ${atOf(L, 'force')} %: if ` +
     'the soft closure is running — finish it quickly, the essentials first (STATUS.md, the farewell, commit and push); if it is not — ' +
-    'start /skill:end-chat-force now.',
+    'start /end-chat-force now.',
 };
 // Judge of session 97 (finding 4): Claude Code fires this hook on a SUBAGENT's tool calls too, under the parent's session and transcript.
 // Observed live (origin session 97, a temporary logging hook): a subagent's event carries `agent_id` and `agent_type`, the main thread's
@@ -170,7 +257,7 @@ export function decide(used, win, cfg, said = []) {
 // The closing gate — pure: (event, used, window, thresholds) → the hook's deny answer or null. A closing skill below closePct passes only
 // with the owner's own words in its args; a subagent never closes the chat, so its calls are not judged.
 export const OWNER_WORD = /owner:\s*[«"“][^»"”]+[»"”]/;
-export function closeGate(ev, used, win, cfg = {}) {
+export function closingCall(ev) {
   if (!ev || ev.hook_event_name !== 'PreToolUse' || ev.tool_name !== 'Skill' || fromSubagent(ev)) return null;
   const ti = ev.tool_input || {};
   // the name as Claude Code runs it (judge of session 101): it trims the name and drops a leading «/», a plugin or folder prefix ends at «:» —
@@ -178,13 +265,47 @@ export function closeGate(ev, used, win, cfg = {}) {
   // up and would not run such a skill (re-judge, N1); the gate still reads them as args — the safe direction, nothing passes by them
   const [name, ...rest] = String(ti.skill || ti.name || '').trim().replace(/^\/+/, '').split(/\s+/);
   const m = /^(?:[^\s:]+:)?end-chat-(soft|force)$/.exec(name || '');
-  if (!m || OWNER_WORD.test(`${ti.args || ''} ${rest.join(' ')}`) || !(used > 0) || !(win > 0)) return null;
+  return m ? { kind: m[1], args: `${ti.args || ''} ${rest.join(' ')}` } : null;
+}
+export function closeGate(ev, used, win, cfg = {}) {
+  const call = closingCall(ev);
+  if (!call || OWNER_WORD.test(call.args) || !(used > 0) || !(win > 0)) return null;
   const closePct = Number(cfg.closePct) > 0 ? Number(cfg.closePct) : DEFAULTS.closePct;
   const pct = Math.floor((used / win) * 100);
   if (pct >= closePct) return null;
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason:
     `KAIF context: the window is ${pct} % full (${used} of ${win} tokens) — below the closing level ${closePct} %: it is too early to close ` +
     `the chat by the window; keep working. Closing at the owner's word — pass his words verbatim in the skill's args: owner: «<his words>».` } };
+}
+
+// bugs/150: a one-time order is not a closure contour. Above the threshold ordinary work is refused on EVERY Kimi PreToolUse until the
+// matching closing skill is entered; a new owner prompt re-arms the requirement, and only PostCompact clears it for the same chat.
+export function closureRequirement(used, win, cfg = {}) {
+  if (!(used > 0) || !(win > 0)) return null;
+  const pct = Math.floor((used / win) * 100), L = levelsOf(cfg);
+  if (pct >= atOf(L, 'force')) return 'force';
+  if (pct >= atOf(L, 'close')) return 'soft';
+  return null;
+}
+export const closureSatisfied = (required, closing) => required === 'force' ? closing === 'force' : required === 'soft' ? Boolean(closing) : true;
+const FORCE_FILES = new Set(['status.md', 'farewell_message_from_the_previous_chat.md']);
+export function forceClosureTool(ev) {
+  if (!ev || ev.hook_event_name !== 'PreToolUse') return false;
+  const input = ev.tool_input || {};
+  if (['Read', 'Write', 'Edit'].includes(ev.tool_name)) {
+    return FORCE_FILES.has(basename(String(input.path || '').replaceAll('\\', '/')).toLowerCase());
+  }
+  if (ev.tool_name !== 'Bash') return false;
+  const raw = String(input.command || '');
+  if (!raw.trim() || /[\x00-\x1F\x7F;&|`$<>]/.test(raw)) return false;
+  const command = raw.trim();
+  return /^(?:git status(?: --short)?|git diff(?: --cached)?(?: --stat)?|git log(?: --oneline -[1-9]\d*)?|git (?:add|commit|push)(?: .+)?|git pull --rebase|node tools\/commit\.mjs(?: .+)?|date(?: .+)?)$/.test(command);
+}
+export const FORCE_WORK_REFUSAL = 'KAIF force closure: only STATUS.md, FAREWELL_MESSAGE_FROM_THE_PREVIOUS_CHAT.md, date and the git/commit commands of the handover are allowed. Ordinary work is refused; finish /skill:end-chat-force now.';
+export function closureDemand(kind, used, win, cfg = {}) {
+  const L = levelsOf(cfg), pct = Math.floor((used / win) * 100), lineKind = kind === 'soft' ? 'close' : kind;
+  return LINES[lineKind](pct, used, win, L).replaceAll('/end-chat-soft', '/skill:end-chat-soft').replaceAll('/end-chat-force', '/skill:end-chat-force') +
+    ' Ordinary work is refused until this closing skill is entered; after entering it, finish the closure and take no new task.';
 }
 
 // The agent's own measurement (session 101, bugs/138): an agent system may withhold the project's hooks and skills from a session (Claude Code
@@ -243,6 +364,34 @@ function tailOf(p) {
     return buf.toString('utf8');
   } finally { closeSync(fd); }
 }
+// bugs/155: mkdir is the cross-process mutex; each writer owns a pid-unique temp. A stale lock cannot disable refusals:
+// its owner falls back to an unsaved decision, and the caller still emits any computed denial.
+// [TESTED: 2026-11-23 · hygiene only — direct-event overlap/persistence/retention probe, evidence bugs/155; live Kimi overlap not observed]
+const STATE_LOCK_TIMEOUT = 2000, STATE_LOCK_STALE = 10000, STATE_LOCK_POLL = 20;
+function acquireStateLock(root) {
+  const lock = join(root, STATE) + '.lock';
+  mkdirSync(dirname(lock), { recursive: true });
+  const until = Date.now() + STATE_LOCK_TIMEOUT;
+  while (Date.now() < until) {
+    try {
+      mkdirSync(lock);
+      return () => { try { rmSync(lock, { recursive: true, force: true }); } catch { /* another cleanup already removed it */ } };
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > STATE_LOCK_STALE) rmSync(lock, { recursive: true, force: true });
+      } catch { /* the owner released it, or another waiter is collecting it */ }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, STATE_LOCK_POLL);
+    }
+  }
+  return null;
+}
+function writeContextState(root, kept) {
+  const p = join(root, STATE), tmp = `${p}.${process.pid}.tmp`;
+  mkdirSync(dirname(p), { recursive: true });
+  try { writeFileSync(tmp, JSON.stringify(kept)); renameSync(tmp, p); }
+  finally { try { rmSync(tmp, { force: true }); } catch { /* a failed rename leaves nothing durable to clean */ } }
+}
 
 if (process.argv[2] === '--selftest') {
   let bad = 0; const ok = (c, n) => { if (!c) { bad++; console.log('  x ' + n); } else console.log('  v ' + n); };
@@ -257,13 +406,16 @@ if (process.argv[2] === '--selftest') {
   ok(u && u.level === 80 && u.kind === 'cut' && /logical cut/.test(u.line) && /no new heavy task/.test(u.line) && !/end-chat/.test(u.line)
     && /soft closure comes at 85 %/.test(u.line), '80 % — bring the work to a logical cut, no closing skill yet (№161)');
   const c = decide(851000, LARGE, cfg, [75, 80]);
-  ok(c && c.level === 85 && c.kind === 'close' && /logical cut/.test(c.line) && /\/skill:end-chat-soft/.test(c.line) && /Never a forced/.test(c.line),
-    '85 % — start /skill:end-chat-soft, the work finished to its cut first (№161)');
+  ok(c && c.level === 85 && c.kind === 'close' && /logical cut/.test(c.line) && /\/end-chat-soft/.test(c.line) && /Never a forced/.test(c.line),
+    '85 % — start /end-chat-soft, the work finished to its cut first (№161)');
   const f = decide(921000, LARGE, cfg, [75, 80, 85]);
-  ok(f && f.level === 92 && f.kind === 'force' && /finish it quickly/.test(f.line) && /\/skill:end-chat-force/.test(f.line)
-    && decide(950000, LARGE, cfg, [75, 80, 85, 92]) === null, '92 % — finish the soft closure quickly or start /skill:end-chat-force; then silence (№161)');
+  ok(f && f.level === 92 && f.kind === 'force' && /finish it quickly/.test(f.line) && /\/end-chat-force/.test(f.line)
+    && decide(950000, LARGE, cfg, [75, 80, 85, 92]) === null, '92 % — finish the soft closure quickly or start /end-chat-force; then silence (№161)');
   ok(kimiUsedOf({ inputOther: 1243, inputCacheRead: 302080, inputCacheCreation: 0, output: 1542 }) === 303323,
     'Kimi usage = inputOther + inputCacheCreation + inputCacheRead; output is not counted');
+  ok(kimiConfiguredWindow('kimi-code/k3.1-pro', '[models."kimi-code/k3.1-pro"]\nmax_context_size = 1048576\n') === 1048576
+    && kimiConfiguredWindow('k3', '[models."kimi-code/k3"]\nmax_context_size = 262144\n') === 262144,
+    'Kimi window: max_context_size is read for the full alias or its model name');
   { const j = decide(860000, LARGE, cfg, []), old = decide(860000, LARGE, cfg, [80, 85]);
     ok(j && j.level === 85 && j.kind === 'close' && j.levels.join() === '75,80,85' && old === null,
       'a jump 50 % → 86 % says ONE line, the highest step, and marks the lower said; a state of the 80 / 85 edition says nothing lower'); }
@@ -349,6 +501,55 @@ if (process.argv[2] === '--selftest') {
     const lu = lastKimiContext([usage, measured].join('\n'));
     ok(lu && lu.used === 891655 && lastKimiContext([usage, measured, compacted].join('\n')) === null,
       'Kimi: token_counting.measured wins; records before a compaction are stale');
+    // bugs/153: both real main-wire shapes occur in the field; an explicit non-main id is still rejected.
+    const newUsage = JSON.stringify({ type: 'usage.record', model: 'kimi-code/k3.1-pro', usage: { inputOther: 5486, inputCacheRead: 633066, inputCacheCreation: 0 } });
+    const newMeasured = JSON.stringify({ type: 'token_counting.measured', tokens: 638552 });
+    const nonMain = JSON.stringify({ type: 'token_counting.measured', agentId: 'agent-7', tokens: 999999 });
+    const newCompacted = JSON.stringify({ type: 'context.apply_compaction', tokensAfter: 23531 });
+    const oldShape = lastKimiContext([usage, measured].join('\n')), newShape = lastKimiContext([newUsage, newMeasured, nonMain].join('\n'));
+    ok(oldShape && oldShape.used === 891655 && newShape && newShape.used === 638552
+      && lastKimiContext([newUsage, newMeasured, newCompacted].join('\n')) === null,
+      'Kimi main-wire shapes (bugs/153): old agentId=main and new absent id count; explicit non-main is skipped and absent-id compaction invalidates');
+    // bugs/154: the post-force shell contour accepts whole handover commands only, including its prescribed rebase recovery.
+    const forceBash = (command) => forceClosureTool({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
+    const forceAllowed = ['git status', 'git status --short', 'git diff --cached --stat', 'git log --oneline -1',
+      'git add STATUS.md', 'git commit -m "wip: handover"', 'git push', 'node tools/commit.mjs "wip: handover"',
+      "date '+%Y-%m-%d %H:%M %z'", 'git pull --rebase'];
+    const forceDenied = ['git status --short\nnode tools/build-framework.mjs', 'git status --short\rgit push',
+      'git status --short-extra', ['git status --short', 'git push'].join(' && '), 'git status --short$(node tools/build-framework.mjs)',
+      'git status --short`node tools/build-framework.mjs`', 'git pull', 'git pull --rebase --autostash', 'git merge main',
+      'node tools/build-framework.mjs', 'node tools/commit.mjs.evil', 'git push origin main\nnode tools/build-framework.mjs',
+      'git status --short\n', '\ngit status --short', 'git status --short\r', '\tgit status', 'git status\u0000 --short'];
+    ok(forceAllowed.every(forceBash), 'post-force Bash handover (bugs/154): complete existing commands and exact git pull --rebase pass');
+    ok(forceDenied.every((command) => !forceBash(command)),
+      'post-force Bash refusals (bugs/154): CR/LF/control syntax, prefix suffixes, generic pull/merge/build and substitutions fail');
+
+    // Kimi's own compaction point (№164, D1): 0.85 · window or window − 50 000, whichever is lower; [loop_control] moves it
+    ok(kimiCompactionPoint(1048576, '') === 891289 && kimiCompactionPoint(262144, '') === 212144
+      && kimiCompactionPoint(1048576, '[loop_control]\ncompaction_trigger_ratio = 0.95\n') === 996147
+      && kimiCompactionPoint(1048576, '[loop_control]\nreserved_context_size = 0\n') === 891289
+      && kimiCompactionPoint(1048576, '[models."x"]\nreserved_context_size = 900000\n') === 891289,
+      'Kimi compaction point: min(0.85 · W, W − 50 000); compaction_trigger_ratio and reserved_context_size are read from [loop_control] only');
+    const fullWindow = 1048576;
+    const pointWithoutCompaction = kimiCompactionPoint(fullWindow, '[loop_control]\nauto_compact = false # local Kimi config\n');
+    const projectLevels = { warnPct: 75, cutPct: 80, closePct: 85, forcePct: 92 };
+    const belowSoft = decide(Math.ceil(fullWindow * 0.80), pointWithoutCompaction, projectLevels);
+    const atSoft = decide(Math.ceil(fullWindow * 0.85), pointWithoutCompaction, projectLevels);
+    ok(pointWithoutCompaction === fullWindow && belowSoft?.kind === 'cut' && atSoft?.kind === 'close'
+      && kimiWindowLine(atSoft.line, pointWithoutCompaction, fullWindow).includes('the window is 85 % full'),
+      'Kimi with native compaction disabled: project thresholds use the full window');
+    { const cfgK = 'default_model = "kimi-code/k3.1-pro"\n\n[models."kimi-code/k3.1-pro"]\nmax_context_size = 1048576\n';
+      ok(kimiDefaultModel(cfgK) === 'kimi-code/k3.1-pro' && kimiConfiguredWindow(kimiDefaultModel(cfgK), cfgK) === 1048576
+        && kimiDefaultModel('[models."x"]\ndefault_model = "y"\n') === '',
+        'Kimi window without a known model: default_model (top level only) names it — 1 048 576, not the generic floor'); }
+    { const good = '[thinking]\neffort = "high"\n\n[[hooks]]\nevent = "PostToolUse"\ncommand = "node .kaif/hooks/context-window.mjs --kimi"\n',
+        star = good + '\n[[hooks]]\nevent = "PostToolUse"\nmatcher = "*"\ncommand = "node .kaif/hooks/knowledge-moment.mjs --kimi"\n'
+          + '\n[[hooks]]\nevent = "Notification"\nmatcher = "*"\ncommand = "terminal-notifier"\n';
+      const a = kimiWiring(good), b = kimiWiring(star), c = kimiWiring('[[hooks]]\nevent = "Stop"\ncommand = "node other.mjs"\n');
+      ok(a.wired && a.star === 0 && b.wired && b.star === 1 && !c.wired,
+        `Kimi wiring (KA4): the window hook found in config.toml; a KAIF entry with matcher "*" counted, the owner's own entry not — ${JSON.stringify({ a, b, c })}`);
+      const d = kimiWiring('[[hooks]]\nevent = "PostToolUse"\ncommand = "node \\"C:/Users/o/.kimi-code/kaif/kimi-hook.mjs\\" context-window.mjs --kimi"\n');
+      ok(d.wired, `Kimi wiring (KA2): an entry routed through the dispatcher kimi-hook.mjs counts as the window hook — ${JSON.stringify(d)}`); }
 
     const dir = mkdtempSync(join(tmpdir(), 'kaif-cw-kimi-'));
     try {
@@ -356,25 +557,133 @@ if (process.argv[2] === '--selftest') {
       mkdirSync(join(root, '.kaif'), { recursive: true });
       writeFileSync(join(root, DEPLOYMENT), JSON.stringify({ contextWindow: { tokens: 1048576 } }));
       const tp = join(home, 'sessions', 'wd_test', 'session_live', 'agents', 'main', 'wire.jsonl');
-      mkdirSync(dirname(tp), { recursive: true }); writeFileSync(tp, usage + '\n' + measured + '\n');
-      const run = (event) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--kimi'], {
-        input: JSON.stringify({ hook_event_name: event, session_id: 'session_live', cwd: root }),
+      const at = (n) => JSON.stringify({ type: 'token_counting.measured', agentId: 'main', tokens: n });
+      mkdirSync(dirname(tp), { recursive: true }); writeFileSync(tp, usage + '\n' + at(760000) + '\n');
+      const run = (event, extra = {}) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--kimi'], {
+        input: JSON.stringify({ hook_event_name: event, session_id: 'session_live', cwd: root, ...extra }),
         env: { ...process.env, KIMI_CODE_HOME: home }, encoding: 'utf8', timeout: 20000 });
-      const first = run('PostToolUse'), repeat = run('PostToolUse');
-      ok(first.status === 0 && /85 % full \(891655 of 1048576 tokens\)/.test(first.stdout)
-        && /\/skill:end-chat-soft/.test(first.stdout) && repeat.stdout === '',
-      'Kimi PostToolUse: 85 % starts the soft closure during the turn and speaks only once');
-      writeFileSync(tp, usage + '\n' + measured + '\n' + compacted + '\n');
-      const post = run('PostCompact'), stale = run('PostToolUse');
-      writeFileSync(tp, usage + '\n' + measured + '\n' + compacted + '\n'
-        + JSON.stringify({ type: 'token_counting.measured', agentId: 'main', tokens: 840000 }) + '\n');
-      const refilled = run('PostToolUse');
-      ok(post.stdout === '' && stale.stdout === '' && /80 % full \(840000 of 1048576 tokens\)/.test(refilled.stdout),
-        `Kimi PostCompact: old usage stays silent; a fresh 80 % measurement rearms the cut step — ${JSON.stringify({ post: post.stdout, stale: stale.stdout, refilled: refilled.stdout })}`);
+      const kThresholds = kimiThresholds();
+      ok(levelsOf(kThresholds).map((l) => l.at).join() === '70,75,80,90'
+        && decide(623902, 891289, kThresholds) === null && decide(623903, 891289, kThresholds).kind === 'warn'
+        && decide(668466, 891289, kThresholds, [70]) === null && decide(668467, 891289, kThresholds, [70]).kind === 'cut'
+        && decide(713031, 891289, kThresholds, [70, 75]) === null && decide(713032, 891289, kThresholds, [70, 75]).kind === 'close'
+        && decide(802160, 891289, kThresholds, [70, 75, 80]) === null && decide(802161, 891289, kThresholds, [70, 75, 80]).kind === 'force',
+        'Kimi steps (№167): 70 / 75 / 80 / 90 %; minimum tokens 623903 / 668467 / 713032 / 802161, one token below stays below');
+      ok(closureRequirement(713031, 891289, kThresholds) === null && closureRequirement(713032, 891289, kThresholds) === 'soft'
+        && closureRequirement(802160, 891289, kThresholds) === 'soft' && closureRequirement(802161, 891289, kThresholds) === 'force'
+        && closureSatisfied('soft', 'soft') && closureSatisfied('soft', 'force') && !closureSatisfied('force', 'soft') && closureSatisfied('force', 'force'),
+        'Kimi closure requirement: close 80 %, force 90 %; a soft entry never satisfies force');
+      // 760 000 of Kimi's point 891 289 = 85 % — the soft closure, found on PostToolUse (whose text reaches nobody in Kimi)
+      const post = run('PostToolUse'), pre = run('PreToolUse', { tool_name: 'Read' }), again = run('PreToolUse', { tool_name: 'Read' });
+      ok(post.status === 0 && post.stdout === '' && pre.status === 2 && /\/skill:end-chat-soft/.test(pre.stderr)
+        && /85 % full \(760000 of 891289 tokens\)/.test(pre.stderr) && /The step of 80 %/.test(pre.stderr)
+        && again.status === 2 && /Ordinary work is refused/.test(again.stderr),
+      `Kimi closure latch at 85 %: every ordinary PreToolUse is refused until the soft closure is entered — ${JSON.stringify({ post: post.stdout, pre: pre.stderr.slice(0, 200), again: again.stderr.slice(0, 200) })}`);
+      const enter = run('PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'end-chat-soft' } });
+      const closureWork = run('PreToolUse', { tool_name: 'Read' });
+      ok(enter.status === 0 && closureWork.status === 0,
+        'Kimi closure latch: entering end-chat-soft opens the tools of the closure itself');
+      const newPrompt = run('UserPromptSubmit', { prompt: 'resume\nnew work' });
+      const rearmed = run('PreToolUse', { tool_name: 'Read' });
+      ok(newPrompt.status === 0 && /\/skill:end-chat-soft/.test(newPrompt.stdout) && rearmed.status === 2,
+        'Kimi closure latch: a new owner prompt re-arms an unfinished closure instead of allowing new work');
+      run('PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'end-chat-soft' } });
+      writeFileSync(tp, usage + '\n' + at(760000) + '\n' + compacted + '\n');
+      const pc = run('PostCompact'), stale = run('PostToolUse'), quiet = run('PreToolUse', { tool_name: 'Read' });
+      writeFileSync(tp, usage + '\n' + at(760000) + '\n' + compacted + '\n' + at(670000) + '\n');
+      const refill = run('PostToolUse'), prompt = run('UserPromptSubmit', { prompt: 'go on' });
+      ok(pc.stdout === '' && stale.stdout === '' && quiet.status === 0 && refill.stdout === ''
+        && /75 % full \(670000 of 891289 tokens\)/.test(prompt.stdout) && /logical cut/.test(prompt.stdout) && /soft closure comes at 80 %/.test(prompt.stdout),
+        `Kimi after a compaction: old counts and the closure latch stay cleared; a fresh 75 % of the point waits and is said on the next prompt — ${JSON.stringify({ pc: pc.stdout, stale: stale.stdout, prompt: prompt.stdout.slice(0, 200) })}`);
+      const stop = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--kimi'], {
+        input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'session_stop', cwd: root, usage: { inputOther: 760000, inputCacheRead: 0, inputCacheCreation: 0 } }),
+        env: { ...process.env, KIMI_CODE_HOME: home }, encoding: 'utf8', timeout: 20000 });
+      ok(stop.status === 2 && /\/skill:end-chat-soft/.test(stop.stderr), 'Kimi Stop at 85 % of the point: exit 2 — a continuation turn with the soft closure');
+      const forceUsage = { inputOther: 825330, inputCacheRead: 0, inputCacheCreation: 0 };
+      const softUsage = { inputOther: 760000, inputCacheRead: 0, inputCacheCreation: 0 };
+      const softEscalation = run('PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'end-chat-soft' }, usage: softUsage, session_id: 'session_escalate' });
+      const escalation = run('PreToolUse', { tool_name: 'Read', usage: forceUsage, session_id: 'session_escalate' });
+      const wrongSoft = run('PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'end-chat-soft' }, usage: forceUsage, session_id: 'session_escalate' });
+      const forceEscalation = run('PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'end-chat-force' }, usage: forceUsage, session_id: 'session_escalate' });
+      ok(softEscalation.status === 0 && escalation.status === 2 && /\/skill:end-chat-force/.test(escalation.stderr)
+        && wrongSoft.status === 2 && forceEscalation.status === 0,
+        'Kimi soft-to-force escalation: a prior soft entry and another soft call do not open ordinary work at 92 %');
+      const forceStop = run('Stop', { session_id: 'session_force', usage: forceUsage });
+      const forcePre = run('PreToolUse', { tool_name: 'Read', usage: forceUsage, session_id: 'session_force' });
+      const forceEnter = run('PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'end-chat-force' }, usage: forceUsage, session_id: 'session_force' });
+      const statusRead = run('PreToolUse', { tool_name: 'Read', tool_input: { path: 'STATUS.md' }, usage: forceUsage, session_id: 'session_force' });
+      const ordinaryRead = run('PreToolUse', { tool_name: 'Read', tool_input: { path: 'README.md' }, usage: forceUsage, session_id: 'session_force' });
+      const gitStatus = run('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'git status --short' }, usage: forceUsage, session_id: 'session_force' });
+      const rebase = run('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'git pull --rebase' }, usage: forceUsage, session_id: 'session_force' });
+      const multiline = run('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'git status --short\nnode tools/build-framework.mjs' }, usage: forceUsage, session_id: 'session_force' });
+      const build = run('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'node tools/build-framework.mjs' }, usage: forceUsage, session_id: 'session_force' });
+      ok(forceStop.status === 2 && /\/skill:end-chat-force/.test(forceStop.stderr) && forcePre.status === 2 && forceEnter.status === 0,
+        'Kimi closure latch at 92 %: Stop and ordinary work require end-chat-force; entering it passes');
+      ok(statusRead.status === 0 && gitStatus.status === 0 && rebase.status === 0 && ordinaryRead.status === 2 && multiline.status === 2 && build.status === 2
+        && /only STATUS\.md/.test(ordinaryRead.stderr) && /Ordinary work is refused/.test(build.stderr),
+        'Kimi post-force contour: STATUS, git handover and exact rebase pass; README, multiline shell and build are refused');
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
   console.log(bad ? `selftest: ${bad} FAIL` : 'selftest: all ok');
   process.exit(bad ? 1 : 0);
+}
+
+// Kimi (plans/143 KA4 of the origin): use KIMI_CODE_SESSION_ID where the command environment carries it; the VS Code tool environment was
+// observed without it, so the newest session of this project is the named fallback (bugs/147). Kimi's hooks are wired in the user-level
+// ~/.kimi-code/config.toml, never in .claude/settings.json — `--alive` and `--measure` judge Kimi by Kimi's files.
+// Pure: (config text) → { wired, star } — is the window hook wired, and how many KAIF entries carry the matcher Kimi never fires (bugs/145).
+// [TESTED: 2026-11-21 · selftest case «Kimi wiring (KA4)»; functional — `--alive` / `--measure` with KIMI_CODE_SESSION_ID of two REAL Kimi
+//  sessions of the origin on the owner's machine: the recorded one exit 0, the unrecorded one exit 1 with Kimi's action; --measure read the
+//  real wire (447 025 tokens); report testcases/reports/2026-11-21_ki-ka1-ka3-kimi-hooks-and-window.md]
+export function kimiWiring(configText) {
+  const entries = String(configText).split(/^\[\[hooks\]\][ \t]*\r?$/m).slice(1).map((e) => e.split(/^\[/m)[0]);
+  const ours = entries.filter((e) => /\.kaif[\\/]hooks[\\/]|kimi-hook\.mjs/.test(e));   // a hand merge, or `wire-hooks --kimi` (the dispatcher, KA2)
+  return { wired: ours.some((e) => /context-window\.mjs/.test(e) && /^\s*event\s*=\s*"(?:PostToolUse|UserPromptSubmit|Stop)"/m.test(e)),
+    star: ours.filter((e) => /^\s*matcher\s*=\s*"\*"/m.test(e)).length };
+}
+const kimiIds = (sid) => [...new Set([sid, sid.startsWith('session_') ? sid.slice(8) : `session_${sid}`])];
+const handRoot = process.env.CLAUDE_PROJECT_DIR || projectRoot(process.cwd());
+if (process.env.CODEX_THREAD_ID && !process.argv[3] && !process.env.KIMI_CODE_SESSION_ID && !process.env.CLAUDE_CODE_SESSION_ID &&
+    ['--alive', '--measure'].includes(process.argv[2])) {
+  await import('./codex-context.mjs');
+  process.exit(process.exitCode ?? 0);
+}
+const handKimiHome = process.env.KIMI_CODE_HOME || join(homedir(), '.kimi-code');
+const handKimiId = process.env.KIMI_CODE_SESSION_ID || (!process.env.CLAUDE_CODE_SESSION_ID && ['--alive', '--measure'].includes(process.argv[2]) ? kimiFallbackId(handRoot, handKimiHome) : '');
+const handKimiBy = process.env.KIMI_CODE_SESSION_ID ? 'session id' : 'the newest Kimi session of the project';
+const handConflict = !process.env.KIMI_CODE_SESSION_ID && !process.env.CLAUDE_CODE_SESSION_ID && !handKimiId && ['--alive', '--measure'].includes(process.argv[2])
+  ? kimiFallbackConflict(handRoot, handKimiHome) : null;
+if (handConflict) {
+  console.log(`KAIF session: ambiguous without an agent session id — Kimi ${handConflict.kimi} is older than Claude ${handConflict.claude}; ` +
+    'neither is evidence for the current session. Set KIMI_CODE_SESSION_ID (Kimi) or CLAUDE_CODE_SESSION_ID (Claude), or use the newest session.');
+  process.exit(2);
+}
+if (handKimiId && (process.argv[2] === '--alive' || process.argv[2] === '--measure')) {
+  const sid = handKimiId, root = handRoot, home = handKimiHome;
+  let configText = '';
+  try { configText = readFileSync(join(home, 'config.toml'), 'utf8'); } catch { /* no Kimi config */ }
+  const marker = readJson(join(root, DEPLOYMENT)) || {};
+  const cw = (marker.contextWindow && typeof marker.contextWindow === 'object') ? marker.contextWindow : {};
+  if (process.argv[2] === '--alive') {
+    if (marker.hooks === 'off') { console.log('KAIF hooks: off by the owner\'s word (.kaif/kaif.json "hooks": "off") — nothing to judge.'); process.exit(2); }
+    const w = kimiWiring(configText);
+    if (!w.wired) { console.log(`KAIF hooks: the context-window hook is not wired in ${join(home, 'config.toml')} (Kimi) — nothing to judge.`); process.exit(2); }
+    if (w.star) console.log(`KAIF hooks: ${w.star} KAIF hook entr${w.star === 1 ? 'y' : 'ies'} in Kimi's config carr${w.star === 1 ? 'ies' : 'y'} matcher "*" — Kimi never fires ${w.star === 1 ? 'it' : 'them'} (bugs/145); remove the matcher line.`);
+    const st = readJson(join(root, STATE)) || {}, id = kimiIds(sid).find((k) => st[k]);
+    if (id) { console.log(`KAIF hooks: running in this Kimi session (${id}) — the context-window hook recorded it at ${st[id].at} (session by ${handKimiBy}).`); process.exit(0); }
+    console.log(`KAIF hooks: NOT running in this Kimi session (${sid}) — wired in ${join(home, 'config.toml')}, yet no hook recorded the session (session by ${handKimiBy}). ` +
+      'Kimi reads hooks when a session starts: run /reload or start a new session; `kimi doctor config` names an entry that drops the whole hooks section.');
+    process.exit(1);
+  }
+  const tp = kimiIds(sid).map((k) => kimiWireOf(k)).find(Boolean) || '';
+  const lu = tp ? lastKimiContext(tailOf(tp)) : null;
+  if (!lu) { console.log(`KAIF context: nothing to measure (no Kimi wire for session ${sid}) — the window cannot close the chat; only the owner's word can.`); process.exit(2); }
+  const st = (readJson(join(root, STATE)) || {})[kimiIds(sid).find((k) => (readJson(join(root, STATE)) || {})[k]) || ''] || {};
+  const full = windowOf({ tokens: cw.tokens || kimiConfiguredWindow(st.model || lu.model || kimiDefaultModel(configText), configText), seen: lu.used });
+  const point = kimiCompactionPoint(full, configText);
+  const m = measureLine(lu.used, point, kimiThresholds(cw));
+  console.log(`${kimiWindowLine(m.line, point, full)} (Kimi wire: ${tp}; session by ${handKimiBy})`);
+  process.exit(m.may ? 0 : 1);
 }
 
 if (process.argv[2] === '--alive') {   // never reads stdin: a hand command, not an event
@@ -407,6 +716,7 @@ if (process.argv[2] === '--measure') {
   process.exit(m.may ? 0 : 1);
 }
 
+let releaseState = null, kimiExit = 0;
 if (process.argv[2] === '--kimi') {
   try {
     const ev = JSON.parse(readFileSync(0, 'utf8').replace(/^\uFEFF/, '') || '{}');
@@ -415,33 +725,70 @@ if (process.argv[2] === '--kimi') {
     if (!existsSync(join(root, DEPLOYMENT))) process.exit(0);
     const marker = readJson(join(root, DEPLOYMENT)) || {};
     const cw = (marker.contextWindow && typeof marker.contextWindow === 'object') ? marker.contextWindow : {};
-    const id = ev.session_id, all = readJson(join(root, STATE)) || {};
+    const cfg = kimiThresholds(cw), id = ev.session_id;
+    let locked = false;
+    try { releaseState = acquireStateLock(root); locked = Boolean(releaseState); } catch { /* compute from the last durable state; do not write without the lock */ }
+    const all = readJson(join(root, STATE)) || {};
     const st = all[id] || { said: [], seen: 0 };
-    if (ev.hook_event_name === 'PostCompact') { st.said = []; st.seen = 0; }
+    if (typeof ev.model === 'string' && ev.model) st.model = ev.model;
+    const evn = ev.hook_event_name;
+    if (evn === 'PostCompact') { st.said = []; st.seen = 0; delete st.pending; delete st.closing; }
+    if (evn === 'UserPromptSubmit') delete st.closing;
     const direct = kimiUsedOf(ev.usage);
     const tp = kimiWireOf(id);
     const observed = tp ? lastKimiContext(tailOf(tp)) : null;
-    const measured = ev.hook_event_name === 'PostCompact' ? 0 : direct || (observed ? observed.used : 0);
+    const measured = evn === 'PostCompact' ? 0 : direct || (observed ? observed.used : 0);
     const used = measured || st.seen || 0;
-    const win = windowOf({ tokens: cw.tokens, seen: Math.max(st.seen || 0, used) });
-    const gate = closeGate(ev, used, win, cw);
-    if (gate) { process.stdout.write(JSON.stringify(gate)); process.exit(0); }
-    let d = null;
-    if (measured > 0 && ev.hook_event_name !== 'PreToolUse') {
-      st.seen = Math.max(st.seen || 0, measured);
-      st.said = keptLevels(measured, win, st.said || []);
-      d = decide(measured, win, cw, st.said);
-      if (d) st.said = [...new Set([...st.said, ...d.levels])];
+    let configured = null, configText = '';
+    try {
+      const configHome = process.env.KIMI_CODE_HOME || join(homedir(), '.kimi-code');
+      configText = readFileSync(join(configHome, 'config.toml'), 'utf8');
+      configured = kimiConfiguredWindow(st.model || kimiDefaultModel(configText), configText);
+    } catch { /* no readable Kimi config — the generic floor and Kimi's default trigger apply */ }
+    const full = windowOf({ tokens: cw.tokens || configured, seen: Math.max(st.seen || 0, used) });
+    const win = kimiCompactionPoint(full, configText);   // the steps count up to Kimi's own compaction (№164, D1)
+    const gate = closeGate(ev, used, win, cfg);
+    if (gate) process.stdout.write(JSON.stringify(gate));
+    else {
+      let d = null;
+      if (measured > 0 && evn !== 'PreToolUse') {
+        st.seen = Math.max(st.seen || 0, measured);
+        st.said = keptLevels(measured, win, st.said || []);
+        d = decide(measured, win, cfg, st.said);
+        if (d) {
+          d = { ...d, line: kimiWindowLine(d.line, win, full)
+            .replaceAll('/end-chat-soft', '/skill:end-chat-soft').replaceAll('/end-chat-force', '/skill:end-chat-force') };
+          st.said = [...new Set([...st.said, ...d.levels])];
+        }
+      }
+      const required = closureRequirement(used, win, cfg), closing = closingCall(ev);
+      if (closing && (!required || closureSatisfied(required, closing.kind))) { st.closing = closing.kind; delete st.pending; }
+      const demand = required && !closureSatisfied(required, st.closing) ? closureDemand(required, used, win, cfg) : '';
+      const forceRestriction = st.closing === 'force' && evn === 'PreToolUse' && !closing && !forceClosureTool(ev);
+      // Delivery (researches/50 §6): Kimi gives the model a hook's text on UserPromptSubmit only, and a PreToolUse or Stop block carries its
+      // reason into the context; PostToolUse, PostCompact and a Stop that does not block reach nobody. A step found there waits as `pending`.
+      // Above a closing level the refusal is NOT one-time (bugs/150): every ordinary call gets it until the closing skill is entered.
+      const stopBlocks = evn === 'Stop' && (demand || (d && (d.kind === 'close' || d.kind === 'force')));
+      if (d && evn !== 'UserPromptSubmit' && !stopBlocks && !demand) st.pending = d.line;
+      if (stopBlocks || (d && evn === 'UserPromptSubmit') || demand) delete st.pending;
+      let say = evn === 'UserPromptSubmit' ? demand || (d ? d.line : '') : '';
+      let block = evn === 'Stop' ? demand || (stopBlocks ? d.line : '') : '';
+      if (!d && !demand && st.pending && evn === 'UserPromptSubmit') { say = st.pending; delete st.pending; }
+      if (forceRestriction) block = FORCE_WORK_REFUSAL;
+      else if (demand && evn === 'PreToolUse') block = demand;
+      else if (!d && st.pending && evn === 'PreToolUse') { block = `${st.pending} (KAIF delivered this before your tool call; the call was not run — repeat it after you have read this.)`; delete st.pending; }
+      all[id] = { ...st, at: new Date().toISOString() };
+      const ids = Object.keys(all).sort((a, b) => String(all[b].at).localeCompare(String(all[a].at))).slice(0, SESSIONS_KEPT);
+      const kept = {}; for (const k of ids) kept[k] = all[k];
+      if (locked) {
+        try { writeContextState(root, kept); } catch { /* persistence must not swallow a computed refusal */ }
+      }
+      if (block) { console.error(block); kimiExit = 2; }
+      if (say) process.stdout.write(say);
     }
-    all[id] = { ...st, at: new Date().toISOString() };
-    const ids = Object.keys(all).sort((a, b) => String(all[b].at).localeCompare(String(all[a].at))).slice(0, SESSIONS_KEPT);
-    const kept = {}; for (const k of ids) kept[k] = all[k];
-    const p = join(root, STATE); mkdirSync(dirname(p), { recursive: true });
-    writeFileSync(p + '.tmp', JSON.stringify(kept)); renameSync(p + '.tmp', p);
-    if (d && (d.kind === 'close' || d.kind === 'force') && ev.hook_event_name === 'Stop') { console.error(d.line); process.exit(2); }
-    if (d) process.stdout.write(d.line);
   } catch { /* a hook never breaks the session */ }
-  process.exit(0);
+  finally { if (releaseState) releaseState(); }
+  process.exit(kimiExit);
 }
 
 try {
@@ -474,8 +821,7 @@ try {
     all[id] = { ...st, at: new Date().toISOString() };
     const ids = Object.keys(all).sort((a, b) => String(all[b].at).localeCompare(String(all[a].at))).slice(0, SESSIONS_KEPT);
     const kept = {}; for (const k of ids) kept[k] = all[k];
-    const p = join(root, STATE); mkdirSync(dirname(p), { recursive: true });
-    writeFileSync(p + '.tmp', JSON.stringify(kept)); renameSync(p + '.tmp', p);
+    writeContextState(root, kept);
     if (d) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: ev.hook_event_name, additionalContext: d.line } }));
   }
 } catch { /* a hook never breaks the session */ }

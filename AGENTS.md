@@ -2,7 +2,11 @@
 
 This project is KAIF-wrapped and uses Superpowers. Before every task read `AGENT_GUIDE.md` (the canon) and `STATUS.md` (current state); think per `PHILOSOPHY.md`; write requirements per `REQUIREMENTS_FRAMEWORK.md`; test per `TESTING_FRAMEWORK.md`; debug per `BUG_FIXING_FRAMEWORK.md`; execute tasks per the fable loop (`/skill:fable-method`, `/skill:fable-judge`).
 
-Invoke every relevant project or Superpowers skill before acting on the task. Project skills live in `.agents/skills/`; Superpowers skills come from the enabled `superpowers` Kimi plugin. Do not substitute a remembered skill for its current file.
+Invoke every relevant project or Superpowers skill before acting on the task. The source for project skills is `.kaif/skills-canonical/`. Codex loads `.agents/skills/` and Kimi loads `.kimi-code/skills/`. Superpowers skills come from the enabled `superpowers` Kimi plugin. Do not substitute a remembered skill for its current file.
+
+## Codex entry
+
+- Start a fresh Codex chat with `$resume`. Review the project's registrations in Codex Settings → Hooks and check that the new chat receives a hook event.
 
 ## Kimi Code conventions
 

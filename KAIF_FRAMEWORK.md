@@ -38,7 +38,7 @@ KAIF (Krinik AI Framework) — **устойчивый к потере конте
 | `STATUS.md` | Живое состояние — обновляется после каждой значимой задачи. |
 | `PROJECT_STRUCTURE_EXTERNAL_MAP.md` / `PROJECT_ARCHITECTURE_INTERNAL_MAP.md` | Внешняя и внутренняя карты. |
 | `plans/ ideas/ bugs/ researches/ interviews/ homeworks/ reports/` | Директории знаний (в каждой свой README). |
-| `.agents/skills/` | Нативные скилы Kimi Code (`/skill:resume`, `/skill:pause`, циклы, …); канонический источник синхронизируется механизмом KAIF. |
+| `.kaif/skills-canonical/` | Единый источник навыков. Команда `node .kaif/kaif-core.mjs sync` обновляет копии для клиентов, в том числе `.agents/skills/` для Codex и `.kimi-code/skills/` для Kimi Code. |
 | `.kimi-code/mcp.json` | Проектные MCP-серверы KUIPS и REA для Kimi Code. |
 | `.kaif/kaif.json` | Маркер развёртывания: версия, сфера, агент, трекинг. |
 
@@ -46,14 +46,14 @@ KAIF (Krinik AI Framework) — **устойчивый к потере конте
 
 | Поле | Значение |
 |------|----------|
-| **Версия KAIF** | `2.9` — предрелиз 2.10 (дерево исходников `e8d580590713`, в маркере `"prerelease": "2.10"`) |
+| **Версия KAIF** | `2.10` — Confronted KAIF, стабильный выпуск от 2026-12-05 (дерево исходников `8575a2b46fc8`) |
 | **Инъекция выполнена** | `2026-11-21` |
 | **Как прошла инъекция** | механическая распаковка загрузчиком из локальной сборки `D:\work\ai_sandbox\KAIF\dist` (`--source`, код 0), затем адаптация по `KAIF_ADAPTATION_TASK.md`; папка не была git-репозиторием — `git init` поверх истории `origin/main` |
 | **Сфера** | `programming` |
-| **Агентские системы** | `claude-code · codex · grok-build · cline · zoo-code` |
+| **Агентские системы** | `claude-code · codex · kimi-code · grok-build · cline · zoo-code` |
 | **Рабочий язык** | `ru` |
 | **Трекинг** | `origin` — `https://github.com/MikalaiKryvusha/KAIF` |
-| **Хуки** | 16 хуков освежения подключены в `.claude/settings.json` (`wire-hooks`) |
+| **Хуки** | 16 регистраций в `.claude/settings.json` и 18 в `.codex/hooks.json`. Codex загружает хуки после одобрения в Settings → Hooks. Kimi вызывает проектные хуки через диспетчер из пользовательского конфига. |
 
 ## Жизнь с KAIF (жизненный цикл)
 

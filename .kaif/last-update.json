@@ -1,0 +1,78 @@
+{
+  "from": "2.9",
+  "to": "2.10",
+  "route": "bootstrap",
+  "counters": {
+    "replaced": 13,
+    "mergedModules": 7,
+    "added": 8,
+    "kept": 97,
+    "adopted": 43
+  },
+  "classified": true,
+  "verdicts": {},
+  "divergedModules": {
+    "AGENT_GUIDE.md": [
+      "### Context refresh — the re-read rule and its witness",
+      "### Task execution discipline — the fable loop",
+      "## Project identity (CANON — use these, don't invent)",
+      "## Git workflow"
+    ],
+    ".kaif/skills-canonical/autoloop/SKILL.md": [
+      "## 🔁 Self-invoke and self-restart (the agent starts itself)"
+    ],
+    ".kaif/skills-canonical/end-chat-force/SKILL.md": [
+      "## Step 1. The handover — only what must not be lost",
+      "## Step 2. Commit and push",
+      "## What this skill refuses to skip",
+      "# /end-chat-force — the urgent closure: save what must not be lost, and go"
+    ],
+    ".kaif/skills-canonical/end-chat-soft/SKILL.md": [
+      "### Step 1. Record status & the handover in STATUS.md",
+      "## Notes"
+    ],
+    ".kaif/skills-canonical/fable-judge/SKILL.md": [
+      "## Default mode: judge the work"
+    ],
+    ".kaif/skills-canonical/fable-loop/SKILL.md": [
+      "<preamble>",
+      "# The Fable Loop"
+    ],
+    ".kaif/skills-canonical/help-kaif/SKILL.md": [
+      "## Framing (important)"
+    ],
+    ".kaif/skills-canonical/kaif-fork/SKILL.md": [
+      "## Procedure"
+    ],
+    ".kaif/skills-canonical/kaif-remove/SKILL.md": [
+      "## Procedure"
+    ],
+    ".kaif/skills-canonical/kaif-update/SKILL.md": [
+      "## Procedure",
+      "# /kaif-update — respectful migration update from origin"
+    ],
+    ".kaif/skills-canonical/refresh-context/SKILL.md": [
+      "## What to do"
+    ],
+    ".kaif/skills-canonical/resume/SKILL.md": [
+      "## Step 1. Read ALL the canon documents of the KAIF framework (in parallel)",
+      "## Step 1b. Run the owner's queue — a command with an exit condition, not a wish",
+      "# /resume — pick up where we left off",
+      "## Step 0. The chat's FIRST `/resume` — read the previous chat's farewell"
+    ],
+    ".kaif/hooks/README.md": [
+      "## Other agent systems"
+    ]
+  },
+  "newModules": {
+    ".kaif/hooks/README.md": [
+      "### Codex installation and update",
+      "### Work-area knowledge"
+    ]
+  },
+  "translatedFiles": [],
+  "date": "2026-12-05T23:47:33+03:00",
+  "core": "9a69aed38aeea67bef87b74b5400ad502481ec2d39f0fd8416f9b229e709ae9e",
+  "judgeVerdict": "VERIFIED WITH CAVEATS - Stable KAIF 2.10, project and owner data preserved, mirror and hook checks reproduced. Fresh client trust and live hook delivery were not observed.",
+  "verifiedAt": "2026-12-05T23:53:38+03:00"
+}

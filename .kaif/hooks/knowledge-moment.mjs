@@ -110,15 +110,20 @@ export function docsLookup(root, read = (p) => (existsSync(p) ? readFileSync(p, 
 }
 
 // The decision — pure: (event, the session's state, root, exists, lookup) → { line | null, state }.
-export function decide(ev, st, root, exists = existsSync, lookup = docsLookup(root)) {
-  const s = { weight: st.weight || 0, notes: Array.isArray(st.notes) ? st.notes.slice() : [], code: Array.isArray(st.code) ? st.code.slice() : [] };
+export function decide(ev, st, root, exists = existsSync, lookup = docsLookup(root), registered = false) {
+  const s = { weight: st.weight || 0, notes: Array.isArray(st.notes) ? st.notes.slice() : [], code: Array.isArray(st.code) ? st.code.slice() : [],
+    pendingLines: Array.isArray(st.pendingLines) ? st.pendingLines.slice() : [] };
   const name = ev.hook_event_name;
   if (name === 'UserPromptSubmit') {
     if (NOT_THE_OWNER.test(String(ev.prompt || ''))) return { line: null, state: s };
     s.weight = 0; return { line: LINES.owner, state: s };
   }
-  if (name === 'PostToolUseFailure') { s.weight = 0; return { line: LINES.failure, state: s }; }
+  if (name === 'PostToolUseFailure' || (name === 'PostToolUse' && (ev.tool_response?.isError === true ||
+      (Number.isInteger(ev.tool_response?.exit_code) && ev.tool_response.exit_code !== 0)))) {
+    s.weight = 0; return { line: LINES.failure, state: s };
+  }
   if (name !== 'PostToolUse') return { line: null, state: s };
+  if (registered) return { line: null, state: s };
   const tool = String(ev.tool_name || ''), file = pathOf(ev.tool_input);
   if (TOUCH_TOOLS.has(tool) && file) {
     const rel = relative(root, resolve(root, file)).split(sep).join('/');
@@ -207,11 +212,27 @@ try {
   // judge of session 97, finding 4: a subagent's tool call is not the main agent's moment — silence, the state untouched
   if (fromSubagent(ev)) process.exit(0);
   const root = process.env.CLAUDE_PROJECT_DIR || projectRoot(ev.cwd);
+  const kimi = process.argv.includes('--kimi') || process.argv.includes('kimi');
+  if (kimi && !existsSync(join(root, '.kaif', 'kaif.json'))) process.exit(0);
   const id = String(ev.session_id || 'no-session');
   const all = readState(root);
-  const { line, state } = decide(ev, all[id] || {}, root);
+  let registered = false;
+  if (!kimi && ev.hook_event_name === 'PostToolUse' && process.argv.length <= 2 &&
+      existsSync(new URL('./work-area-knowledge.mjs', import.meta.url))) {
+    try { registered = (await import('./work-area-knowledge.mjs')).registeredOperation(root, ev); }
+    catch { /* the component hints can still run when no valid area was registered */ }
+  }
+  let { line, state } = decide(ev, all[id] || {}, root, undefined, undefined, registered);
+  if (kimi && ev.hook_event_name !== 'UserPromptSubmit' && line) {
+    state.pendingLines = [...(state.pendingLines || []), line];
+    line = null;
+  }
+  if (kimi && ev.hook_event_name === 'UserPromptSubmit' && state.pendingLines?.length) {
+    line = [...state.pendingLines, ...(line ? [line] : [])].join('\n');
+    state.pendingLines = [];
+  }
   all[id] = { ...state, at: new Date().toISOString() };
   writeState(root, all);
-  if (line) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: ev.hook_event_name, additionalContext: line } }));
+  if (line) process.stdout.write(kimi ? line : JSON.stringify({ hookSpecificOutput: { hookEventName: ev.hook_event_name, additionalContext: line } }));
 } catch { /* a hook never breaks the session */ }
 process.exit(0);

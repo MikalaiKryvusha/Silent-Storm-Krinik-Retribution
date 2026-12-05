@@ -12,8 +12,20 @@ closure that loses the essentials is not fast, it is destructive. Three steps, m
 **Who closes:** the owner's word (his words verbatim in the skill's args, `owner: «…»`) or a window MEASURED at or above the closing level
 — `node .kaif/hooks/context-window.mjs --measure` exits 0 (1 — too early, keep working · 2 — nothing to measure: then only the owner's word
 closes) — never «the window feels full»; with hooks running, the context-window gate measures at the skill's call too.
+At the measured forced level, enter this skill instead of continuing ordinary work. A new owner message does not clear an unfinished
+closure while the window remains above the level. Save the handover before automatic compaction. If Codex reaches compaction first, report the failed context control and resume in a new chat from the last saved state. In forced closure, perform only the handover.
+
+For a window-triggered force closure in Codex, check `node .kaif/hooks/codex-context.mjs --measure-force`
+(origin: `framework/hooks/`). Exit 0 means the thread reached 95%. At 85% start soft closure and
+at 90% expedite it. An explicit urgent closure order from the owner still applies at any level.
 
 ## Step 1. The handover — only what must not be lost
+
+In Codex, run `node .kaif/hooks/codex-context.mjs --begin-handoff` before writing either handover file (origin: `framework/hooks/`).
+
+Run `node .kaif/hooks/test-after-code.mjs --status` if the testing hook is installed (origin: `framework/hooks/`). Record every outstanding file and its next check in `STATUS.md`. Leave the stored debt for the next chat.
+
+When work areas are registered, run `node .kaif/hooks/work-area-knowledge.mjs pending --current` and copy the full lines for open checks into `STATUS.md`. Include their next action.
 
 Update `STATUS.md`, tersely:
 
@@ -37,6 +49,8 @@ move) instead of finishing it — naming survives, rushing corrupts.
 
 ## Step 2. Commit and push
 
+In Claude Code, after recording open checks in `STATUS.md`, run `node .kaif/hooks/work-area-knowledge.mjs defer` with the session ID shown by the hook. Do this before the Git handoff commands.
+
 Commit through the project's staging gate and push:
 
 Use `git status --short`, then `git add` only the intended paths by name, inspect `git diff --cached --stat`,
@@ -56,6 +70,11 @@ Write that line into `FAREWELL_MESSAGE_FROM_THE_PREVIOUS_CHAT.md` at the project
 print it: the Stop hook `stop-farewell-capture.mjs` only repeats the write, and in a session whose hooks do not run nothing else does.
 
 ## What this skill refuses to skip
+
+In Codex, after saving STATUS and the farewell and just before sending the farewell, run
+`node .kaif/hooks/codex-context.mjs --handoff` (origin: `framework/hooks/`). This disarms
+the autonomous loop and identifies this thread to the Stop farewell hook.
+For open work-area checks already recorded in `STATUS.md`, add `--defer-knowledge` to that command.
 
 - **The handover.** No closure without Step 1 — that is the one thing force mode exists to protect.
 - **The staging gate.** A sweeping add that grabs the owner's stray files is not faster, it is a

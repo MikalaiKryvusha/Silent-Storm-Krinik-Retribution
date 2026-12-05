@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 
 const args = process.argv.slice(2);
 const fix = args.includes('--fix');
-const root = args.find((arg) => !arg.startsWith('--')) || '.agents/skills';
+const root = args.find((arg) => !arg.startsWith('--')) || '.kimi-code/skills';
 
 function skillNames(base) {
   return readdirSync(base, { withFileTypes: true })
@@ -26,9 +26,8 @@ function normalize(text, names) {
   return out
     .replace(/^trigger:[^\r\n]*\r?\n/m, '')
     .replace(/^Co-Authored-By: Claude[^\r\n]*\r?\n?/m, '')
-    .replaceAll('.claude/skills/', '.agents/skills/')
-    .replaceAll('CLAUDE.md', 'AGENTS.md')
-    .replaceAll('Claude Code', 'Kimi Code');
+    .replaceAll('.claude/skills/', '.kimi-code/skills/')
+    .replaceAll('CLAUDE.md', 'AGENTS.md');
 }
 
 function inspect(file, text, names) {
@@ -47,7 +46,7 @@ function inspect(file, text, names) {
     issues.push('description body is empty');
   }
   if (/^trigger:/m.test(frontmatter)) issues.push('legacy trigger field; use name/description/whenToUse');
-  if (/CLAUDE\.md|\.claude\/skills\/|Claude Code|Co-Authored-By: Claude/.test(text)) {
+  if (/CLAUDE\.md|\.claude\/skills\/|^Co-Authored-By: Claude/m.test(text)) {
     issues.push('Claude-specific reference remains');
   }
   for (const skill of names) {

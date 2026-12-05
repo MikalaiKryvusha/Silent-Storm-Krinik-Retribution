@@ -15,7 +15,9 @@ Krinik-Retribution/
 ├── STATUS.md · MASTER_PLAN.md · KAIF_FRAMEWORK.md   # owner-facing state and plan (Russian)
 ├── HOUSE_RULES.md                                    # local law: owner rules, machine dossier, tools table
 ├── CMakeLists.txt                                    # root build (core + tests | core + web) [NOT-TESTED]
-├── AGENTS.md · .agents/skills/                       # Kimi entry rules + 37 native project skills
+├── AGENTS.md · .agents/skills/                       # shared entry rules and Codex skill copies
+├── .codex/hooks.json                                 # Codex context, handover and verification hooks
+├── .kimi-code/skills/                                # native Kimi skill copies
 ├── .kimi-code/mcp.json                               # Kimi MCP: KUIPS + REA + Context7 + Serena
 ├── package.json                                      # doctor, build/test, kimi:skills, kaif:*
 ├── tools/                                            # toolchain, build, doctor, Kimi skill/voice adapters
@@ -23,7 +25,7 @@ Krinik-Retribution/
 ├── testcases/reports/                                # run reports and browser screenshots
 ├── plans/ ideas/ bugs/ researches/ interviews/ homeworks/ reports/   # KAIF knowledge dirs
 ├── .claude/settings.json · .mcp.json                 # legacy Claude wiring; Kimi does not read it
-├── .kaif/                                            # KAIF machinery, including Kimi hook adapters
+├── .kaif/                                            # KAIF machinery, hooks and skills-canonical/
 ├── core/ · tests/ · platform/web/ · web/             # working native + WASM/WebGPU vertical slice
 ├── upstream/                                         # separate Nival checkout used by the port; git-ignored
 └── Silent-Storm-Reconstruction/ · silent-storm-port/ # owner's separate clones — git-ignored, not part of this repo
