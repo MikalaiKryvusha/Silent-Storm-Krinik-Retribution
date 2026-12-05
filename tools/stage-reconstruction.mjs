@@ -23,6 +23,16 @@ const luaSources = [
   ...luaUnits.flatMap(name => [`Script/${name}.cpp`, `Script/${name}.h`]),
   'Script/llimits.h', 'Script/lopcodes.h', 'Script/lua.h', 'Script/luadebug.h',
 ].sort();
+const sourceSuites = {
+  fileio: fileioSources,
+  lua: luaSources,
+  ngfx: ['Main/GfxUtils.cpp', 'Main/GfxUtils.h'],
+};
+const ngfxAdaptations = [
+  { adapter: 'port/ngfx-probe/ngfx-contract.h', behavior: 'Authored types for one solid-quad register binding' },
+  { adapter: 'port/ngfx-probe/probe.cpp', behavior: 'Project integer quad edges into clip space and pack BGRA for EmdawnWebGPU' },
+  { adapter: 'tools/wasm-probe.mjs', behavior: 'Wait for validation and mapped readback before publishing the asynchronous result' },
+];
 
 function upstreamGit(...args) {
   return execFileSync('git', ['--no-replace-objects', '-C', upstream, ...args], { cwd: root });
@@ -32,12 +42,22 @@ function transform(name, original) {
   // Keep the original source bytes outside the named text changes, including non-UTF-8 comments.
   let text = original.toString('latin1');
   const rules = [];
+  const retained = [];
   function apply(rule, replacements) {
     for (const [pattern, replacement] of replacements) {
       assert.equal([...text.matchAll(pattern)].length, 1, `${name}: expected one match for ${rule} (${pattern})`);
       text = text.replace(pattern, replacement);
     }
     rules.push(rule);
+  }
+  function retain(definition, pattern) {
+    const matches = [...text.matchAll(pattern)];
+    assert.equal(matches.length, 1, `${name}: expected one definition of ${definition}`);
+    const [snippet] = matches[0];
+    const firstLine = text.slice(0, matches[0].index).split('\n').length;
+    const lastLine = firstLine + snippet.split('\n').length - 2;
+    retained.push({ definition, firstLine, lastLine, sha256: sha256(Buffer.from(snippet, 'latin1')) });
+    return snippet;
   }
 
   if (name.startsWith('Script/') && name.endsWith('.cpp')) {
@@ -104,34 +124,56 @@ function transform(name, original) {
     case 'Script/lstate.cpp':
       apply('omit-lua-thread-save-registration', [[/^REGISTER_SAVELOAD_CLASS\( 0x70813170, CLuaThread \);\n/gm, '']]);
       break;
+    case 'Main/GfxUtils.h': {
+      const limit = retain('NGfx::N_MAX_RECTANGLES', /^const int N_MAX_RECTANGLES = 16000;\n/gm);
+      text = `#pragma once\nnamespace NGfx {\n${limit}}\n`;
+      rules.push('retain-quad-index-limit');
+      break;
+    }
+    case 'Main/GfxUtils.cpp': {
+      // These definitions are copied byte for byte from the pinned blob into the probe namespace.
+      const definitions = [
+        retain('NGfx::universalRectsBuffer and RefreshUniversalRectTrisBuffer',
+          /^static vector<STriangle> universalRectsBuffer;\n[\s\S]*?^static void RefreshUniversalRectTrisBuffer\(\)\n\{[\s\S]*?^\}\n/gm),
+        retain('NGfx::MakeQuadTriList', /^void MakeQuadTriList\([^\n]*\n\{[\s\S]*?^\}\n/gm),
+        retain('NGfx::ModulateRegister', /^void ModulateRegister\([^\n]*\n\{[\s\S]*?^\}\n/gm),
+      ];
+      text = `#include "ngfx-contract.h"\n#include "Main/GfxUtils.h"\nnamespace NGfx {\n${definitions.join('\n')}}\n`;
+      rules.push('retain-quad-index-helper-and-modulate-register');
+      break;
+    }
   }
-  return { bytes: Buffer.from(text, 'latin1'), rules };
+  return { bytes: Buffer.from(text, 'latin1'), rules, retained };
 }
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-function stage(dir, sourceNames, adapterNames) {
+function stage(dir, suite, adapterNames) {
+  const sourceNames = sourceSuites[suite];
   const sources = sourceNames.map(name => {
     const original = upstreamGit('show', `${revision}:${name}`);
-    const { bytes, rules } = transform(name, original);
+    const { bytes, rules, retained } = transform(name, original);
     const destination = join(dir, name);
     mkdirSync(dirname(destination), { recursive: true });
     writeFileSync(destination, bytes);
-    return { name, upstreamSha256: sha256(original), stagedSha256: sha256(readFileSync(destination)), rules };
+    const source = { name, upstreamSha256: sha256(original), stagedSha256: sha256(readFileSync(destination)), rules };
+    if (retained.length) source.retained = retained;
+    return source;
   });
   const adapters = adapterNames.map(name => ({ name, sha256: sha256(readFileSync(join(root, name))) }));
-  return { origin, revision, sources, adapters };
+  const receipt = { origin, revision, sources, adapters };
+  if (suite === 'ngfx') receipt.adaptations = ngfxAdaptations;
+  return receipt;
 }
 
 export function stageReconstruction(suite, adapters) {
-  assert.ok(suite === 'fileio' || suite === 'lua', `Unknown staging suite: ${suite}`);
+  assert.ok(Object.hasOwn(sourceSuites, suite), `Unknown staging suite: ${suite}`);
   const buildRoot = join(root, 'build', `port-${suite}-probe`);
   mkdirSync(buildRoot, { recursive: true });
   const runDir = mkdtempSync(join(buildRoot, 'run-'));
   const staged = join(runDir, 'source');
-  const sourceNames = suite === 'fileio' ? fileioSources : luaSources;
   const adapterNames = [...adapters, 'port/wasm-probe.cmake', 'tools/stage-reconstruction.mjs', 'tools/wasm-probe.mjs'].sort();
-  const manifest = stage(staged, sourceNames, adapterNames);
-  assert.deepEqual(stage(join(runDir, 'source-repeat'), sourceNames, adapterNames), manifest);
+  const manifest = stage(staged, suite, adapterNames);
+  assert.deepEqual(stage(join(runDir, 'source-repeat'), suite, adapterNames), manifest);
   const receipt = join(runDir, 'sources.json');
   writeFileSync(receipt, JSON.stringify(manifest, null, 2) + '\n');
   console.log(`Pinned ${revision}. Two preparations match: ${receipt}`);

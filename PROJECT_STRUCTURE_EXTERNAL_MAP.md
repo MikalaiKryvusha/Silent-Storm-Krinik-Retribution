@@ -48,6 +48,7 @@ Krinik-Retribution/
 | `port/lua-probe/`, `tools/test-port-lua.mjs` | Lua 4.0 interpreter probe for the same authored scripts in Win32 and Chromium | Reconstruction `Script/l*.cpp`, staged support from `FileIO` and `Misc` |
 | `tools/stage-reconstruction.mjs`, `tools/wasm-probe.mjs`, `port/wasm-probe.cmake` | shared staging receipt and modular browser executable harness | pinned Git blobs, Emscripten, Playwright |
 | `port/ngfx-reference/`, `tools/test-ngfx-reference.mjs` | authored WebGPU reference for an indexed register draw | headed Chromium, fixed geometry, GPU readback, Playwright |
+| `port/ngfx-probe/`, `tools/test-ngfx-wasm.mjs` | first staged NGfx caller exercised through EmdawnWebGPU | Reconstruction `Main/GfxUtils`, authored solid-quad adapter, headed Chromium |
 | `.kimi-code/mcp.json` | four Kimi MCP servers | KUIPS, REA, Context7, Serena; requires a trusted workspace |
 | `design/flow-map/` | KUIPS manifest of screens and transitions | KUIPS 1.3.1 |
 | `AUTHOR_STYLOMETRY.md` | owner's voice portrait (public snapshot) — git-ignored | copied from sibling projects |

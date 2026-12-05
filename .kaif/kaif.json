@@ -46,6 +46,10 @@
         "files": ["^port/ngfx-reference/.*\\.mjs$", "^tools/test-ngfx-reference\\.mjs$"],
         "runs": ["^\\s*node\\s+(?:\\./)?tools/test-ngfx-reference\\.mjs\\s*$"]
       },
+      "ngfx-wasm": {
+        "files": ["^port/ngfx-probe/.*\\.(?:cpp|h)$", "^tools/test-ngfx-wasm\\.mjs$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-ngfx-wasm\\.mjs\\s*$"]
+      },
       "doctor-mcp": {
         "files": ["^tools/(?:doctor|mcp-probe)\\.mjs$", "^tests/doctor_mcp\\.mjs$"],
         "runs": ["^\\s*npm\\s+run\\s+doctor\\s*$", "^\\s*node\\s+--test\\s+(?:\\./)?tests/doctor_mcp\\.mjs\\s*$"]

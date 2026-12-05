@@ -16,7 +16,7 @@
 
 Владелец задал порядок работы по полному ТЗ переноса существующего кода в браузер. `MASTER_PLAN.md`
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
-В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. Для фазы 3 сняли браузерный эталон модуляции цвета. Текущая работа — [план 22, подключение первого вызова NGfx](plans/22_epic14_2_ngfx_modulate_probe.md).
+В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходный `NGfx::ModulateRegister` уже рисует через EmdawnWebGPU. Текущая работа — [план 23, копирование регистра через текстурную выборку](plans/23_epic14_3_ngfx_register_copy.md).
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
 
 Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32 и Chromium с CRC32 `5506aeb4`.
@@ -29,7 +29,7 @@ Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32
 Вызов FileIO и Lua из закреплённой ревизии проверен на отдельных модулях WASM с авторскими входами.
 [Прогон стенда](testcases/reports/2026-12-06_tactical_paths.md) · [Исходная база](researches/08_engine_port_phase_baseline.md)
 
-Авторский эталон индексированного прямоугольника дал `[64,90,28,255]` на всех 64 центральных пикселях при DPR 1 и 2. Пропущенный draw сохранил цвет очистки. Вызов без индексного буфера дал ошибку валидации. [Отчёт](testcases/reports/2026-12-06_ngfx_reference.md)
+Исходный `ModulateRegister` дал тот же `[64,90,28,255]`, что авторский эталон: все 64 центральных пикселя при DPR 1 и 2. Отдельно проверены пропуск draw, отсутствующие буфер и регистр, а также ошибка вне области валидации. [Исходный вызов](testcases/reports/2026-12-06_ngfx_wasm.md) · [Эталон](testcases/reports/2026-12-06_ngfx_reference.md)
 
 Reconstruction `37357c5` собран в Win32. С подготовленными шрифтами и текстурами отрисовал `INTERMISSION`
 и завершился по `quit`. Обычное меню с доступными данными падает. Нативно прогнали отдельно установленную
@@ -42,7 +42,7 @@ Krinik собирает собственную оболочку и адапте�
 |---|---|---|
 | 0 — Контрольная база | Ревизии и карта закреплены | [20](plans/20_DONE_epic10_2_compare_controls.md) |
 | 1–2 — PAL и WASM | Проверены FileIO и Lua | [13](plans/13_DONE_epic12_1_first_pal_module.md) · [21](plans/21_DONE_epic12_2_wasm_bringup.md) |
-| 3 — NGfx-WebGPU | Контракт и браузерный эталон готовы, открыта интеграция | [15](plans/15_DONE_epic14_1_ngfx_contract.md) · [22](plans/22_epic14_2_ngfx_modulate_probe.md) |
+| 3 — NGfx-WebGPU | Первый исходный draw проверен, открыта текстурная операция | [15](plans/15_DONE_epic14_1_ngfx_contract.md) · [22](plans/22_DONE_epic14_2_ngfx_modulate_probe.md) · [23](plans/23_epic14_3_ngfx_register_copy.md) |
 | 4–5 — Срез и Reconstruction | После первого кадра NGfx | [17](plans/17_epic16_1_reference_scene.md) |
 | 6–7 — Ресурсы и платформы | После принятого среза | [19](plans/19_epic18_1_resources_baseline.md) |
 
@@ -55,7 +55,8 @@ Krinik собирает собственную оболочку и адапте�
 - [x] [Фаза 1: staging и первый существующий модуль за PAL](plans/13_DONE_epic12_1_first_pal_module.md)
 - [x] [Фаза 2: FileIO и Lua 4.0 в Chromium](plans/21_DONE_epic12_2_wasm_bringup.md)
 - [x] [Фаза 3: проследить вызов NGfx и описать контроль геометрии](plans/15_DONE_epic14_1_ngfx_contract.md)
-- [ ] [Фаза 3: выполнить `NGfx::ModulateRegister` через EmdawnWebGPU](plans/22_epic14_2_ngfx_modulate_probe.md)
+- [x] [Фаза 3: выполнить `NGfx::ModulateRegister` через EmdawnWebGPU](plans/22_DONE_epic14_2_ngfx_modulate_probe.md)
+- [ ] [Фаза 3: проверить `NGfx::CopyRegister` на авторской текстуре](plans/23_epic14_3_ngfx_register_copy.md)
 - [ ] Эпик 03: [инвентаризация координат и сравнение раскладок](plans/04_epic03_1_coordinate_inventory.md)
 - [ ] `.clang-tidy` / `.clang-format` и команда `npm run lint` для проверяемых адаптеров
 
@@ -80,7 +81,7 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Открыть [план 22](plans/22_epic14_2_ngfx_modulate_probe.md) и воспроизвести `node tools/test-ngfx-reference.mjs`. Привязать готовый контроль к исходной операции `NGfx::ModulateRegister`.
+3. Открыть [план 23](plans/23_epic14_3_ngfx_register_copy.md). Повторить `node tools/test-ngfx-wasm.mjs` и добавить проверку выборки из отдельного регистра. Сохранить матрицу первого прохода без смешивания.
 4. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1 и 2. Существующая проверка сохраняется как стенд для адаптеров.
 
@@ -88,7 +89,7 @@ Krinik собирает собственную оболочку и адапте�
 
 KNOWLEDGE: FileIO читает через stdio из виртуальной файловой системы WASM. `lua_dostring` в этой ревизии ставит скрипт в очередь, которую выполняет `lua_executeThreads`. Границы и результаты записаны в [отчёте WASM](testcases/reports/2026-12-06_port_wasm.md) и [карте совместимости](researches/10_port_compatibility.md).
 
-KNOWLEDGE: один solid quad резервирует 512 вершин, но пишет четыре. Формат 6 хранит BGRA-цвет в смещении 28 при stride 36. Опорный вызов и распределение состояния описаны в [контракте NGfx](researches/11_ngfx_quad_contract.md).
+KNOWLEDGE: браузерный раннер ждёт завершения GPU-операции после `main`. Проверка читает пиксели после `MapAsync` и отдельно ловит ошибки устройства вне draw scope. [Контракт NGfx](researches/11_ngfx_quad_contract.md) · [Отчёт](testcases/reports/2026-12-06_ngfx_wasm.md)
 
 KNOWLEDGE: в Chromium на Windows команда колеса Playwright и полученный страницей DOM deltaY могут
 различаться. Проверка сравнивает ядро с доставленным событием. Команда и наблюдения — в

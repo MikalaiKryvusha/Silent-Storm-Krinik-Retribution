@@ -57,7 +57,7 @@
 >      claim-before-evidence, owner-decision-not-applied, text-in-agents-world,
 >      etalon-from-dirty-tree, shell-lied, escaping-layer, twins-missed,
 >      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued,
->      graphics-command-without-readback -->
+>      graphics-command-without-readback, asynchronous-probe-completion -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -76,6 +76,7 @@
 > | `premature-process-input-close` | a subprocess handshake closes stdin before the last expected response |
 > | `vm-work-queued` | a host reads execution state after the VM has only scheduled the work |
 > | `graphics-command-without-readback` | the command is recorded without proving the target changed |
+> | `asynchronous-probe-completion` | a browser probe reads output before the asynchronous native operation has finished |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -84,6 +85,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0014 · 2026-12-06 · ✅ · #ngfx #wasm #webgpu
+class: asynchronous-probe-completion
+**Lesson:** Emdawn `main` queues a device request. Await a receipt after the error scope and buffer mapping instead of using the return from `callMain` as the test outcome.
+**Repro:** `node tools/test-ngfx-wasm.mjs` observes draw readback and separate validation and resource errors at both DPRs.
+**Trigger:** Adding an Emscripten probe that starts asynchronous WebGPU work from C++.
+**Not for:** The synchronous FileIO and Lua command paths.
+mechanized: tools/wasm-probe.mjs
 
 ### EXP-0013 · 2026-12-06 · ✅ · #webgpu #ngfx
 class: graphics-command-without-readback

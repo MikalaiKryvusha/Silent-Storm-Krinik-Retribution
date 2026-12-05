@@ -14,7 +14,7 @@ Trace one real engine operation from its existing `NGfx` caller to a frame check
 
 - [x] Inspect `Main/Gfx.h`, `Main/GfxBuffers.h`, the complete first caller and the pinned Android [renderer notes](https://github.com/timskap/silent-storm-port/blob/23fec86/android/docs/RENDERER.md). Confirm exact signatures from the selected source.
 - [x] Write the first operation table from source and reference traces. Specify vertex and index counts, resource identity and readback positions. Group the remaining formats and effect pairs by the first scene that uses them.
-- [x] Record the browser comparison baseline and startup procedure. Specify the successful Playwright check and the missing-index-buffer control. Make the actual NGfx caller trace the entry evidence for [phase 2](22_epic14_2_ngfx_modulate_probe.md).
+- [x] Record the browser comparison baseline and startup procedure. Specify the successful Playwright check and the missing-index-buffer control. Make the actual NGfx caller trace the entry evidence for [phase 2](22_DONE_epic14_2_ngfx_modulate_probe.md).
 
 Render observations use page-scoped screenshots. Keep the viewport, DPR and device parameters separate in the run receipt. [WebGPU spec](https://www.w3.org/TR/webgpu/)
 

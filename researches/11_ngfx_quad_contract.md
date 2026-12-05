@@ -26,3 +26,7 @@ The first fixture uses linear color storage, source and destination alpha 255 an
 ## Browser baseline and startup
 
 `node tools/test-ngfx-reference.mjs` starts headed Chromium on the logged-in Windows desktop, requests the default WebGPU adapter and records adapter identity and raw device pixel ratio. It makes the fixed-size register independently of the 320×240 browser viewport. The fixture returns an explicit unavailable-adapter diagnostic if acquisition fails. The controlled resource failure omits the index binding and reads the validation error. Readback supplies both the direct pixel assertion and the page canvas screenshot. [Run report](../testcases/reports/2026-12-06_ngfx_reference.md)
+
+## Staged caller boundary
+
+The EmdawnWebGPU probe compiles the original definition of `ModulateRegister` and the original index helper from `Main/GfxUtils.cpp`. `Main/GfxUtils.h` supplies `N_MAX_RECTANGLES`. The adapter accepts the solid quad and register selected by the original caller, widens its `WORD` indices to 32 bits and projects integer rectangle edges into clip space. The input color uses `102/256`, `153/256`, `85/256` and `1` because the original packing algorithm scales by 256, rounds and clamps (`Main/GPixelFormat.h:168–175`). The observed output integer is `ff669955`. The staged code depends on a narrow authored adapter for the rest of the NGfx types and state. [Run report](../testcases/reports/2026-12-06_ngfx_wasm.md)

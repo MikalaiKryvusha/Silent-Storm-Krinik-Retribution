@@ -21,6 +21,7 @@
 | Toolchain registry (`tools/toolchain.mjs`) | the one machine-readable list of tool paths | every script imports paths from it; `tools/doctor.mjs` proves them |
 | Standalone FileIO probe (`port/fileio-probe/`) | a standard C++ preamble around five staged upstream translation units | open the authored package through `CFileStream`, deserialize its index with `CStructureSaver`, read one record through `CPackageStream` |
 | Standalone Lua probe (`port/lua-probe/`) | pinned upstream language VM behind a standard trace sink | queue an authored script, execute VM threads, inspect the numeric result or parser diagnostic |
+| Standalone NGfx probe (`port/ngfx-probe/`) | staged generic register caller plus authored EmdawnWebGPU bindings | assemble the original quad indices, render into a selected offscreen register, wait for validation and read back pixels |
 | Methodology layer (KAIF, `.kaif/`, skills, hooks) | the agent's operating framework | canon documents, rituals, refresh hooks, guards |
 | UI design layer (KUIPS, `design/flow-map/`) | screen flow map outside the code | screens, transitions, states; built and shot by the `kuips` MCP |
 

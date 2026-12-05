@@ -8,14 +8,14 @@ import { tools } from './toolchain.mjs';
 const origin = 'http://127.0.0.1:49153';
 const require = createRequire(import.meta.url);
 
-export async function* runWasmProbe(build, target, cases) {
+export async function* runWasmProbe(build, target, cases, { headed = false, asynchronous = false } = {}) {
   const { chromium } = require(tools.playwright);
   const wasmPath = `/${target}.wasm`;
   const artifacts = { [`/${target}.mjs`]: 'text/javascript', [wasmPath]: 'application/wasm' };
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: !headed });
   try {
     for (const testCase of cases) {
-      const page = await browser.newPage();
+      const page = await browser.newPage({ deviceScaleFactor: testCase.dpr ?? 1 });
       const errors = [];
       let wasmServed = false;
       page.on('pageerror', error => errors.push(error.message));
@@ -33,18 +33,26 @@ export async function* runWasmProbe(build, target, cases) {
           }
         });
         await page.goto(origin);
-        await page.evaluate(({ target, args, files }) => {
+        await page.evaluate(({ target, args, files, asynchronous }) => {
           async function run() {
             const { default: instantiate } = await import(`/${target}.mjs`);
             const stdout = [];
             const stderr = [];
-            const program = await instantiate({ print: line => stdout.push(line), printErr: line => stderr.push(line) });
+            let finish;
+            const finished = asynchronous ? new Promise(resolve => { finish = resolve; }) : undefined;
+            const print = line => {
+              const status = asynchronous ? /^kr-probe-exit=([0-9]+)$/.exec(line) : null;
+              if (status) finish(Number(status[1]));
+              else stdout.push(line);
+            };
+            const program = await instantiate({ print, printErr: line => stderr.push(line) });
             for (const [path, bytes] of Object.entries(files)) program.FS.writeFile(path, Uint8Array.from(bytes));
-            const status = await program.callMain(args);
+            const entryStatus = await program.callMain(args);
+            const status = asynchronous && entryStatus === 0 ? await finished : entryStatus;
             globalThis.probeResult = { status, stdout: stdout.join('\n'), stderr: stderr.join('\n') };
           }
           void run().catch(error => { globalThis.probeResult = { error: String(error) }; });
-        }, { target, args: testCase.args, files: testCase.files ?? {} });
+        }, { target, args: testCase.args, files: testCase.files ?? {}, asynchronous });
         await page.waitForFunction(() => globalThis.probeResult, null, { timeout: 30_000 });
         const result = await page.evaluate(() => globalThis.probeResult);
         assert.deepEqual(errors, [], testCase.name);
