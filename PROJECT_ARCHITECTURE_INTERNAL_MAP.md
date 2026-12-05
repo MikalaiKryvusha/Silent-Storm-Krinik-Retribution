@@ -36,6 +36,7 @@ scripts ──paths──▶ tools/toolchain.mjs ◀──proves── tools/doc
 ## Invariants & rules of the model
 
 - The simulation core includes no platform, browser or graphics-API header (the RULE in `AGENT_GUIDE.md`).
+- The browser prototype stores its input viewport and pointer position in CSS pixels. DPR scales the WebGPU backing surface. The UI-wide logical-coordinate rule is in `HOUSE_RULES.md` R2.
 - The renderer never mutates game state; the same core state renders identically on any backend.
 - JavaScript is a thin shell: no game rules in JS, no per-draw-call JS↔WASM traffic.
 - A tool path appears in exactly one machine place — `tools/toolchain.mjs`.
