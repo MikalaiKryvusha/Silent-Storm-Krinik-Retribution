@@ -80,6 +80,17 @@
 
 ## Entries
 
+### EXP-0006 · 2026-12-06 · ✅ · #kaif #codex #windows
+class: claim-before-evidence
+**Context:** Verifying newly approved Codex hooks after the KAIF 2.10 update.
+**Tried / did:** Compared both drive-letter spellings in Codex App Server `hooks/list`. Started an ephemeral CLI chat with the approved spelling.
+**Result:** The 18 project hashes matched. The lowercase drive had 18 trusted hooks, the uppercase drive had zero. The new chat returned exit 0 from `--alive`.
+**Lesson:** On this Windows setup, the drive-letter spelling affects Codex hook trust. Match the approved workspace path and check a live event.
+**Repro:** Query both paths with `hooks/list`, then run `node .kaif/hooks/context-window.mjs --alive` in a fresh Codex chat opened at the approved path.
+**Trigger:** Codex reports no hook event after the project hooks were approved.
+**Not for:** Kimi or Claude hook approval.
+mechanized: .kaif/hooks/context-window.mjs --alive
+
 ### EXP-0005 · 2026-12-05 · ✅ · #kaif #kimi #context-window
 class: owner-decision-not-applied
 **Context:** Updating the project from the KAIF 2.10 prerelease to the stable release.
