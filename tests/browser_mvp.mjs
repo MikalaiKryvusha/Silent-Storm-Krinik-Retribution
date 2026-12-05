@@ -1,5 +1,5 @@
 // Functional browser run of the generated MVP, with observable input and screenshot evidence.
-// [TESTED: 2026-12-06 · headed WebGPU input and movement at DPR 1 and 2 · testcases/reports/2026-12-06_tactical_movement.md]
+// [TESTED: 2026-12-06 · headed WebGPU projection and input at DPR 1 and 2 · testcases/reports/2026-12-06_angled_tactical_scene.md]
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
@@ -41,11 +41,11 @@ try {
   const dense = await checkInput(browser, 2);
   // @guard browser-input-coordinate-space
   // THREAT: Backing pixel dimensions can distort CSS-relative input in HiDPI browsers.
-  // PROVED-AGAINST: Unchanged 899821f product code, with C7 failing for both mouse and touch pixels.
+  // PROVED-AGAINST: A DPR-scaled core viewport in the angled scene (C7 fails on the DPR 2 CSS dimensions).
   // GAP: Fractional DPR and physical touch devices are outside the emulated contexts.
   // ON-REAL-PATH: npm run test:browser on the generated WASM page at DPR 1 and 2.
-  assert.deepEqual(dense, standard, 'C7: mouse and touch pixels must match at DPR 1 and DPR 2');
-  console.log('C7 pass: mouse and touch render the same response at DPR 1 and 2');
+  assert.deepEqual(dense, standard, 'C7: normalized core input must match at DPR 1 and DPR 2');
+  console.log('C7 pass: mouse and touch reached the same normalized CSS position at DPR 1 and 2');
 } finally {
   if (browser) await browser.close();
   await new Promise((resolveClose) => server.close(resolveClose));
@@ -69,6 +69,12 @@ async function checkInput(browser, deviceScaleFactor) {
 
     const canvas = page.locator('#canvas');
     const input = () => canvas.evaluate((element) => ({ ...element.dataset }));
+    const corePoint = async (x, y, width, height) => {
+      const state = await input();
+      const actual = [state.pointerX, state.pointerY, state.inputWidth, state.inputHeight].map(Number);
+      assert.deepEqual(actual, [x, y, width, height], 'C7: C++ viewport and pointer coordinates use CSS pixels');
+      return [actual[0] / width, actual[1] / height];
+    };
     const initial = await input();
     assert.equal(initial.wheelCount, '0');
     assert.equal(initial.pinchCount, '0');
@@ -93,7 +99,7 @@ async function checkInput(browser, deviceScaleFactor) {
       assert.ok(Math.abs(dimensions.dpr - deviceScaleFactor) < 1e-6, `unexpected DPR ${dimensions.dpr}`);
     }
     await checkViewport(800, 600);
-    // Sample the rendered canvas away from the HUD before and after the clear color changes.
+    // Sample the rendered canvas and keep its backing-pixel scale out of the input actions.
     const sampleFrame = (x = 32, y) => canvas.evaluate((surface, [x, y]) => new Promise(resolve => {
       requestAnimationFrame(() => {
         const sample = new OffscreenCanvas(1, 1).getContext('2d');
@@ -103,9 +109,12 @@ async function checkInput(browser, deviceScaleFactor) {
     }), [x, y]);
     const firstFrame = await sampleFrame();
     const gridPixel = (x, y) => sampleFrame(x * deviceScaleFactor, y * deviceScaleFactor);
-    const mouseCell = await gridPixel(212, 187);
-    const adjacentCell = await gridPixel(287, 187);
-    assert.notDeepEqual(mouseCell, adjacentCell, 'C8: the WebGPU frame must show distinct adjacent cells');
+    const landscape = { select: [357, 214], neighbor: [400, 236], start: [400, 279], step: [443, 300], distant: [529, 343] };
+    const portrait = { select: [216, 464], moving: [216, 422], step: [195, 432], last: [216, 443], empty: [195, 453], far: [279, 412] };
+    const mouseCell = await gridPixel(...landscape.select);
+    const adjacentCell = await gridPixel(...landscape.neighbor);
+    assert.notDeepEqual(mouseCell, firstFrame, 'C8: the angled floor must be visible against the clear area');
+    assert.deepEqual(mouseCell, adjacentCell, 'C8: unselected neighboring ground shares the base surface color');
     await page.mouse.move(400, 300);
     await canvas.dispatchEvent('wheel', { deltaY: 120, deltaMode: 0 });
     const wheel = await input();
@@ -126,16 +135,14 @@ async function checkInput(browser, deviceScaleFactor) {
     assert.equal(Number(nativeWheel.wheelDeltaMode), delivered.mode);
     assert.ok(delivered.deltaY < 0);
     console.log(`Platform wheel: deltaY ${delivered.deltaY}, mode ${delivered.mode}`);
-    await page.mouse.click(400, 300);
+    await page.mouse.click(400, 450);
     await page.waitForFunction(() => Number(document.querySelector('#canvas')?.dataset.pointerCount) > 0);
-    const pointerFrame = await sampleFrame();
-    assert.ok(pointerFrame[0] > firstFrame[0] && pointerFrame[1] > firstFrame[1],
-      `expected pointer to increase red and green: ${firstFrame} to ${pointerFrame}`);
-    console.log(`Rendered pixel RGBA: ${firstFrame} to ${pointerFrame}`);
-    await page.mouse.click(212, 187);
-    const mouseHighlight = await gridPixel(212, 187);
+    const mousePosition = await corePoint(400, 450, 800, 600);
+    assert.deepEqual(await sampleFrame(), firstFrame, 'moving the pointer preserves the scene background');
+    await page.mouse.click(...landscape.select);
+    const mouseHighlight = await gridPixel(...landscape.select);
     assert.notDeepEqual(mouseHighlight, mouseCell, 'C8: click must highlight the pressed cell');
-    assert.deepEqual(await gridPixel(287, 187), adjacentCell, 'C8: click must preserve the neighboring cell');
+    assert.deepEqual(await gridPixel(...landscape.neighbor), adjacentCell, 'C8: click must preserve the neighboring cell');
 
     const cdp = await context.newCDPSession(page);
     const touch = (type, distance) => cdp.send('Input.dispatchTouchEvent', {
@@ -174,21 +181,26 @@ async function checkInput(browser, deviceScaleFactor) {
     await page.setViewportSize({ width: 390, height: 844 });
     await checkViewport(390, 844);
     const beforeTap = Number((await input()).pointerCount);
-    await page.touchscreen.tap(195, 422);
+    await page.touchscreen.tap(195, 633);
     const count = Number(await canvas.getAttribute('data-pointer-count'));
     assert.ok(count > beforeTap);
     await checkPinch(4, 0.75);
-    const touchFrame = await sampleFrame();
-    assert.deepEqual(touchFrame, pointerFrame, 'center touch after resize must match center mouse');
+    const touchPosition = await corePoint(195, 633, 390, 844);
+    assert.deepEqual(touchPosition, mousePosition, 'touch after resize must match normalized mouse position');
     console.log(`C5 pass: 800×600 to 390×844, tap advanced pointer count ${beforeTap} to ${count}`);
-    const touchCell = await gridPixel(286, 477);
-    await page.touchscreen.tap(286, 477);
-    const touchHighlight = await gridPixel(286, 477);
+    assert.deepEqual(await gridPixel(60, 365), firstFrame, 'C8: the blank corner is outside the angled floor');
+    const unselectedBoard = await canvas.screenshot();
+    const touchCell = await gridPixel(...portrait.select);
+    await page.touchscreen.tap(...portrait.select);
+    const touchHighlight = await gridPixel(...portrait.select);
     assert.notDeepEqual(touchHighlight, touchCell, 'C8: tap must highlight the pressed cell after resize');
     assert.deepEqual(touchHighlight, mouseHighlight, 'C8: mouse and touch must use the same highlight');
     await page.screenshot({ path: screenshot });
-    await page.touchscreen.tap(20, 430);
-    assert.deepEqual(await gridPixel(286, 477), touchCell, 'C8: tap outside must clear selection');
+    // This point lies in the board's screen bounding box and outside its angled footprint.
+    await page.touchscreen.tap(60, 365);
+    assert.deepEqual(await gridPixel(...portrait.select), touchCell, 'C8: a blank corner must clear selection');
+    assert.ok((await canvas.screenshot()).equals(unselectedBoard),
+      'C8: a blank corner must leave the entire floor unselected');
     console.log(`C8 pass: mouse ${mouseCell} → ${mouseHighlight}, touch ${touchCell} → ${touchHighlight}, outside tap cleared`);
 
     const expectAp = async (count) => {
@@ -198,60 +210,65 @@ async function checkInput(browser, deviceScaleFactor) {
     await page.setViewportSize({ width: 800, height: 600 });
     await checkViewport(800, 600);
     await expectAp(3);
+    await page.screenshot({ path: join(root, 'build', `browser-scene-dpr-${deviceScaleFactor}.png`) });
     // @guard touch-release-after-viewport-change
     // THREAT: A held CSS point is reprojected to a different cell if the viewport shrinks.
     // PROVED-AGAINST: Unfixed movement build, where C9 showed AP 2 after releasing the held touch.
     // GAP: The gesture is emulated in Chromium. Physical orientation changes need device coverage.
     // ON-REAL-PATH: Headed npm run test:browser at DPR 1 and 2.
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 213, y: 404, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 216, y: 422, id: 1 }] });
     await page.setViewportSize({ width: 390, height: 844 });
     await checkViewport(390, 844);
     await touch('touchEnd');
     await expectAp(3);
     await page.setViewportSize({ width: 800, height: 600 });
     await checkViewport(800, 600);
-    const unitPixel = await gridPixel(362, 262);
-    const firstDestination = await gridPixel(437, 262);
-    const distantSameParity = await gridPixel(512, 337);
+    const unitPixel = await gridPixel(...landscape.start);
+    const firstDestination = await gridPixel(...landscape.step);
+    const distantCell = await gridPixel(...landscape.distant);
     assert.notDeepEqual(unitPixel, firstDestination, 'C9: the unit has a distinct marker');
-    assert.notDeepEqual(firstDestination, distantSameParity, 'C9: a reachable cell is tinted');
-    await page.mouse.click(437, 262);
+    assert.notDeepEqual(firstDestination, distantCell, 'C9: a reachable cell is tinted');
+    await page.mouse.click(396, 257);
+    await expectAp(3);
+    assert.deepEqual(await gridPixel(...landscape.start), unitPixel, 'C9: pressing the visible unit cannot move it');
+    await page.mouse.click(...landscape.step);
     await expectAp(2);
-    assert.deepEqual(await gridPixel(437, 262), unitPixel, 'C9: the unit moved to the clicked cell');
-    assert.notDeepEqual(await gridPixel(362, 262), unitPixel, 'C9: the unit left its original cell');
-    await page.mouse.click(587, 262);
+    assert.deepEqual(await gridPixel(...landscape.step), unitPixel, 'C9: the unit moved to the clicked cell');
+    assert.notDeepEqual(await gridPixel(...landscape.start), unitPixel, 'C9: the unit left its original cell');
+    await page.mouse.click(...landscape.distant);
     await expectAp(2);
-    assert.deepEqual(await gridPixel(437, 262), unitPixel, 'C9: a distant click cannot move the unit');
+    assert.deepEqual(await gridPixel(...landscape.step), unitPixel, 'C9: a distant click cannot move the unit');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await checkViewport(390, 844);
-    const firstContact = { x: 213, y: 440, id: 1 };
+    const [touchX, touchY] = portrait.step;
+    const firstContact = { x: touchX, y: touchY, id: 1 };
     const secondContact = { x: 300, y: 530, id: 2 };
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [firstContact] });
     await expectAp(2);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [firstContact, secondContact] });
     await touch('touchEnd');
     await expectAp(2);
-    assert.deepEqual(await gridPixel(213, 404), unitPixel, 'C9: adding a second contact cancels movement');
+    assert.deepEqual(await gridPixel(...portrait.moving), unitPixel, 'C9: adding a second contact cancels movement');
 
-    await page.touchscreen.tap(213, 440);
+    await page.touchscreen.tap(...portrait.step);
     await expectAp(1);
-    assert.deepEqual(await gridPixel(213, 440), unitPixel, 'C9: the unit moved to the first tapped cell');
-    await page.touchscreen.tap(250, 440);
+    assert.deepEqual(await gridPixel(...portrait.step), unitPixel, 'C9: the unit moved to the first tapped cell');
+    await page.touchscreen.tap(...portrait.last);
     await expectAp(0);
-    assert.deepEqual(await gridPixel(250, 440), unitPixel, 'C9: the last action point allows a step');
-    assert.deepEqual(await gridPixel(250, 477), await gridPixel(250, 331),
-      'C9: an adjacent cell at zero AP uses the same base color as a distant cell of the same parity');
-    await page.touchscreen.tap(250, 477);
+    assert.deepEqual(await gridPixel(...portrait.last), unitPixel, 'C9: the last action point allows a step');
+    assert.deepEqual(await gridPixel(...portrait.empty), await gridPixel(...portrait.far),
+      'C9: an adjacent cell at zero AP uses the same base color as a distant cell');
+    await page.touchscreen.tap(...portrait.empty);
     await expectAp(0);
-    assert.deepEqual(await gridPixel(250, 440), unitPixel, 'C9: the unit remains in place at zero AP');
+    assert.deepEqual(await gridPixel(...portrait.last), unitPixel, 'C9: the unit remains in place at zero AP');
     await page.screenshot({ path: join(root, 'build', `browser-movement-dpr-${deviceScaleFactor}.png`) });
     console.log('C9 pass: AP 3 → 2 → 1 → 0. Distant press, staggered touch, and resize during touch preserved position');
 
     assert.deepEqual(consoleLines.filter(line => /^(?:error|pageerror):|\[KR\] WebGPU error/.test(line)), []);
-    console.log('C1 pass: WebGPU ready, rendered frame changed, no browser or WebGPU errors');
+    console.log('C1 pass: WebGPU ready, scene rendered, no browser or WebGPU errors');
     console.log(`screenshot: ${screenshot}`);
-    return { mouse: pointerFrame, touch: touchFrame };
+    return { mouse: mousePosition, touch: touchPosition };
   } finally {
     console.log('console:\n' + consoleLines.join('\n'));
     await context.close();

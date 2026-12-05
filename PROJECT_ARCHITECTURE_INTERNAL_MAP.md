@@ -16,7 +16,7 @@
 |-------------|------------------------|----------------|
 | Simulation core (`core/`) | platform-free C++20 library | input state, `TacticalGrid` cell addresses, and `TacticalUnit` movement and action points |
 | Platform layer (`platform/web/`) | the adapter between core and one platform | entry point, main loop, mouse/touch → core commands, core state → renderer; one directory per platform |
-| Renderer (WebGPU) | EmdawnWebGPU behind the platform layer | draws the temporary board and highlights the selected cell. Board drawing and hit testing use one CSS-space layout. |
+| Renderer (WebGPU) | EmdawnWebGPU behind the platform layer | draws the original angled floor, walls, unit and reachable cells. Rendering and hit testing share one CSS-space projection. |
 | Web shell (`web/`) | thin HTML/JS around the WASM module | canvas, resize / devicePixelRatio, HUD DOM; Emscripten owns the input callbacks |
 | Toolchain registry (`tools/toolchain.mjs`) | the one machine-readable list of tool paths | every script imports paths from it; `tools/doctor.mjs` proves them |
 | Methodology layer (KAIF, `.kaif/`, skills, hooks) | the agent's operating framework | canon documents, rituals, refresh hooks, guards |
@@ -39,6 +39,7 @@ scripts ──paths──▶ tools/toolchain.mjs ◀──proves── tools/doc
 - The browser prototype stores its input viewport and pointer position in CSS pixels. DPR scales the WebGPU backing surface. The UI-wide logical-coordinate rule is in `HOUSE_RULES.md` R2.
 - The tactical grid uses zero-based map cells and 64-bit row-major indices. Its dimensions are independent of camera, pointer and raster coordinates.
 - Core movement and the browser's reachable-cell tint share `canStep`. The adapter dispatches a map cell from a primary mouse press or completed single-touch tap. A changed viewport at release discards the pending tap.
+- The projected unit is picked before the ground beneath it. The renderer and hit test share the same silhouette geometry.
 - The renderer never mutates game state; the same core state renders identically on any backend.
 - JavaScript is a thin shell: no game rules in JS, no per-draw-call JS↔WASM traffic.
 - A tool path appears in exactly one machine place — `tools/toolchain.mjs`.

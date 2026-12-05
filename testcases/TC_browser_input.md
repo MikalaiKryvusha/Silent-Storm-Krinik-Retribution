@@ -15,7 +15,7 @@
 | R2 | WHEN two active touch points move, the core shall retain the ratio of their current distance to the previous distance when that ratio is finite and positive. | pinch ratio · headed Chromium canvas data attribute · expansion 1.4 ± 0.02 and contraction 0.7 ± 0.02 |
 | R3 | WHEN the page opens without wheel or pinch input, the core shall report zero event counts and a pinch factor of 1. | initial counters and factor · browser canvas data attributes · wheel 0, pinch 0, factor 1 |
 | R4 | WHEN the browser changes the canvas viewport at DPR 1 or 2, the WebGPU surface shall match the CSS dimensions multiplied by DPR. | CSS and backing pixel dimensions · headed Chromium · 800×600 → 390×844 CSS px and 1600×1200 → 780×1688 backing px at DPR 2 |
-| R5 | WHEN a pointer reaches the same CSS position in the same viewport at either DPR, the prototype shall render the same pointer response. | sampled frame RGBA · headed Chromium · equal values across DPRs for a mouse action and a single touch after resize |
+| R5 | WHEN mouse or touch input reaches the canvas, the core shall retain the delivered pointer coordinates and viewport dimensions in CSS pixels. | exact CSS dimensions and pointer position · headed Chromium/WASM · equal normalized positions across DPRs and after resize |
 
 ## 3. Coverage matrix — dimensions and holes
 
@@ -31,15 +31,15 @@
 
 | # | Case (steps → expected) | Technique | Status + evidence |
 |---|---|---|---|
-| C1 | Open the generated page → HUD reaches `ready`; read the first WebGPU frame and console → no page errors. | use-case smoke | pass · HUD ready, rendered pixel changed and console clean |
+| C1 | Open the generated page → HUD reaches `ready`; read the first WebGPU frame and console → no page errors. | use-case smoke | pass · HUD ready, scene visible and console clean |
 | C2 | Send one wheel event with `deltaY=120`, `deltaMode=0` → canvas reports count 1 and the exact delta/mode. | equivalence partition + state transition | pass · count 1, delta 120, mode 0 |
 | C3 | Start two touches 100 CSS px apart and move to 140 px apart → canvas reports factor 1.4 ± 0.02. | boundary / direction pair | pass · factor 1.4 within 0.02 |
 | C4 | Start two touches 100 CSS px apart and move to 70 px apart → canvas reports factor 0.7 ± 0.02. | boundary / direction pair | pass · factor 0.7 within 0.02 |
 | C5 | Move/click with mouse, tap with one touch, and resize 800×600 → 390×844 → pointer evidence advances and the WebGPU surface follows the new viewport. | regression use-case | pass · backing size 390×844, tap advanced count |
 | C6 | Begin a two-touch gesture, then end or cancel it before starting another → the next gesture uses its own initial distance. | state transition | pass · fresh baseline after end and cancel |
-| C7 | Repeat the 800×600 mouse action and the single tap after the 390×844 resize at DPR 2 → both sampled pixels match the DPR 1 results. | equivalence partition + viewport transition | pass · same RGBA and exact CSS/backing sizes |
-| C8 | Open the temporary tactical board, click a cell, resize to portrait, tap a different cell, then tap outside the board → the pressed cells highlight and the final tap clears the highlight. | use-case smoke + boundary + state transition | pass · same highlight at both DPRs, neighbor preserved, outside tap cleared |
-| C9 | Move the prototype unit three times after load and resize → the marker changes cell each time, 3 AP reaches 0 AP, and the next adjacent cell retains its base color and rejects movement. A distant press, staggered two-contact gesture and resize during a held touch preserve AP and position. | use-case smoke + state transitions + budget boundary | pass · DPR 1 and 2 |
+| C7 | Press at the same normalized CSS position with mouse and touch at 800×600 and 390×844 → read the CSS viewport and pointer position retained by WASM. | equivalence partition + viewport transition | pass · exact CSS dimensions and position across DPRs |
+| C8 | Open the angled floor, click a cell, resize to portrait, tap a different cell, then tap an empty corner inside the floor bounding box → the pressed cells highlight and the final tap restores the unselected canvas. | use-case smoke + boundary + state transition | pass · stable base color, same highlight at both DPRs, neighbor preserved, empty corner cleared |
+| C9 | Press the unit silhouette, then move the prototype unit three times after load and resize → the marker stays put on the silhouette press, advances on each move and stops at 0 AP. A distant press, staggered two-contact gesture and resize during a held touch preserve AP and position. | use-case smoke + state transitions + budget boundary | pass · DPR 1 and 2 |
 
 Machinery: `KR_BROWSER_HEADED=1 npm run test:browser` drives the generated page in Chromium using Playwright mouse/touch input and CDP multi-touch input, then reads HUD state, canvas data attributes, console output, and a screenshot. Catch2 separately checks the core's input values and rejects invalid pinch factors.
 
@@ -51,4 +51,4 @@ Machinery: `KR_BROWSER_HEADED=1 npm run test:browser` drives the generated page 
 
 ## 6. Verdict
 
-Feature status: [TESTED: 2026-12-06 · C1–C6, C8–C9 and K1 at DPR 1 and 2, cross-DPR C7 · testcases/reports/2026-12-06_tactical_movement.md]. [Run report](reports/2026-12-06_tactical_movement.md)
+Feature status: [TESTED: 2026-12-06 · C1–C6, C8–C9 and K1 at DPR 1 and 2, cross-DPR C7 · testcases/reports/2026-12-06_angled_tactical_scene.md]. [Run report](reports/2026-12-06_angled_tactical_scene.md)

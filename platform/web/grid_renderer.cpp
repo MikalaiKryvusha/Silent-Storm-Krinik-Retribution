@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 
 namespace {
@@ -9,22 +10,71 @@ namespace {
 constexpr int kColumns = 8;
 constexpr int kRows = 6;
 constexpr std::size_t kVerticesPerCell = 6;
-constexpr std::size_t kVertexCount = (kColumns * kRows + 1) * kVerticesPerCell;
+constexpr std::size_t kSceneQuads = 12;
 constexpr float kBoardFraction = 0.75F;
-constexpr float kUnitMarkerHalfWidth = 0.24F;
+constexpr float kFloorDepth = -0.22F;
+constexpr float kWallHeight = 0.38F;
+constexpr float kWallThickness = 0.28F;
+constexpr float kHighlightInset = 0.06F;
 const kr::TacticalGrid kGrid(kColumns, kRows);
 
 using Color = std::array<float, 3>;
-constexpr Color kLightCell{0.20F, 0.30F, 0.33F};
-constexpr Color kDarkCell{0.13F, 0.21F, 0.24F};
-constexpr Color kSelectedCell{0.32F, 0.75F, 0.58F};
-constexpr Color kReachableCell{0.27F, 0.48F, 0.54F};
-constexpr Color kUnitMarker{0.95F, 0.76F, 0.39F};
+constexpr Color kGround{0.36F, 0.33F, 0.28F};
+constexpr Color kGroundNearSide{0.23F, 0.21F, 0.18F};
+constexpr Color kGroundFarSide{0.18F, 0.17F, 0.15F};
+constexpr Color kWallTop{0.56F, 0.54F, 0.46F};
+constexpr Color kWallFace{0.39F, 0.37F, 0.32F};
+constexpr Color kWallEnd{0.28F, 0.27F, 0.25F};
+constexpr Color kSelectedCell{0.70F, 0.53F, 0.30F};
+constexpr Color kReachableCell{0.41F, 0.55F, 0.47F};
+constexpr Color kUnitShadow{0.19F, 0.20F, 0.19F};
+constexpr Color kUnitTrousers{0.20F, 0.28F, 0.27F};
+constexpr Color kUnitJacket{0.71F, 0.48F, 0.27F};
+constexpr Color kUnitHead{0.82F, 0.68F, 0.47F};
+
+struct Point {
+  float x;
+  float y;
+};
+
+struct UnitPart {
+  float leftTop;
+  float rightTop;
+  float leftBottom;
+  float rightBottom;
+  float top;
+  float bottom;
+  Color color;
+
+  bool contains(Point point) const {
+    if (point.y < top || point.y >= bottom) return false;
+    const float t = (point.y - top) / (bottom - top);
+    return point.x >= std::lerp(leftTop, leftBottom, t) && point.x < std::lerp(rightTop, rightBottom, t);
+  }
+};
+
+constexpr std::array kUnitParts{
+    UnitPart{-0.15F, -0.04F, -0.17F, -0.05F, -0.29F, 0, kUnitTrousers},
+    UnitPart{0.04F, 0.15F, 0.06F, 0.17F, -0.29F, 0, kUnitTrousers},
+    UnitPart{-0.23F, 0.23F, -0.16F, 0.16F, -0.62F, -0.26F, kUnitJacket},
+    UnitPart{-0.10F, 0.10F, -0.10F, 0.10F, -0.82F, -0.66F, kUnitHead},
+};
+constexpr std::size_t kUnitQuads = 1 + kUnitParts.size();
+constexpr std::size_t kVertexCount = (kColumns * kRows + kSceneQuads + kUnitQuads) * kVerticesPerCell;
 
 struct Layout {
-  float left;
-  float top;
-  float cellSize;
+  Point origin;
+  float scale;
+
+  Point project(float column, float row, float elevation = 0) const {
+    return {origin.x + scale * (column - row), origin.y + scale * ((column + row) / 2.0F - elevation)};
+  }
+
+  Point unproject(float x, float y) const {
+    const float across = (x - origin.x) / scale;
+    const float down = (y - origin.y) * 2.0F / scale;
+    return {(across + down) / 2.0F, (down - across) / 2.0F};
+  }
 };
 
 struct Vertex {
@@ -33,11 +83,15 @@ struct Vertex {
   Color color;
 };
 
-// Both drawing and picking use this rectangle before conversion to GPU clip space.
+// Fit the 2:1 floor projection in the logical viewport. GPU raster size never enters the layout.
 Layout layoutFor(int width, int height) {
-  const float cellSize = kBoardFraction * std::min(static_cast<float>(width) / kColumns,
-                                                   static_cast<float>(height) / kRows);
-  return {(width - cellSize * kColumns) / 2.0F, (height - cellSize * kRows) / 2.0F, cellSize};
+  constexpr float extent = kColumns + kRows;
+  const float scale = kBoardFraction * std::min(width / extent, height * 2.0F / extent);
+  return {{(width - (kColumns - kRows) * scale) / 2.0F, (height - extent * scale / 2.0F) / 2.0F}, scale};
+}
+
+Point unitFoot(const Layout& layout, kr::GridCell cell) {
+  return layout.project(cell.column + 0.5F, cell.row + 0.5F);
 }
 
 constexpr char kShader[] = R"wgsl(
@@ -99,17 +153,22 @@ void GridRenderer::initialize(const wgpu::Device& device, wgpu::TextureFormat fo
   vertices_ = device.CreateBuffer(&buffer);
 }
 
-std::optional<kr::GridCell> GridRenderer::hitTest(int width, int height, int x, int y) const {
+std::optional<kr::GridCell> GridRenderer::hitTest(int width, int height, int x, int y, kr::GridCell unitCell) const {
   if (width <= 0 || height <= 0) return std::nullopt;
   const auto layout = layoutFor(width, height);
-  const float localX = x - layout.left;
-  const float localY = y - layout.top;
-  if (localX < 0 || localX >= layout.cellSize * kColumns || localY < 0 || localY >= layout.cellSize * kRows) {
+  if (kGrid.contains(unitCell)) {
+    const Point foot = unitFoot(layout, unitCell);
+    const Point local{(x - foot.x) / layout.scale, (y - foot.y) / layout.scale};
+    // The projected silhouette is drawn on top and receives the hit before the floor underneath it.
+    if (std::any_of(kUnitParts.begin(), kUnitParts.end(), [local](const UnitPart& part) { return part.contains(local); })) {
+      return unitCell;
+    }
+  }
+  const auto [column, row] = layout.unproject(x, y);
+  if (column < 0 || column >= kColumns || row < 0 || row >= kRows) {
     return std::nullopt;
   }
-  const kr::GridCell cell{static_cast<int>(localX / layout.cellSize), static_cast<int>(localY / layout.cellSize)};
-  if (!kGrid.contains(cell)) return std::nullopt;
-  return cell;
+  return kr::GridCell{static_cast<int>(column), static_cast<int>(row)};
 }
 
 const kr::TacticalGrid& GridRenderer::map() const { return kGrid; }
@@ -122,39 +181,59 @@ void GridRenderer::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder&
   const float scaleY = 2.0F / height;
   std::array<Vertex, kVertexCount> data{};
   auto output = data.begin();
-  const auto addQuad = [&](float left, float top, float right, float bottom, const Color& color) {
-    const Vertex topLeft{left * scaleX - 1.0F, 1.0F - top * scaleY, color};
-    const Vertex topRight{right * scaleX - 1.0F, 1.0F - top * scaleY, color};
-    const Vertex bottomLeft{left * scaleX - 1.0F, 1.0F - bottom * scaleY, color};
-    const Vertex bottomRight{right * scaleX - 1.0F, 1.0F - bottom * scaleY, color};
-    *output++ = topLeft;
-    *output++ = bottomLeft;
-    *output++ = topRight;
-    *output++ = topRight;
-    *output++ = bottomLeft;
-    *output++ = bottomRight;
+  const auto addQuad = [&](Point a, Point b, Point c, Point d, const Color& color) {
+    for (const Point point : {a, b, c, c, b, d}) {
+      *output++ = Vertex{point.x * scaleX - 1.0F, 1.0F - point.y * scaleY, color};
+    }
   };
+  const auto addFloor = [&](float left, float top, float right, float bottom, const Color& color) {
+    addQuad(layout.project(left, top), layout.project(left, bottom),
+            layout.project(right, top), layout.project(right, bottom), color);
+  };
+
+  const Point near = layout.project(kColumns, kRows);
+  const Point nearLow = layout.project(kColumns, kRows, kFloorDepth);
+  addQuad(layout.project(0, kRows), layout.project(0, kRows, kFloorDepth), near, nearLow, kGroundNearSide);
+  addQuad(layout.project(kColumns, 0), layout.project(kColumns, 0, kFloorDepth), near, nearLow, kGroundFarSide);
+  addFloor(0, 0, kColumns, kRows, kGround);
+
+  // The wall segments stand beyond the playable cells and frame the open floor.
+  const auto addWall = [&](float left, float right) {
+    addQuad(layout.project(left, 0), layout.project(left, 0, kWallHeight),
+            layout.project(right, 0), layout.project(right, 0, kWallHeight), kWallFace);
+    addQuad(layout.project(left, 0, kWallHeight), layout.project(left, -kWallThickness, kWallHeight),
+            layout.project(right, 0, kWallHeight), layout.project(right, -kWallThickness, kWallHeight), kWallTop);
+    addQuad(layout.project(right, 0), layout.project(right, -kWallThickness),
+            layout.project(right, 0, kWallHeight), layout.project(right, -kWallThickness, kWallHeight), kWallEnd);
+  };
+  addWall(0.0F, 2.5F);
+  addWall(4.0F, 5.2F);
+  addWall(6.6F, kColumns);
+
   for (int row = 0; row < kRows; ++row) {
-    const float top = layout.top + row * layout.cellSize;
-    const float bottom = layout.top + (row + 1) * layout.cellSize;
     for (int column = 0; column < kColumns; ++column) {
-      const float left = layout.left + column * layout.cellSize;
-      const float right = layout.left + (column + 1) * layout.cellSize;
       const kr::GridCell cell{column, row};
-      const Color* color = (row + column) % 2 == 0 ? &kLightCell : &kDarkCell;
-      if (selected == cell) {
-        color = &kSelectedCell;
-      } else if (kr::canStep(kGrid, unit, cell)) {
-        color = &kReachableCell;
-      }
-      addQuad(left, top, right, bottom, *color);
+      if (selected != cell && !kr::canStep(kGrid, unit, cell)) continue;
+
+      const auto& color = selected == cell ? kSelectedCell : kReachableCell;
+      addFloor(column + kHighlightInset, row + kHighlightInset,
+               column + 1 - kHighlightInset, row + 1 - kHighlightInset, color);
     }
   }
+
+  // The original unit silhouette is upright over its map-cell footprint.
   if (kGrid.contains(unit.cell)) {
-    const float x = layout.left + (unit.cell.column + 0.5F) * layout.cellSize;
-    const float y = layout.top + (unit.cell.row + 0.5F) * layout.cellSize;
-    const float halfWidth = kUnitMarkerHalfWidth * layout.cellSize;
-    addQuad(x - halfWidth, y - halfWidth, x + halfWidth, y + halfWidth, kUnitMarker);
+    constexpr float shadowInset = 0.22F;
+    addFloor(unit.cell.column + shadowInset, unit.cell.row + shadowInset,
+             unit.cell.column + 1 - shadowInset, unit.cell.row + 1 - shadowInset, kUnitShadow);
+    const Point foot = unitFoot(layout, unit.cell);
+    const auto actorPoint = [&](float x, float y) {
+      return Point{foot.x + x * layout.scale, foot.y + y * layout.scale};
+    };
+    for (const UnitPart& part : kUnitParts) {
+      addQuad(actorPoint(part.leftTop, part.top), actorPoint(part.leftBottom, part.bottom),
+              actorPoint(part.rightTop, part.top), actorPoint(part.rightBottom, part.bottom), part.color);
+    }
   }
 
   const auto vertexCount = static_cast<uint32_t>(output - data.begin());

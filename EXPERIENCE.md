@@ -80,6 +80,12 @@
 
 ## Entries
 
+### EXP-0009 · 2026-12-06 · ❌→✅ · #browser #input #projection
+class: twins-missed
+**Lesson:** When raised scene geometry covers a different ground tile on screen, test a press on the visible object. Share draw and hit geometry to keep the press aligned.
+**Repro:** Run C9 with `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
+mechanized: tests/browser_mvp.mjs
+
 ### EXP-0008 · 2026-12-06 · ❌→✅ · #browser #input #resize
 class: guard-not-proven-against-threat
 **Lesson:** Exercise a viewport change between touch start and release. A completed tap can otherwise reuse CSS coordinates against a different board layout.

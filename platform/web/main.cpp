@@ -22,6 +22,7 @@ wgpu::TextureFormat surfaceFormat;
 kr::PrototypeState state;
 GridRenderer grid;
 kr::TacticalUnit unit{{3, 2}, 3};
+constexpr wgpu::Color kSceneBackground{0.035, 0.050, 0.059, 1.0};
 std::optional<kr::GridCell> selectedCell;
 double previousPinchDistance = 0.0;
 constexpr double kTapSlopCssPixels = 8.0;
@@ -66,21 +67,22 @@ void updateActionHud() {
 
 void selectCell(CssSize size, int x, int y) {
   // An input event may arrive before the first frame at the new viewport size.
-  selectedCell = grid.hitTest(static_cast<int>(std::round(size.width)), static_cast<int>(std::round(size.height)), x, y);
+  selectedCell = grid.hitTest(static_cast<int>(std::round(size.width)), static_cast<int>(std::round(size.height)),
+                              x, y, unit.cell);
   if (selectedCell && kr::tryStep(grid.map(), unit, *selectedCell)) updateActionHud();
 }
 
-void updateInputEvidence() {
-  EM_ASM({
+EM_JS(void, publishInputEvidence,
+      (unsigned pointerCount, unsigned wheelCount, double wheelDeltaY, unsigned wheelDeltaMode,
+       unsigned pinchCount, double pinchFactor, float pointerX, float pointerY, int inputWidth, int inputHeight), {
     const data = document.getElementById('canvas').dataset;
-    data.pointerCount = $0;
-    data.wheelCount = $1;
-    data.wheelDeltaY = $2;
-    data.wheelDeltaMode = $3;
-    data.pinchCount = $4;
-    data.pinchFactor = $5;
-  }, state.pointerCount, state.wheelCount, state.wheelDeltaY, state.wheelDeltaMode,
-     state.pinchCount, state.pinchFactor);
+    Object.assign(data, { pointerCount, wheelCount, wheelDeltaY, wheelDeltaMode,
+                          pinchCount, pinchFactor, pointerX, pointerY, inputWidth, inputHeight });
+  });
+
+void updateInputEvidence() {
+  publishInputEvidence(state.pointerCount, state.wheelCount, state.wheelDeltaY, state.wheelDeltaMode,
+                       state.pinchCount, state.pinchFactor, state.pointerX, state.pointerY, state.width, state.height);
 }
 
 void configureSurface() {
@@ -115,12 +117,11 @@ void renderFrame() {
   surface.GetCurrentTexture(&current);
   if (!current.texture) return;
 
-  const auto clear = kr::clearColor(state);
   wgpu::RenderPassColorAttachment attachment{};
   attachment.view = current.texture.CreateView();
   attachment.loadOp = wgpu::LoadOp::Clear;
   attachment.storeOp = wgpu::StoreOp::Store;
-  attachment.clearValue = {clear[0], clear[1], clear[2], clear[3]};
+  attachment.clearValue = kSceneBackground;
 
   wgpu::RenderPassDescriptor passDescriptor{};
   passDescriptor.colorAttachmentCount = 1;
