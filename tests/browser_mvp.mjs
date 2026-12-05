@@ -1,5 +1,5 @@
 // Functional browser run of the generated MVP, with observable input and screenshot evidence.
-// [TESTED: 2026-12-06 · headed WebGPU input and grid at DPR 1 and 2 · testcases/reports/2026-12-06_browser_grid.md]
+// [TESTED: 2026-12-06 · headed WebGPU input and movement at DPR 1 and 2 · testcases/reports/2026-12-06_tactical_movement.md]
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
@@ -190,6 +190,64 @@ async function checkInput(browser, deviceScaleFactor) {
     await page.touchscreen.tap(20, 430);
     assert.deepEqual(await gridPixel(286, 477), touchCell, 'C8: tap outside must clear selection');
     console.log(`C8 pass: mouse ${mouseCell} → ${mouseHighlight}, touch ${touchCell} → ${touchHighlight}, outside tap cleared`);
+
+    const expectAp = async (count) => {
+      assert.match(await page.locator('#status').textContent(), new RegExp(`\\bAP ${count}\\b`),
+        `C9: the HUD must show AP ${count}`);
+    };
+    await page.setViewportSize({ width: 800, height: 600 });
+    await checkViewport(800, 600);
+    await expectAp(3);
+    // @guard touch-release-after-viewport-change
+    // THREAT: A held CSS point is reprojected to a different cell if the viewport shrinks.
+    // PROVED-AGAINST: Unfixed movement build, where C9 showed AP 2 after releasing the held touch.
+    // GAP: The gesture is emulated in Chromium. Physical orientation changes need device coverage.
+    // ON-REAL-PATH: Headed npm run test:browser at DPR 1 and 2.
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 213, y: 404, id: 1 }] });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkViewport(390, 844);
+    await touch('touchEnd');
+    await expectAp(3);
+    await page.setViewportSize({ width: 800, height: 600 });
+    await checkViewport(800, 600);
+    const unitPixel = await gridPixel(362, 262);
+    const firstDestination = await gridPixel(437, 262);
+    const distantSameParity = await gridPixel(512, 337);
+    assert.notDeepEqual(unitPixel, firstDestination, 'C9: the unit has a distinct marker');
+    assert.notDeepEqual(firstDestination, distantSameParity, 'C9: a reachable cell is tinted');
+    await page.mouse.click(437, 262);
+    await expectAp(2);
+    assert.deepEqual(await gridPixel(437, 262), unitPixel, 'C9: the unit moved to the clicked cell');
+    assert.notDeepEqual(await gridPixel(362, 262), unitPixel, 'C9: the unit left its original cell');
+    await page.mouse.click(587, 262);
+    await expectAp(2);
+    assert.deepEqual(await gridPixel(437, 262), unitPixel, 'C9: a distant click cannot move the unit');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkViewport(390, 844);
+    const firstContact = { x: 213, y: 440, id: 1 };
+    const secondContact = { x: 300, y: 530, id: 2 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [firstContact] });
+    await expectAp(2);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [firstContact, secondContact] });
+    await touch('touchEnd');
+    await expectAp(2);
+    assert.deepEqual(await gridPixel(213, 404), unitPixel, 'C9: adding a second contact cancels movement');
+
+    await page.touchscreen.tap(213, 440);
+    await expectAp(1);
+    assert.deepEqual(await gridPixel(213, 440), unitPixel, 'C9: the unit moved to the first tapped cell');
+    await page.touchscreen.tap(250, 440);
+    await expectAp(0);
+    assert.deepEqual(await gridPixel(250, 440), unitPixel, 'C9: the last action point allows a step');
+    assert.deepEqual(await gridPixel(250, 477), await gridPixel(250, 331),
+      'C9: an adjacent cell at zero AP uses the same base color as a distant cell of the same parity');
+    await page.touchscreen.tap(250, 477);
+    await expectAp(0);
+    assert.deepEqual(await gridPixel(250, 440), unitPixel, 'C9: the unit remains in place at zero AP');
+    await page.screenshot({ path: join(root, 'build', `browser-movement-dpr-${deviceScaleFactor}.png`) });
+    console.log('C9 pass: AP 3 → 2 → 1 → 0. Distant press, staggered touch, and resize during touch preserved position');
+
     assert.deepEqual(consoleLines.filter(line => /^(?:error|pageerror):|\[KR\] WebGPU error/.test(line)), []);
     console.log('C1 pass: WebGPU ready, rendered frame changed, no browser or WebGPU errors');
     console.log(`screenshot: ${screenshot}`);

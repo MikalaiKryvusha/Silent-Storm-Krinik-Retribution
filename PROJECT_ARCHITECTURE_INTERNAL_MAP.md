@@ -5,7 +5,7 @@
 > **Living reference — never DONE-tagged.**
 >
 > State 2026-12-06. A small platform-independent core builds and passes native tests.
-> The web adapter presents a selectable WebGPU board and routes pointer, wheel and pinch input into the core. This is a
+> The web adapter presents a selectable WebGPU board with a movable test unit and routes input into the core. This is a
 > vertical slice, not the ported Silent Storm game. Rows marked *planned* describe later behavior.
 
 ---
@@ -14,7 +14,7 @@
 
 | Abstraction | What it *is* (essence) | Responsibility |
 |-------------|------------------------|----------------|
-| Simulation core (`core/`) | platform-free C++20 library | viewport, pointer, wheel and pinch state, plus `TacticalGrid` for rectangle bounds and stable cell addresses |
+| Simulation core (`core/`) | platform-free C++20 library | input state, `TacticalGrid` cell addresses, and `TacticalUnit` movement and action points |
 | Platform layer (`platform/web/`) | the adapter between core and one platform | entry point, main loop, mouse/touch → core commands, core state → renderer; one directory per platform |
 | Renderer (WebGPU) | EmdawnWebGPU behind the platform layer | draws the temporary board and highlights the selected cell. Board drawing and hit testing use one CSS-space layout. |
 | Web shell (`web/`) | thin HTML/JS around the WASM module | canvas, resize / devicePixelRatio, HUD DOM; Emscripten owns the input callbacks |
@@ -38,6 +38,7 @@ scripts ──paths──▶ tools/toolchain.mjs ◀──proves── tools/doc
 - The simulation core includes no platform, browser or graphics-API header (the RULE in `AGENT_GUIDE.md`).
 - The browser prototype stores its input viewport and pointer position in CSS pixels. DPR scales the WebGPU backing surface. The UI-wide logical-coordinate rule is in `HOUSE_RULES.md` R2.
 - The tactical grid uses zero-based map cells and 64-bit row-major indices. Its dimensions are independent of camera, pointer and raster coordinates.
+- Core movement and the browser's reachable-cell tint share `canStep`. The adapter dispatches a map cell from a primary mouse press or completed single-touch tap. A changed viewport at release discards the pending tap.
 - The renderer never mutates game state; the same core state renders identically on any backend.
 - JavaScript is a thin shell: no game rules in JS, no per-draw-call JS↔WASM traffic.
 - A tool path appears in exactly one machine place — `tools/toolchain.mjs`.

@@ -80,6 +80,12 @@
 
 ## Entries
 
+### EXP-0008 · 2026-12-06 · ❌→✅ · #browser #input #resize
+class: guard-not-proven-against-threat
+**Lesson:** Exercise a viewport change between touch start and release. A completed tap can otherwise reuse CSS coordinates against a different board layout.
+**Repro:** Run C9 with `$env:KR_BROWSER_HEADED='1'; npm run test:browser` after `npm run build:web`.
+mechanized: tests/browser_mvp.mjs
+
 ### EXP-0007 · 2026-12-06 · ❌→✅ · #browser #input #dpr
 class: claim-before-evidence
 **Lesson:** Compare rendered input at the same CSS position across two DPRs and assert the backing sizes separately. Allow a small tolerance for the reported DPR.

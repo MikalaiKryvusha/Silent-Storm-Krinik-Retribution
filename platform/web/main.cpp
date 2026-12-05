@@ -21,26 +21,32 @@ wgpu::Surface surface;
 wgpu::TextureFormat surfaceFormat;
 kr::PrototypeState state;
 GridRenderer grid;
+kr::TacticalUnit unit{{3, 2}, 3};
 std::optional<kr::GridCell> selectedCell;
 double previousPinchDistance = 0.0;
+constexpr double kTapSlopCssPixels = 8.0;
 uint32_t configuredWidth = 0;
 uint32_t configuredHeight = 0;
 
 struct CssSize {
   double width = 0.0;
   double height = 0.0;
+
+  bool operator==(const CssSize&) const = default;
 };
+
+struct PendingTap {
+  int x;
+  int y;
+  CssSize size;
+};
+
+std::optional<PendingTap> pendingTap;
 
 CssSize canvasCssSize() {
   CssSize size;
   emscripten_get_element_css_size("#canvas", &size.width, &size.height);
   return size;
-}
-
-void selectCell(int x, int y) {
-  // An input event may arrive before the first frame at the new viewport size.
-  const auto [width, height] = canvasCssSize();
-  selectedCell = grid.hitTest(static_cast<int>(std::round(width)), static_cast<int>(std::round(height)), x, y);
 }
 
 void setStatus(const char* stateName, const char* message) {
@@ -49,6 +55,19 @@ void setStatus(const char* stateName, const char* message) {
     status.dataset.state = UTF8ToString($0);
     status.textContent = UTF8ToString($1);
   }, stateName, message);
+}
+
+void updateActionHud() {
+  char message[80];
+  const char* hint = unit.actionPoints > 0 ? "Choose a marked cell" : "No moves left";
+  std::snprintf(message, sizeof(message), "AP %u · %s", unit.actionPoints, hint);
+  setStatus("ready", message);
+}
+
+void selectCell(CssSize size, int x, int y) {
+  // An input event may arrive before the first frame at the new viewport size.
+  selectedCell = grid.hitTest(static_cast<int>(std::round(size.width)), static_cast<int>(std::round(size.height)), x, y);
+  if (selectedCell && kr::tryStep(grid.map(), unit, *selectedCell)) updateActionHud();
 }
 
 void updateInputEvidence() {
@@ -109,7 +128,7 @@ void renderFrame() {
 
   const wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
   const wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&passDescriptor);
-  grid.draw(queue, pass, state.width, state.height, selectedCell);
+  grid.draw(queue, pass, state.width, state.height, selectedCell, unit);
   pass.End();
   const wgpu::CommandBuffer commands = encoder.Finish();
   queue.Submit(1, &commands);
@@ -118,7 +137,7 @@ void renderFrame() {
 EM_BOOL onPointer(int type, const EmscriptenMouseEvent* event, void*) {
   kr::registerPointer(state, static_cast<float>(event->targetX), static_cast<float>(event->targetY));
   if (type == EMSCRIPTEN_EVENT_MOUSEDOWN && event->button == 0) {
-    selectCell(event->targetX, event->targetY);
+    selectCell(canvasCssSize(), event->targetX, event->targetY);
   }
   updateInputEvidence();
   return EM_TRUE;
@@ -141,8 +160,21 @@ EM_BOOL onTouch(int type, const EmscriptenTouchEvent* event, void*) {
   if (count > 0 && (moving || type == EMSCRIPTEN_EVENT_TOUCHSTART)) {
     kr::registerPointer(state, contacts[0]->targetX, contacts[0]->targetY);
   }
-  if (count == 1 && type == EMSCRIPTEN_EVENT_TOUCHSTART) {
-    selectCell(contacts[0]->targetX, contacts[0]->targetY);
+  // A second finger can land after the first. Only a completed single-touch tap may spend AP.
+  if (type == EMSCRIPTEN_EVENT_TOUCHSTART) {
+    pendingTap.reset();
+    if (count == 1) pendingTap = PendingTap{contacts[0]->targetX, contacts[0]->targetY, canvasCssSize()};
+  } else if (moving && pendingTap && count == 1) {
+    const double dx = static_cast<double>(contacts[0]->targetX) - pendingTap->x;
+    const double dy = static_cast<double>(contacts[0]->targetY) - pendingTap->y;
+    if (std::hypot(dx, dy) > kTapSlopCssPixels) pendingTap.reset();
+  } else if (type == EMSCRIPTEN_EVENT_TOUCHEND) {
+    if (pendingTap && count == 0 && canvasCssSize() == pendingTap->size) {
+      selectCell(pendingTap->size, pendingTap->x, pendingTap->y);
+    }
+    pendingTap.reset();
+  } else if (type == EMSCRIPTEN_EVENT_TOUCHCANCEL) {
+    pendingTap.reset();
   }
   double distance = 0.0;
   if (count == 2 && type != EMSCRIPTEN_EVENT_TOUCHCANCEL) {
@@ -196,7 +228,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   kr::setViewport(state, 1, 1);
   installInput();
   configureSurface();
-  setStatus("ready", "WebGPU ready — click or tap a cell");
+  updateActionHud();
   std::printf("[KR] WebGPU ready\n");
   emscripten_set_main_loop(renderFrame, 0, false);
 }
