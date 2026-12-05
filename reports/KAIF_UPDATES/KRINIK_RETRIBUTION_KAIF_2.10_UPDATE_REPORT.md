@@ -32,3 +32,12 @@
 - `update-verify` passed, removed its temporary installer files, and stamped `verifiedAt` in the receipt. The module audit also identified the project's existing localized headings and customized template lines.
 
 > VERIFIED WITH CAVEATS - Stable KAIF 2.10, project and owner data preserved, mirror and hook checks reproduced. Fresh client trust and live hook delivery were not observed.
+
+## Live Codex follow-up — 2026-12-05 23:56 Minsk time
+
+After the owner enabled hooks, Codex App Server `hooks/list` listed all 18 project hooks as trusted for
+`d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` and all 18 as untrusted for the same path with
+`D:`. Both spellings resolved to the same directory and had identical registration hashes.
+A new ephemeral Codex CLI thread launched with the approved lowercase path completed a turn, wrote a
+hook event at `2026-12-05T20:56:54.096Z`, and returned exit 0 from `context-window.mjs --alive`
+for that thread. The existing chat still returned exit 1.
