@@ -42,6 +42,7 @@ Krinik-Retribution/
 | `CMakeLists.txt` | working native/web root build; `core/`, `tests/`, `platform/web/` | Catch2 via FetchContent; Emscripten toolchain file |
 | `core/tactical_grid.*`, `platform/web/grid_renderer.*` | map-cell addressing, WebGPU board and CSS-relative hit testing | platform renderer uses the core grid for cell bounds |
 | `core/tactical_movement.*` | unit position, AP and orthogonal movement | shared grid bounds and cell coordinates |
+| `port/codec-probe/`, `tools/test-port-codec.mjs` | pinned upstream codec staging and Win32/WASM parity probe | Reconstruction `third_party/zlib`, CMake, headless Chromium |
 | `.kimi-code/mcp.json` | four Kimi MCP servers | KUIPS, REA, Context7, Serena; requires a trusted workspace |
 | `design/flow-map/` | KUIPS manifest of screens and transitions | KUIPS 1.3.1 |
 | `AUTHOR_STYLOMETRY.md` | owner's voice portrait (public snapshot) — git-ignored | copied from sibling projects |

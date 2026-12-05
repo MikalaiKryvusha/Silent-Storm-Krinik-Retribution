@@ -30,6 +30,10 @@
         "files": ["^(?:core|tests)/.*\\.(?:cpp|h|hpp)$"],
         "runs": ["^\\s*npm\\s+run\\s+test:native(?:\\s|$)"]
       },
+      "port-codec": {
+        "files": ["^port/codec-probe/.*\\.[ch]$", "^tools/test-port-codec\\.mjs$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-port-codec\\.mjs(?:\\s|$)"]
+      },
       "code": {
         "files": ["\\.(?:m?[jt]sx?|cjs|py|go|rs|java|kt|cs|c|cc|cpp|h|hpp|rb|php|swift|sh|ps1|sql|vue|svelte|html|css)$"]
       }

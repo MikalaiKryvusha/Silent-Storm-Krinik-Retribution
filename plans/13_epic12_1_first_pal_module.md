@@ -17,3 +17,7 @@ Prepare the first actual upstream module for native and browser builds while exp
 - [ ] Wire a single authored `.res` fixture to the same reader under native CTest. Check the valid record plus missing and malformed inputs. Record the compile/link/runtime receipts, any blocked dependency and the precise seam for the next WASM plan.
 
 The phase closes after the native read succeeds on the fixture. A failed build probe records the blocking dependency and leaves the phase open. Capability selection for threads, audio and storage follows the module that needs each service. [Evidence baseline](../researches/08_engine_port_phase_baseline.md)
+
+## First staging receipt
+
+Direct Emscripten syntax check of `FileIO/FilesPackage.cpp` reached `FileIO/StdAfx.h:14` and failed on the MSVC-only `vcruntime_typeinfo.h`. The separate C codec probe builds and executes the pinned upstream zlib source in Win32 and WASM. `node tools/test-port-codec.mjs` verifies equal output. Next activity is staging the selected FileIO headers and stream adapter for record 67. [Codec report](../testcases/reports/2026-12-06_port_codec.md)

@@ -16,6 +16,11 @@
 В фазе 0 закрепили исходники и записали карту совместимости. Текущая работа — [план 13, первый модуль за PAL](plans/13_epic12_1_first_pal_module.md).
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
 
+Первый staging-прогон существующего кода прошёл. Zlib 1.1.3 из Reconstruction `37357c5` обработал
+20 байт в Win32 и Chromium с CRC32 `5506aeb4`. Следующий шаг — подготовить `FileIO` за PAL и открыть
+контрольный `.res` с записью 67. Прямая компиляция упирается в `FileIO/StdAfx.h` и `vcruntime_typeinfo.h`.
+[Прогон zlib](testcases/reports/2026-12-06_port_codec.md) · [Фикстура `.res`](researches/10_port_compatibility.md)
+
 Веб-стенд на `kr_core` проверяет WebGPU, ввод, DPR и тестовую сцену. C1–C10 и K1 прошли при DPR 1 и 2.
 Веха WASM для переноса проверяется вызовом C/C++ и Lua из закреплённого upstream через наш PAL.
 [Прогон стенда](testcases/reports/2026-12-06_tactical_paths.md) · [Исходная база](researches/08_engine_port_phase_baseline.md)
@@ -26,9 +31,6 @@ Reconstruction `37357c5` собран в Win32. С подготовленным�
 
 Krinik собирает собственную оболочку и адаптеры вокруг выбранных технических частей движка. Заимствования
 закрепляем ревизиями и проверками. Виртуальные координаты остаются сквозной задачей. [Правило R3](HOUSE_RULES.md#r3-выбирай-отдельные-технические-решения-для-нашего-проекта) · [Эпик 03](plans/03_EPIC_virtual_ui_pixels.md)
-
-Текущий чат работает автономно до штатного порога контекста по распоряжению владельца в 01:07 +03:00.
-На пороге завершения выполнить `end-chat-soft` по распоряжению владельца в 01:10 +03:00.
 
 | Фаза ТЗ | Состояние | План |
 |---|---|---|
@@ -69,9 +71,13 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Начать с ТЗ, [карты совместимости и нативного `.res`-контроля](researches/10_port_compatibility.md) и [операционного плана 13](plans/13_epic12_1_first_pal_module.md). Подготовить staging выбранного модуля и сопоставить результат со штатным инструментом Reconstruction.
+3. Прочитать [ТЗ целиком](Krinik_Reforged_TZ_Stack_and_Plan.md) и открыть [план 13](plans/13_epic12_1_first_pal_module.md). Повторить `node tools/test-port-codec.mjs`. Выделить для `FileIO` платформенные заголовки и поток чтения и проверить запись 67 по [эталону `.res`](researches/10_port_compatibility.md).
 4. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1 и 2. Существующая проверка сохраняется как стенд для адаптеров.
+
+Черновик `plans/silent-storm-wasm-port-plan.md` находится в локальной рабочей папке. Рабочий план переноса — восемь фаз `MASTER_PLAN.md` и связанные эпики по ТЗ.
+
+KNOWLEDGE: выборочный перенос опирается на закреплённые версии и воспроизводимый staging. В браузере исполнен первый upstream-компонент. Барьер FileIO и контрольный архив записаны в `testcases/reports/2026-12-06_port_codec.md` и `researches/10_port_compatibility.md`.
 
 KNOWLEDGE: в Chromium на Windows команда колеса Playwright и полученный страницей DOM deltaY могут
 различаться. Проверка сравнивает ядро с доставленным событием. Команда и наблюдения — в
