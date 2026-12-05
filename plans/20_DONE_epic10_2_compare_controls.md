@@ -14,7 +14,7 @@ Complete the specification's phase 0 compatibility map before porting a module. 
 
 - [x] Compare the `FileIO`, `Script`, `Main` and graphics input surfaces across the pinned source trees. Record exact file paths and evidence. Use `git -C Silent-Storm-Reconstruction diff --stat 61b033f25a299389a648c0f84dc0f8140a6c7ef7..37357c5bdd414737d0b6f7825fb3d09d4e32a42b -- FileIO Script Main` to separate updates to the imported Reconstruction tree from differences against Jan03 itself.
 - [x] Record native control command and data IDs from the [pinned baseline](../researches/09_port_input_baseline.md). Try available documented controls on compatible data. Retain the Android build prerequisites and earlier result. Mark each unverified runtime claim with the specific needed input or environment.
-- [x] Prioritize the first native read path by its dependency closure. Record the chosen entry point and expected ID/size/hash observations for [plan 13](13_epic12_1_first_pal_module.md). Write the compatibility matrix and judge the phase against the specification before reporting a phase transition.
+- [x] Prioritize the first native read path by its dependency closure. Record the chosen entry point and expected ID/size/hash observations for [plan 13](13_DONE_epic12_1_first_pal_module.md). Write the compatibility matrix and judge the phase against the specification before reporting a phase transition.
 
 ## Decisions made without the owner
 

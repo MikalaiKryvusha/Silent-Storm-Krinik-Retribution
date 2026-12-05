@@ -56,7 +56,7 @@
 > <!-- classes: question-already-answered, guard-not-proven-against-threat, shown-as-link,
 >      claim-before-evidence, owner-decision-not-applied, text-in-agents-world,
 >      etalon-from-dirty-tree, shell-lied, escaping-layer, twins-missed,
->      field-dropped-in-rebuild -->
+>      field-dropped-in-rebuild, source-pin-drift -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -71,6 +71,7 @@
 > | `escaping-layer` | one escaping level lost between the tool and the file |
 > | `twins-missed` | one of two layers/copies moved and the twin stayed behind |
 > | `field-dropped-in-rebuild` | a field or section silently lost when an artifact was regenerated |
+> | `source-pin-drift` | a staging receipt depends on mutable checkout or remote config |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -79,6 +80,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0010 · 2026-12-06 · ❌→✅ · #wasm #staging #fileio
+class: source-pin-drift
+**Lesson:** Read upstream staging inputs by pinned Git blob with replace refs disabled. Report the accepted origin URL instead of resolving a checkout's mutable remote config.
+**Repro:** `node tools/test-port-fileio.mjs --stage-only` prints a receipt built twice from the same commit, recording the original and staged hashes and each applied rule.
+**Trigger:** Turning a third-party checkout into a replayable staging input.
+**Not for:** Snapshots intended to include edits in the current upstream worktree.
+mechanized: tools/test-port-fileio.mjs
 
 ### EXP-0009 · 2026-12-06 · ❌→✅ · #browser #input #projection
 class: twins-missed

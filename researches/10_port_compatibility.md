@@ -1,6 +1,6 @@
 # Research 10 — Source compatibility and the first FileIO fixture
 
-> **Created:** 2026-12-06 · **Parent:** `plans/20_DONE_epic10_2_compare_controls.md` · **Status:** Initial phase 0 comparison complete · **Outbound:** `plans/13_epic12_1_first_pal_module.md`
+> **Created:** 2026-12-06 · **Parent:** `plans/20_DONE_epic10_2_compare_controls.md` · **Status:** Native record read verified 2026-12-06 02:12 +03:00 · **Outbound:** `plans/21_epic12_2_wasm_bringup.md`
 
 The source identities come from the [pinned baseline](09_port_input_baseline.md). `git diff --stat` between imported Reconstruction `61b033f` and local `37357c5`, limited to `FileIO Script Main`, reports 184 changed files. That comparison measures updates within Reconstruction. The table separately compares the 2003 source and current reference seams.
 
@@ -21,4 +21,15 @@ At 2026-12-06 01:42:15 +03:00 the actual Reconstruction `build/Release/PkgBuilde
 | File entry | ID `67`, 20 bytes, SHA-256 `bb6a02afe8caddb5fdd61be04b094c28ebd066644cca66accf98d440b55fab45` |
 | Package | Signature `0x95938921`, index offset 28, length 76, SHA-256 `e5361fcdd1040e61468158379bbe5edf5465e9940ae32ee6eec58b2576ea1425` |
 
-This establishes a source-built reference artifact. The reader's ID, payload length and checksum still need observation through the selected native and browser module targets. The Windows startup control and Android stand availability remain as recorded in `researches/09_port_input_baseline.md`. The standard menu/gameplay baseline awaits compatible data.
+The staged reader returned the reference ID, payload length and SHA-256 in [native CTest](../testcases/reports/2026-12-06_port_fileio.md). The browser parity gate comes next. The Windows startup control and Android stand availability are recorded in [the source baseline](09_port_input_baseline.md).
+
+## FileIO read seam
+
+| Source in Reconstruction `37357c5` | Dependency of the package read |
+|---|---|
+| `FileIO/FilesPackage.cpp:48–78,90–102,305–348` | `OpenFilesPackage` opens a `CFileStream`. It checks a 32-bit signature and signed 32-bit index offset, then hands the index to `CStructureSaver`. `CPackageStream` resolves an integer ID and reads the entry from its unsigned 32-bit offset and size. |
+| `FileIO/Streams.cpp:258–274,373–412` | `CFileStream` uses `fopen`, `fseek`, `fread`, `ftell` and `fclose`. The Windows directory scan and write flow belong to the separate updater. |
+| `FileIO/BasicChunk1.cpp:1–4,543–660` | The index reader depends on `Basic2` reference counting, the `BasicFactory` declarations and the upstream `Cruncher` implementation. The fixture takes the unpacked chunk route. |
+| `FileIO/StdAfx.h:13–57`, `Misc/StdAfx.h` | Both preambles pull in MSVC and Windows headers. Keep platform declarations at the staging boundary. The Android approach also separates include-path normalization and platform adapters (see [Android staging inventory](01_source_and_toolchain_recon.md#browser-port-inventory-from-the-android-staging-rules)). |
+
+`CFilesPackage::Open` converts exceptions from file opening and index checking to the same `false` result. The probe needs a file-open check at its boundary to preserve the distinction required by plan 13. The existing stream path still performs record lookup and reading.

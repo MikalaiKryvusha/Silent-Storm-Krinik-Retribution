@@ -4,7 +4,7 @@
 
 ## 1. Work
 
-Verify the first mechanical staging and browser execution step from [plan 13](../../plans/13_epic12_1_first_pal_module.md) on an authored buffer.
+Verify the first mechanical staging and browser execution step from [plan 13](../../plans/13_DONE_epic12_1_first_pal_module.md) on an authored buffer.
 
 ## 2. Contour
 
