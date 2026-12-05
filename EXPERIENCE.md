@@ -56,7 +56,7 @@
 > <!-- classes: question-already-answered, guard-not-proven-against-threat, shown-as-link,
 >      claim-before-evidence, owner-decision-not-applied, text-in-agents-world,
 >      etalon-from-dirty-tree, shell-lied, escaping-layer, twins-missed,
->      field-dropped-in-rebuild, source-pin-drift -->
+>      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -72,6 +72,7 @@
 > | `twins-missed` | one of two layers/copies moved and the twin stayed behind |
 > | `field-dropped-in-rebuild` | a field or section silently lost when an artifact was regenerated |
 > | `source-pin-drift` | a staging receipt depends on mutable checkout or remote config |
+> | `premature-process-input-close` | a subprocess handshake closes stdin before the last expected response |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -80,6 +81,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0011 · 2026-12-06 · ❌→✅ · #mcp #doctor #windows
+class: premature-process-input-close
+**Lesson:** A stdio MCP peer can stop on EOF after replying to initialization. Sequence requests after their prerequisites and begin shutdown after reading the tools receipt. Keep server-request and client-response IDs separate by message kind.
+**Repro:** `node --test tests/doctor_mcp.mjs` exercises the delayed peer, overlapping ping ID and timeouts. `npm run doctor` exercises the installed servers.
+**Trigger:** Adding a long-lived stdio protocol check to toolchain preflight.
+**Not for:** One-shot tools expecting EOF as the end of one input document.
+mechanized: tests/doctor_mcp.mjs
 
 ### EXP-0010 · 2026-12-06 · ❌→✅ · #wasm #staging #fileio
 class: source-pin-drift

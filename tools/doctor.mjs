@@ -15,8 +15,10 @@
 // ON-REAL-PATH:   2026-11-21, `npm run doctor` on the owner's machine — 13/13 OK, exit 0
 // [TESTED: 2026-11-21 · npm run doctor 13/13 OK (both MCP servers answered tools/list: REA 263, KUIPS 6);
 //  control run KR_TOOLS=<empty dir> → 10 MISSING, exit 1 · testcases/reports/2026-11-21_toolchain-doctor.md]
+// [TESTED: 2026-12-06 · live MCP handshake across all 4 servers · testcases/reports/2026-12-06_doctor_mcp.md]
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { mcpToolCount } from './mcp-probe.mjs';
 import { tools, emscriptenEnv } from './toolchain.mjs';
 
 // Run a command and return the first non-empty output line (stdout first, then stderr).
@@ -26,20 +28,6 @@ function firstLine(cmd, args, opts = {}) {
   const text = `${r.stdout || ''}\n${r.stderr || ''}`;
   const line = text.split(/\r?\n/).map((s) => s.trim()).find((s) => s && !s.startsWith('shared:INFO')) || '';
   return { ok: r.status === 0, line };
-}
-
-// Speak MCP to a stdio server: initialize + tools/list, return the tool count.
-function mcpToolCount(cmd, args, env) {
-  const input = [
-    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'kr-doctor', version: '0' } } },
-    { jsonrpc: '2.0', method: 'notifications/initialized' },
-    { jsonrpc: '2.0', id: 2, method: 'tools/list' },
-  ].map((m) => JSON.stringify(m)).join('\n') + '\n';
-  const r = spawnSync(cmd, args, { input, encoding: 'utf8', timeout: 90000, env: { ...process.env, ...env } });
-  for (const l of (r.stdout || '').split('\n')) {
-    try { const m = JSON.parse(l); if (m.id === 2 && m.result) return { ok: true, line: `MCP: ${m.result.tools.length} tools` }; } catch { /* not a JSON-RPC line */ }
-  }
-  return { ok: false, line: `no tools/list answer (exit ${r.status})` };
 }
 
 const checks = [
@@ -66,7 +54,7 @@ let bad = 0;
 for (const [name, path, probe] of checks) {
   let status; let line = '';
   if (!path || !existsSync(path)) { status = 'MISSING'; }
-  else { const r = probe(); status = r.ok ? 'OK' : 'BROKEN'; line = r.line; }
+  else { const r = await probe(); status = r.ok ? 'OK' : 'BROKEN'; line = r.line; }
   if (status !== 'OK') bad++;
   console.log(`${status.padEnd(8)} ${name.padEnd(26)} ${line.slice(0, 70).padEnd(70)} ${path || '-'}`);
 }

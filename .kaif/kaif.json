@@ -38,6 +38,10 @@
         "files": ["^port/fileio-probe/.*\\.(?:cpp|h|mjs)$", "^tools/test-port-fileio\\.mjs$"],
         "runs": ["^\\s*node\\s+(?:\\./)?tools/test-port-fileio\\.mjs\\s*$"]
       },
+      "doctor-mcp": {
+        "files": ["^tools/(?:doctor|mcp-probe)\\.mjs$", "^tests/doctor_mcp\\.mjs$"],
+        "runs": ["^\\s*npm\\s+run\\s+doctor\\s*$", "^\\s*node\\s+--test\\s+(?:\\./)?tests/doctor_mcp\\.mjs\\s*$"]
+      },
       "code": {
         "files": ["\\.(?:m?[jt]sx?|cjs|py|go|rs|java|kt|cs|c|cc|cpp|h|hpp|rb|php|swift|sh|ps1|sql|vue|svelte|html|css)$"]
       }
