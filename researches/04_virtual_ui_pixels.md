@@ -23,6 +23,7 @@ This gives an implementation boundary to `GOAL.md`'s existing resolution, aspect
 - `platform/web/main.cpp` reads CSS dimensions and sets the input viewport in those units. It configures the WebGPU surface with rounded CSS dimensions times DPR. The same center response across both DPRs and after resize is observed in [the browser report](../testcases/reports/2026-12-06_browser_dpr.md).
 - `web/index.html` contains a DOM status HUD with CSS sizes and safe-area insets. It has no interactive game controls or in-game resolution setting. `core/kr_core.h` stores the prototype pointer state and has no screen layout model.
 - The local `Silent-Storm-Reconstruction/Main/UIWindow.cpp:257–273` already has `CWindow::VirtualToScreen` for points and rectangles. It divides viewport width by 1024 and height by 768 independently. `Main/iCommonUI.cpp:739–750` combines this conversion with a separate dimension calculation for a 3D portrait. These call sites are evidence for the migration inventory, including old aspect-sensitive behavior.
+- The [upstream review](01_source_and_toolchain_recon.md#upstream-review-2026-12-06) identifies two commits already available in the local Reconstruction tree for fractional UI geometry and resolution-independent dialog pagination.
 
 ## Implications
 

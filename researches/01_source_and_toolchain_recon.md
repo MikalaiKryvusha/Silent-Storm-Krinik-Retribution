@@ -33,3 +33,15 @@
 ## Unresolved engineering fork
 
 A direct Emscripten port of the Reconstruction tree and an adaptation of the bgfx-based port have different costs and risks. Do not choose between them until the native baseline and the browser-incompatible construct inventory are observed.
+
+## Upstream review, 2026-12-06
+
+Verified remote default-branch tips with `git ls-remote --symref` and inspected the changed files or pinned upstream documentation. The local working trees and branch pointers were left as observed.
+
+| Source | Observed delta | Relevance to Krinik |
+|---|---|---|
+| `met-nikita/Silent-Storm-Reconstruction` | Local `develop` `ae4c7f2` is two commits behind remote `37357c5`. `5a7a945` fixes a crash hitting a frozen item. `37357c5` changes AI routing around bodies when the difficulty option is enabled. Only `Main/RPGBullet.cpp`, `Main/aiRouteMisc.cpp` and `Main/aiRouteMisc.h` changed. | Record the routing case for future navigation validation. The crash fix belongs to the later combat baseline. [Routing change](https://github.com/met-nikita/Silent-Storm-Reconstruction/commit/37357c5) · [Crash fix](https://github.com/met-nikita/Silent-Storm-Reconstruction/commit/5a7a945) |
+| `TanghaohanSC/silent-storm-port` | This is the actual local `silent-storm-port/` origin. Remote `main` and local `HEAD` both point to `57b49ef` from 2026-05-21. The local `.gitignore` has edits. | No newer commits on the tracked branch. It remains the SDL3/bgfx reference already inspected for the native MVP. [Tracked tip](https://github.com/TanghaohanSC/silent-storm-port/commit/57b49ef) |
+| `timskap/silent-storm-port` | Distinct Nival fork named in the technical brief. Its default `android-port` branch points to `23fec86` from 2026-10-06. It stages selected legacy modules for Android NDK, has a GLES adapter and touch gestures, and imports Reconstruction with an explicit list of Android-enabled patches. Its authors document on-device mission runs. | Use the staging inventory to identify x86 assembly, MSVC-only code and platform assumptions before WASM integration. Use the Android run notes as evidence of what the authors measured on their device. Browser behavior remains a separate verification. [Android port notes](https://github.com/timskap/silent-storm-port/blob/23fec86/android/docs/PORTING.md) · [Reconstruction integration](https://github.com/timskap/silent-storm-port/blob/23fec86/android/docs/RECONSTRUCTION.md) |
+
+Both fractional UI geometry (`5b7ed05`) and resolution-independent dialog pagination (`e9f4cdd`) were found during the Android branch review. `git merge-base --is-ancestor <sha> HEAD` returned 0 for each in the local Reconstruction checkout. These are existing examples for the virtual-pixel epic and are already available locally. [Fractional UI geometry](https://github.com/met-nikita/Silent-Storm-Reconstruction/commit/5b7ed05) · [Dialog pagination](https://github.com/met-nikita/Silent-Storm-Reconstruction/commit/e9f4cdd)

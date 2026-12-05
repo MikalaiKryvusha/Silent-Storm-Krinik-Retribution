@@ -68,6 +68,11 @@ KNOWLEDGE: в Chromium на Windows команда колеса Playwright и п
 KNOWLEDGE: Codex на Windows учитывает регистр буквы диска в одобрении хуков. Замеры и проверка
 живого сеанса — в `EXPERIENCE.md` (EXP-0006) и отчёте обновления KAIF 2.10.
 
+KNOWLEDGE: локальная папка `silent-storm-port/` ведёт к TanghaohanSC. Отдельная ветка `android-port`
+из проекта timskap содержит перечень адаптаций под NDK и ARM64 для будущего исследования WASM-порта.
+В Reconstruction есть два новых коммита и два уже доступных локально изменения для эпика UI.
+[Сверка источников](researches/01_source_and_toolchain_recon.md#upstream-review-2026-12-06)
+
 ---
 
 ## Открытые баги
