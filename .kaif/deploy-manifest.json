@@ -4470,11 +4470,7 @@
     "build": "8575a2b46fc8",
     "projectName": "Krinik-Retribution",
     "contextWindow": {
-      "tokens": 1048576,
-      "warnPct": 75,
-      "cutPct": 80,
-      "closePct": 85,
-      "forcePct": 92
+      "tokens": 1048576
     }
   }
 }

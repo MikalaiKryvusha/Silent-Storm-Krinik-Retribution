@@ -41,3 +41,11 @@ After the owner enabled hooks, Codex App Server `hooks/list` listed all 18 proje
 A new ephemeral Codex CLI thread launched with the approved lowercase path completed a turn, wrote a
 hook event at `2026-12-05T20:56:54.096Z`, and returned exit 0 from `context-window.mjs --alive`
 for that thread. The existing chat still returned exit 1.
+
+## Context-window thresholds accepted
+
+`[OWNER]` «новые пороги схежки за контекстным окном из КАИФ 2.10 принимаем» · 2026-12-05 · project chat.
+
+Removed the four project percentage overrides from the live marker and recovery snapshot. Codex uses
+75%, 80%, 85%, 90% and 95% of the measured thread window. Kimi uses 70%, 75%, 80% and 90% of the full
+1,048,576-token window with native compaction disabled. Claude Code uses 75%, 80%, 85% and 92%.
