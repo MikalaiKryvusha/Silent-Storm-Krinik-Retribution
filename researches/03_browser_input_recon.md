@@ -1,6 +1,6 @@
 # Research 03 — Browser wheel and pinch input
 
-> **Created:** 2026-12-05 · **Parent:** `STATUS.md` phase 1 · **Status:** Recon complete 2026-12-05 · **Outbound:** `plans/02_browser_input.md`
+> **Created:** 2026-12-05 · **Parent:** `STATUS.md` phase 1 · **Status:** Recon complete 2026-12-05 · **Outbound:** `plans/02_DONE_browser_input.md`
 
 ## Question
 

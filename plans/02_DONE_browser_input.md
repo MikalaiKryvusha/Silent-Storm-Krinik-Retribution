@@ -48,3 +48,7 @@
 ## Decisions made without the owner
 
 - `[AI]` Keep wheel deltas and pinch ratios as separate raw inputs; the current clear-frame prototype has no camera or map behavior to accept a meaningful zoom command. Basis: `researches/03_browser_input_recon.md`.
+
+## ✅ STATUS: DONE (2026-12-06 02:44 +03:00)
+
+The browser input work was previously verified on 2026-12-05. The backlog review cross-checked the wheel and pinch cases against the headed Chromium report. [Original run](../testcases/reports/2026-12-05_browser_input.md)

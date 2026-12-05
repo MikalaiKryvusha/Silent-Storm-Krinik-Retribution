@@ -5,7 +5,7 @@
 
 ## 1. Work
 
-Verified the acceptance criteria of `plans/01_browser_mvp.md`: native core behavior, the core/platform
+Verified the acceptance criteria of `plans/01_DONE_browser_mvp.md`: native core behavior, the core/platform
 boundary, web artifact generation, real WebGPU presentation, mouse/touch input and viewport resize.
 The source case set is `tests/kr_core_test.cpp` plus the functional driver `tests/browser_mvp.mjs`.
 
@@ -55,7 +55,7 @@ counters, resize log and the captured canvas were read.
 - `testcases/reports/2026-11-21_browser-mvp.png`
 - `tests/browser_mvp.mjs`
 - `tests/kr_core_test.cpp`
-- `plans/01_browser_mvp.md`
+- `plans/01_DONE_browser_mvp.md`
 
 ## 7. Verdict
 

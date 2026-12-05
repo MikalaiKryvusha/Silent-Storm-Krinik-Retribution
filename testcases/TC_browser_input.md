@@ -1,7 +1,7 @@
 # Test cases — Browser wheel and pinch input
 
 **Created:** 2026-12-05 · **Under test:** Browser input handoff for wheel and two-finger pinch · **Version/build:** local C++20 / Emscripten 7.0.0 / EmdawnWebGPU vertical slice  
-**Test basis:** `STATUS.md` phase 1 names wheel and pinch as the next unfinished browser input; `researches/03_browser_input_recon.md` records that wheel `deltaY` is paired with `deltaMode`, and that no project pinch mapping exists. `plans/02_browser_input.md` defines this slice's observable behavior.
+**Test basis:** `researches/03_browser_input_recon.md` records the relationship between wheel `deltaY` and `deltaMode` and the decision about raw pinch ratios. `plans/02_DONE_browser_input.md` defines this slice's observable behavior.
 
 ## 1. Goal vector
 

@@ -31,3 +31,11 @@ presents frames, and pointer input changes the visible result on desktop and tou
   completed port. The source recon (`researches/01`) owns that larger integration fork.
 - **Medium:** headless Chromium may lack WebGPU on this machine; capture the browser's actual capability result.
 - **Low:** device-pixel-ratio changes can leave the surface stale; reconfigure it when the observed canvas size changes.
+
+## Decisions made without the owner
+
+- `[AI]` Used one WebGPU canvas and the course of native core checks, web build and a headed Playwright run to verify the first browser slice on the local stand.
+
+## ✅ STATUS: DONE (2026-12-06 02:44 +03:00)
+
+The browser MVP was previously verified on 2026-11-21. The backlog review cross-checked the green native and web commands and the browser observations at DPR 1 and 2. [Original run](../testcases/reports/2026-11-21_browser_mvp.md)
