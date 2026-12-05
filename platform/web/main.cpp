@@ -51,7 +51,9 @@ void configureSurface() {
   const double scale = emscripten_get_device_pixel_ratio();
   const auto width = static_cast<uint32_t>(std::max(1.0, std::round(cssWidth * scale)));
   const auto height = static_cast<uint32_t>(std::max(1.0, std::round(cssHeight * scale)));
-  kr::setViewport(state, static_cast<int>(width), static_cast<int>(height));
+  // DOM pointer coordinates use CSS pixels. DPR applies only to the render surface.
+  // [TESTED: 2026-12-06 · equal pointer response at DPR 1 and 2 · testcases/reports/2026-12-06_browser_dpr.md]
+  kr::setViewport(state, static_cast<int>(std::round(cssWidth)), static_cast<int>(std::round(cssHeight)));
   if (width == configuredWidth && height == configuredHeight) return;
 
   wgpu::SurfaceConfiguration config{};

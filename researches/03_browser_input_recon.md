@@ -30,3 +30,9 @@ How should the browser vertical slice capture wheel and two-finger pinch input w
 ## Limits
 
 The API source and local browser harness establish event capture, not behavior on physical touch hardware. This recon does not set camera sensitivity, zoom limits, or map semantics; those require a rendered scene and acceptance criteria.
+
+## CSS and backing pixel coordinates
+
+- Emscripten 7.0.0 fills `EmscriptenMouseEvent.targetX/Y` and `EmscriptenTouchPoint.targetX/Y` in installed `src/lib/libhtml5.js` using DOM `clientX/Y` minus the target's bounding rectangle. These are CSS-space coordinates. Chromium distinguishes DOM layout and pointer coordinates from physical raster pixels. [Chrome coordinate model](https://developer.chrome.com/docs/web-platform/html-in-canvas/concepts#coordinate-systems)
+- The canvas backing resolution scales with `devicePixelRatio`. The input viewport and pointer coordinates share CSS units so the same CSS position gives the same normalized result at different densities. [MDN canvas DPR example](https://developer.mozilla.org/en-US/docs/Web/API/Window/devicePixelRatio#examples)
+- In headed Chromium on this machine, Playwright's DPR 1 and 2 contexts reported `1.0000000298023224` and `2.0000000596046448`. The browser harness allows a narrow tolerance for DPR and checks CSS and backing dimensions exactly. [Playwright Browser.newContext](https://playwright.dev/docs/api/class-browser#browser-new-context-option-device-scale-factor)

@@ -14,6 +14,8 @@
 | R1 | WHEN a wheel event reaches the canvas, the core shall retain its `deltaY` and `deltaMode` and increment the wheel count. | event count and values · headed Chromium canvas data attributes · 1 event, exact values |
 | R2 | WHEN two active touch points move, the core shall retain the ratio of their current distance to the previous distance when that ratio is finite and positive. | pinch ratio · headed Chromium canvas data attribute · expansion 1.4 ± 0.02 and contraction 0.7 ± 0.02 |
 | R3 | WHEN the page opens without wheel or pinch input, the core shall report zero event counts and a pinch factor of 1. | initial counters and factor · browser canvas data attributes · wheel 0, pinch 0, factor 1 |
+| R4 | WHEN the browser changes the canvas viewport at DPR 1 or 2, the WebGPU surface shall match the CSS dimensions multiplied by DPR. | CSS and backing pixel dimensions · headed Chromium · 800×600 → 390×844 CSS px and 1600×1200 → 780×1688 backing px at DPR 2 |
+| R5 | WHEN a pointer reaches the same CSS position in the same viewport at either DPR, the prototype shall render the same pointer response. | sampled frame RGBA · headed Chromium · equal values across DPRs for a mouse action and a single touch after resize |
 
 ## 3. Coverage matrix — dimensions and holes
 
@@ -23,6 +25,7 @@
 | Pinch distance | two contacts spreading and closing | more than two simultaneous contacts; the app deliberately uses the first two |
 | Gesture lifecycle | begin with two contacts; reset on fewer than two contacts and cancellation | OS-specific physical touch cancellation paths; browser-emulated sequence only |
 | Surrounding path | initial WebGPU startup, mouse/touch pointer evidence, viewport resize, console errors | WebGPU-unavailable browser path was already covered by the MVP plan and is not changed here |
+| Coordinate space | DPR 1 and 2, landscape then portrait, mouse then single touch | fractional DPR and physical touch devices |
 
 ## 4. Cases
 
@@ -34,6 +37,7 @@
 | C4 | Start two touches 100 CSS px apart and move to 70 px apart → canvas reports factor 0.7 ± 0.02. | boundary / direction pair | pass · factor 0.7 within 0.02 |
 | C5 | Move/click with mouse, tap with one touch, and resize 800×600 → 390×844 → pointer evidence advances and the WebGPU surface follows the new viewport. | regression use-case | pass · backing size 390×844, tap advanced count |
 | C6 | Begin a two-touch gesture, then end or cancel it before starting another → the next gesture uses its own initial distance. | state transition | pass · fresh baseline after end and cancel |
+| C7 | Repeat the 800×600 mouse action and the single tap after the 390×844 resize at DPR 2 → both sampled pixels match the DPR 1 results. | equivalence partition + viewport transition | pass · same RGBA and exact CSS/backing sizes |
 
 Machinery: `KR_BROWSER_HEADED=1 npm run test:browser` drives the generated page in Chromium using Playwright mouse/touch input and CDP multi-touch input, then reads HUD state, canvas data attributes, console output, and a screenshot. Catch2 separately checks the core's input values and rejects invalid pinch factors.
 
@@ -45,4 +49,4 @@ Machinery: `KR_BROWSER_HEADED=1 npm run test:browser` drives the generated page 
 
 ## 6. Verdict
 
-Feature status: [TESTED: 2026-12-05 · C1–C6 and K1 · testcases/reports/2026-12-05_browser_input.md]. [Run report](reports/2026-12-05_browser_input.md)
+Feature status: [TESTED: 2026-12-06 · C1–C6 and K1 at DPR 1 and 2, cross-DPR C7 · testcases/reports/2026-12-06_browser_dpr.md]. [Run report](reports/2026-12-06_browser_dpr.md)

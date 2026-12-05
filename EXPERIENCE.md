@@ -80,6 +80,12 @@
 
 ## Entries
 
+### EXP-0007 · 2026-12-06 · ❌→✅ · #browser #input #dpr
+class: claim-before-evidence
+**Lesson:** Compare rendered input at the same CSS position across two DPRs and assert the backing sizes separately. Allow a small tolerance for the reported DPR.
+**Repro:** Run `$env:KR_BROWSER_HEADED='1'; npm run test:browser` after `npm run build:web`.
+mechanized: tests/browser_mvp.mjs
+
 ### EXP-0006 · 2026-12-06 · ✅ · #kaif #codex #windows
 class: claim-before-evidence
 **Context:** Verifying newly approved Codex hooks after the KAIF 2.10 update.
