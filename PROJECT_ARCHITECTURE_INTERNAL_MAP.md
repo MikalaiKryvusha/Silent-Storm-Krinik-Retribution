@@ -14,7 +14,7 @@
 
 | Abstraction | What it *is* (essence) | Responsibility |
 |-------------|------------------------|----------------|
-| Simulation core (`core/`) | platform-free C++20 library | viewport, pointer position, wheel delta and unit, pinch factor and event counts. Later phases add the game rules. |
+| Simulation core (`core/`) | platform-free C++20 library | viewport, pointer, wheel and pinch state, plus `TacticalGrid` for rectangle bounds and stable cell addresses |
 | Platform layer (`platform/web/`) | the adapter between core and one platform | entry point, main loop, mouse/touch → core commands, core state → renderer; one directory per platform |
 | Renderer (WebGPU) | EmdawnWebGPU behind the platform layer | currently turns the core state into clear frames; later draws game snapshots |
 | Web shell (`web/`) | thin HTML/JS around the WASM module | canvas, resize / devicePixelRatio, HUD DOM; Emscripten owns the input callbacks |
@@ -37,6 +37,7 @@ scripts ──paths──▶ tools/toolchain.mjs ◀──proves── tools/doc
 
 - The simulation core includes no platform, browser or graphics-API header (the RULE in `AGENT_GUIDE.md`).
 - The browser prototype stores its input viewport and pointer position in CSS pixels. DPR scales the WebGPU backing surface. The UI-wide logical-coordinate rule is in `HOUSE_RULES.md` R2.
+- The tactical grid uses zero-based map cells and 64-bit row-major indices. Its dimensions are independent of camera, pointer and raster coordinates.
 - The renderer never mutates game state; the same core state renders identically on any backend.
 - JavaScript is a thin shell: no game rules in JS, no per-draw-call JS↔WASM traffic.
 - A tool path appears in exactly one machine place — `tools/toolchain.mjs`.
