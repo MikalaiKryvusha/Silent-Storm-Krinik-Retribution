@@ -28,12 +28,12 @@
 
 | # | Case (steps → expected) | Technique | Status + evidence |
 |---|---|---|---|
-| C1 | Open the generated page → HUD reaches `ready`; read the first WebGPU frame and console → no page errors. | use-case smoke | [NOT-TESTED] |
-| C2 | Send one wheel event with `deltaY=120`, `deltaMode=0` → canvas reports count 1 and the exact delta/mode. | equivalence partition + state transition | [NOT-TESTED] |
-| C3 | Start two touches 100 CSS px apart and move to 140 px apart → canvas reports factor 1.4 ± 0.02. | boundary / direction pair | [NOT-TESTED] |
-| C4 | Start two touches 100 CSS px apart and move to 70 px apart → canvas reports factor 0.7 ± 0.02. | boundary / direction pair | [NOT-TESTED] |
-| C5 | Move/click with mouse, tap with one touch, and resize 800×600 → 390×844 → pointer evidence advances and the WebGPU surface follows the new viewport. | regression use-case | [NOT-TESTED] |
-| C6 | Begin a two-touch gesture, then end or cancel it before starting another → the next gesture uses its own initial distance. | state transition | [NOT-TESTED] |
+| C1 | Open the generated page → HUD reaches `ready`; read the first WebGPU frame and console → no page errors. | use-case smoke | pass · HUD ready, rendered pixel changed and console clean |
+| C2 | Send one wheel event with `deltaY=120`, `deltaMode=0` → canvas reports count 1 and the exact delta/mode. | equivalence partition + state transition | pass · count 1, delta 120, mode 0 |
+| C3 | Start two touches 100 CSS px apart and move to 140 px apart → canvas reports factor 1.4 ± 0.02. | boundary / direction pair | pass · factor 1.4 within 0.02 |
+| C4 | Start two touches 100 CSS px apart and move to 70 px apart → canvas reports factor 0.7 ± 0.02. | boundary / direction pair | pass · factor 0.7 within 0.02 |
+| C5 | Move/click with mouse, tap with one touch, and resize 800×600 → 390×844 → pointer evidence advances and the WebGPU surface follows the new viewport. | regression use-case | pass · backing size 390×844, tap advanced count |
+| C6 | Begin a two-touch gesture, then end or cancel it before starting another → the next gesture uses its own initial distance. | state transition | pass · fresh baseline after end and cancel |
 
 Machinery: `KR_BROWSER_HEADED=1 npm run test:browser` drives the generated page in Chromium using Playwright mouse/touch input and CDP multi-touch input, then reads HUD state, canvas data attributes, console output, and a screenshot. Catch2 separately checks the core's input values and rejects invalid pinch factors.
 
@@ -41,8 +41,8 @@ Machinery: `KR_BROWSER_HEADED=1 npm run test:browser` drives the generated page 
 
 | # | Control → expected: the behaviour is absent | Status + evidence |
 |---|---|---|
-| K1 | Load a fresh page and send no wheel or multi-touch input → wheel count 0, pinch count 0, pinch factor 1. | [NOT-TESTED] |
+| K1 | Load a fresh page and send no wheel or multi-touch input → wheel count 0, pinch count 0, pinch factor 1. | pass · counts 0, factor 1 |
 
 ## 6. Verdict
 
-Feature status: [NOT-TESTED]. The feature can be marked tested only after C1–C6 and K1 have statuses with observations, the coverage holes remain named, and the control case passes. The headed Chromium run report is `testcases/reports/2026-12-05_browser_input.md`.
+Feature status: [TESTED: 2026-12-05 · C1–C6 and K1 · testcases/reports/2026-12-05_browser_input.md]. [Run report](reports/2026-12-05_browser_input.md)

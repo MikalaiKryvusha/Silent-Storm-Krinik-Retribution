@@ -3,6 +3,8 @@
 
 #include "kr_core.h"
 
+#include <limits>
+
 using Catch::Approx;
 
 TEST_CASE("prototype starts with a known viewport and clear color") {
@@ -36,4 +38,32 @@ TEST_CASE("pointer coordinates stay inside the viewport") {
   const auto color = kr::clearColor(state);
   REQUIRE(color[0] == Approx(0.02F));
   REQUIRE(color[1] == Approx(0.53F));
+}
+
+TEST_CASE("wheel keeps the signed delta and its units together") {
+  auto state = kr::makePrototypeState(800, 600);
+  REQUIRE(state.wheelCount == 0);
+  kr::registerWheel(state, 120.0, 0);
+  REQUIRE(state.wheelCount == 1);
+  REQUIRE(state.wheelDeltaY == 120.0);
+  REQUIRE(state.wheelDeltaMode == 0);
+  kr::registerWheel(state, -1.5, 1);
+  REQUIRE(state.wheelCount == 2);
+  REQUIRE(state.wheelDeltaY == -1.5);
+  REQUIRE(state.wheelDeltaMode == 1);
+}
+
+TEST_CASE("pinch stores only finite positive factors") {
+  auto state = kr::makePrototypeState(800, 600);
+  REQUIRE(state.pinchCount == 0);
+  REQUIRE(state.pinchFactor == 1.0);
+  kr::registerPinch(state, 1.4);
+  REQUIRE(state.pinchFactor == 1.4);
+  kr::registerPinch(state, 0.7);
+  for (const double invalid : {0.0, -1.0, std::numeric_limits<double>::infinity(),
+                               std::numeric_limits<double>::quiet_NaN()}) {
+    kr::registerPinch(state, invalid);
+  }
+  REQUIRE(state.pinchFactor == 0.7);
+  REQUIRE(state.pinchCount == 2);
 }

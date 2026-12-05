@@ -1,7 +1,8 @@
-// [TESTED: 2026-11-21 · Catch2 native cases + browser input · testcases/reports/2026-11-21_browser_mvp.md]
+// [TESTED: 2026-12-05 · native and headed WebGPU input · testcases/reports/2026-12-05_browser_input.md]
 #include "kr_core.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace kr {
 
@@ -22,6 +23,18 @@ void registerPointer(PrototypeState& state, float x, float y) {
   state.pointerX = std::clamp(x, 0.0F, static_cast<float>(state.width));
   state.pointerY = std::clamp(y, 0.0F, static_cast<float>(state.height));
   state.pointerCount++;
+}
+
+void registerWheel(PrototypeState& state, double deltaY, unsigned deltaMode) {
+  state.wheelDeltaY = deltaY;
+  state.wheelDeltaMode = deltaMode;
+  ++state.wheelCount;
+}
+
+void registerPinch(PrototypeState& state, double factor) {
+  if (!std::isfinite(factor) || factor <= 0.0) return;
+  state.pinchFactor = factor;
+  ++state.pinchCount;
 }
 
 std::array<float, 4> clearColor(const PrototypeState& state) {

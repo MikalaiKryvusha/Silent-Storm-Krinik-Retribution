@@ -1,5 +1,5 @@
 // Emscripten + EmdawnWebGPU vertical slice. Rendering reads core state but never mutates it.
-// [TESTED: 2026-11-21 · headed Chromium WebGPU + mouse/touch · testcases/reports/2026-11-21_browser_mvp.md]
+// [TESTED: 2026-12-05 · native and headed WebGPU input · testcases/reports/2026-12-05_browser_input.md]
 #include <emscripten.h>
 #include <emscripten/html5.h>
 #include <webgpu/webgpu_cpp.h>
@@ -19,6 +19,7 @@ wgpu::Queue queue;
 wgpu::Surface surface;
 wgpu::TextureFormat surfaceFormat;
 kr::PrototypeState state;
+double previousPinchDistance = 0.0;
 uint32_t configuredWidth = 0;
 uint32_t configuredHeight = 0;
 
@@ -30,10 +31,17 @@ void setStatus(const char* stateName, const char* message) {
   }, stateName, message);
 }
 
-void updatePointerEvidence() {
+void updateInputEvidence() {
   EM_ASM({
-    document.getElementById('canvas').dataset.pointerCount = String($0);
-  }, state.pointerCount);
+    const data = document.getElementById('canvas').dataset;
+    data.pointerCount = $0;
+    data.wheelCount = $1;
+    data.wheelDeltaY = $2;
+    data.wheelDeltaMode = $3;
+    data.pinchCount = $4;
+    data.pinchFactor = $5;
+  }, state.pointerCount, state.wheelCount, state.wheelDeltaY, state.wheelDeltaMode,
+     state.pinchCount, state.pinchFactor);
 }
 
 void configureSurface() {
@@ -88,23 +96,49 @@ void renderFrame() {
 
 EM_BOOL onPointer(int, const EmscriptenMouseEvent* event, void*) {
   kr::registerPointer(state, static_cast<float>(event->targetX), static_cast<float>(event->targetY));
-  updatePointerEvidence();
+  updateInputEvidence();
   return EM_TRUE;
 }
 
-EM_BOOL onTouch(int, const EmscriptenTouchEvent* event, void*) {
-  if (event->numTouches < 1) return EM_FALSE;
-  const auto& point = event->touches[0];
-  kr::registerPointer(state, static_cast<float>(point.targetX), static_cast<float>(point.targetY));
-  updatePointerEvidence();
+EM_BOOL onWheel(int, const EmscriptenWheelEvent* event, void*) {
+  kr::registerWheel(state, event->deltaY, event->deltaMode);
+  updateInputEvidence();
   return EM_TRUE;
+}
+
+EM_BOOL onTouch(int type, const EmscriptenTouchEvent* event, void*) {
+  // onTarget selects active canvas contacts. numTouches can include a lifted finger.
+  const EmscriptenTouchPoint* contacts[2]{};
+  int count = 0;
+  for (int i = 0; i < event->numTouches && count < 2; ++i) {
+    if (event->touches[i].onTarget) contacts[count++] = &event->touches[i];
+  }
+  const bool moving = type == EMSCRIPTEN_EVENT_TOUCHMOVE;
+  if (count > 0 && (moving || type == EMSCRIPTEN_EVENT_TOUCHSTART)) {
+    kr::registerPointer(state, contacts[0]->targetX, contacts[0]->targetY);
+  }
+  double distance = 0.0;
+  if (count == 2 && type != EMSCRIPTEN_EVENT_TOUCHCANCEL) {
+    distance = std::hypot(static_cast<double>(contacts[0]->targetX) - contacts[1]->targetX,
+                          static_cast<double>(contacts[0]->targetY) - contacts[1]->targetY);
+    if (moving && previousPinchDistance > 0.0) {
+      kr::registerPinch(state, distance / previousPinchDistance);
+    }
+  }
+  previousPinchDistance = distance;
+  updateInputEvidence();
+  return type != EMSCRIPTEN_EVENT_TOUCHCANCEL;
 }
 
 void installInput() {
   emscripten_set_mousemove_callback("#canvas", nullptr, true, onPointer);
   emscripten_set_mousedown_callback("#canvas", nullptr, true, onPointer);
+  emscripten_set_wheel_callback("#canvas", nullptr, true, onWheel);
   emscripten_set_touchstart_callback("#canvas", nullptr, true, onTouch);
   emscripten_set_touchmove_callback("#canvas", nullptr, true, onTouch);
+  emscripten_set_touchend_callback("#canvas", nullptr, true, onTouch);
+  emscripten_set_touchcancel_callback("#canvas", nullptr, true, onTouch);
+  updateInputEvidence();
 }
 
 void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::StringView message) {

@@ -1,6 +1,6 @@
 # Plan 02 — browser wheel and pinch input
 
-> **Created:** 2026-12-05 · **Parent:** `STATUS.md` phase 1 · **Status:** In progress · **Outbound:** —
+> **Created:** 2026-12-05 · **Parent:** `STATUS.md` phase 1 · **Status:** Verified 2026-12-05 · **Outbound:** `testcases/reports/2026-12-05_browser_input.md`
 
 ## Goal vector
 
@@ -28,10 +28,10 @@
 ## Steps
 
 - [x] Recon Emscripten's installed wheel/touch declarations and official browser delta units; inspect the original and port input paths. Evidence: `researches/03_browser_input_recon.md`.
-- [ ] Add wheel and pinch fields/operations to the platform-independent core with Catch2 coverage; retain `deltaMode` and reject invalid pinch ratios.
-- [ ] Register Emscripten wheel and touch gesture callbacks; publish the resulting values on canvas data attributes for observation.
-- [ ] Extend the headed Playwright run and case set for wheel, pinch expansion/contraction, baseline, pointer, resize, WebGPU, and console output.
-- [ ] Run the native and browser paths; write the dated run report and screenshot, update tested markers and project state, then judge the resulting diff.
+- [x] Add wheel and pinch fields/operations to the platform-independent core with Catch2 coverage; retain `deltaMode` and reject invalid pinch ratios.
+- [x] Register Emscripten wheel and touch gesture callbacks; publish the resulting values on canvas data attributes for observation.
+- [x] Extend the headed Playwright run and case set for wheel, pinch expansion/contraction, baseline, pointer, resize, WebGPU, and console output.
+- [x] Run the native and browser paths; write the dated run report and screenshot, update tested markers and project state, then judge the resulting diff.
 
 ## Verification
 

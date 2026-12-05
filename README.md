@@ -30,9 +30,9 @@ Steam Deck, Android phone or MacBook through the browser, without a separate ins
 
 ### Current state
 
-The repository contains a working technical vertical slice. C++ code builds for native Windows and WebAssembly;
-WebGPU presents frames; mouse and touch input reach the platform-independent core; desktop and touch-sized
-viewports are exercised by a real Chromium run. Full gameplay and missions are planned in the
+The C++ prototype builds for native Windows and WebAssembly. WebGPU renders frames in the browser.
+The core receives pointer coordinates, wheel deltas with their units, and scale changes from two-finger
+pinches. Chromium tests cover desktop and phone-sized viewports with emulated touch. Full gameplay and missions are planned in the
 [roadmap](MASTER_PLAN.md). The current state is recorded in [STATUS.md](STATUS.md).
 
 ### Build and run
@@ -60,7 +60,7 @@ KR_BROWSER_HEADED=1 npm run test:browser
 ```
 
 The headed run is used on Windows when headless Chromium cannot provide a WebGPU adapter. The test reads the
-console, exercises mouse and touch input, and saves a screenshot in `testcases/reports/`.
+console, exercises pointer, wheel and pinch input, and saves a screenshot in `testcases/reports/`.
 
 ### Project map
 
@@ -116,9 +116,10 @@ Steam Deck, Android-телефоне и MacBook через браузер, бе�
 
 ### Текущее состояние
 
-В репозитории работает технический вертикальный срез. C++ собирается для Windows и WebAssembly; WebGPU выводит
-кадры; мышь и касание доходят до платформенно-независимого ядра; прогон Chromium проверяет размеры окна
-800 × 600 и 390 × 844 пикселя. Полный игровой процесс и миссии запланированы в
+Прототип на C++ собирается для Windows и WebAssembly. В браузере кадры выводит WebGPU.
+Ядро получает координаты указателя, величину и единицы прокрутки колеса, а также изменение расстояния
+между пальцами при щипке. Тест в Chromium проверяет окна 800 × 600 и 390 × 844 пикселя с эмуляцией
+касания. Полный игровой процесс и миссии запланированы в
 [дорожной карте](MASTER_PLAN.md). Текущее состояние записано в [STATUS.md](STATUS.md).
 
 ### Собрать и запустить
@@ -146,7 +147,7 @@ KR_BROWSER_HEADED=1 npm run test:browser
 ```
 
 На Windows используется режим с окном браузера, когда Chromium без окна не предоставляет адаптер WebGPU.
-Проверка читает консоль, выполняет ввод мышью и касанием и сохраняет скриншот в `testcases/reports/`.
+Тест проверяет консоль, мышь, касание, колесо и щипок и сохраняет скриншот в `testcases/reports/`.
 
 ### Карта проекта
 

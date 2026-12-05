@@ -9,45 +9,16 @@
 
 ---
 
-## Что сделано (короткий хвост — старое в PROJECT_HISTORY.md)
-
-### Сессия 1 — 2026-11-21: фундамент ✅
-- **KAIF 2.9 (+ предрелиз 2.10)** развёрнут из `D:\work\ai_sandbox\KAIF`, язык ru, сфера programming.
-- **Название** — Krinik-Retribution (слово владельца); репозиторий GitHub переименован:
-  `https://github.com/MikalaiKryvusha/Silent-Storm-Krinik-Retribution`.
-- **Карты, мастер-план, домашние правила** заполнены.
-
-### Сессия 2 — 2026-11-21 14:39 +03:00: Kimi и первый вертикальный срез ✅
-- **37 KAIF-скилов** адаптированы и реально обнаружены Kimi из `.agents/skills/`; вызов `/skill:fable-method`
-  подтверждён. Проверка — `npm run kimi:skills`.
-- **Kimi CLI 2.7.2** установлен; адаптированные хуки активированы в `~/.kimi-code/config.toml` после
-  `kimi doctor`; режим `auto` включён по `[OWNER] «Всегда ДА, разрешаю» · 2026-11-21 · чат этой сессии`.
-  В новой сессии наблюдены `UserPromptSubmit` и
-  запись usage через `Stop`. Контроль окна — 1 048 576 токенов, пороги 75/80/85/92%.
-  После живого compaction хук исправлен: читает `token_counting.measured` на `UserPromptSubmit` и
-  `PostToolUse`, а не ждёт `Stop`; 85 %, повтор и re-arm после compaction проверены (`bugs/03_DONE`).
-- **Superpowers 7.0.2** имеет нативный Kimi-манифест; установка плагина ещё ждёт действия владельца ниже.
-- **Инструменты:** `npm run doctor` — **17/17 OK**. Добавлены vcpkg, Context7 и Serena; Context7 выполнил
-  реальный запрос документации, Serena вернула 28 MCP-инструментов.
-- **Голос:** `tools/kimi-voice-hook.mjs` зовёт владельца на `PermissionRequest` через существующий
-  Silero + Glass (`say.py --file`), фоном и через `pythonw.exe` без окна терминала.
-- **Оба native-дерева собраны:** `Silent-Storm-Reconstruction` (Win32 Release) и `silent-storm-port`
-  (MSVC x86 Debug, 1356 шагов). Загружены upstream и bgfx; vcpkg-зависимости установлены.
-- **Браузерный MVP:** `core/` + native Catch2 + Emscripten/WASM + EmdawnWebGPU + HTML canvas.
-  `KR_BROWSER_HEADED=1 npm run test:browser` наблюдал WebGPU ready, mouse, touch и resize 800×600 → 390×844;
-  скриншот — `testcases/reports/2026-11-21_browser-mvp.png`.
-
----
-
 ## Где мы сейчас
 
-Есть работающий **вертикальный срез**, не портированная игра. Следующий технический шаг — расширить ввод
-и начать тактическое ядро, сохраняя source-based архитектуру из `researches/01_source_and_toolchain_recon.md`.
+В браузерном прототипе работают WebGPU, мышь, одиночное касание, колесо и щипок. 5 декабря в
+Chromium проверены оба направления щипка, отмена жеста и resize. Ядро получает значения для будущей
+камеры. Следующий игровой шаг — тактическая сетка по фазе 2. [Отчёт прогона](testcases/reports/2026-12-05_browser_input.md).
 
 | Фаза (`MASTER_PLAN.md`) | Статус | Что там |
 |-------|--------|--------------|
 | 0 — Фундамент | ✅ | KAIF + Kimi ✅, инструменты ✅, двуязычный README ✅ |
-| 1 — Браузерная платформа | 🔧 работает срез | native/WASM/WebGPU/mouse/touch ✅; wheel/щипок и полировка 🔲 |
+| 1 — Браузерная платформа | 🔧 работает срез | native/WASM/WebGPU, мышь, касание, колесо и щипок ✅ |
 | 2 — Тактическое ядро | 🔲 | следующая крупная задача |
 | 3–5 | 🔲 | — |
 
@@ -55,7 +26,8 @@
 
 ## 🤖 Пул автономных задач (без человека и без особого железа)
 
-- [ ] Фаза 1: wheel и pinch, дополнительные viewport/частные случаи ввода
+- [x] Фаза 1: колесо и щипок, отмена жеста и переход 800×600 → 390×844 в Chromium
+- [ ] Фаза 1: дополнительные viewport, включая экран с devicePixelRatio > 1
 - [ ] Фаза 2: сетка, бойцы, очки действий, путь, линия огня, смена ходов, Catch2 + ASan/UBSan
 - [ ] `.clang-tidy` / `.clang-format` и команда `npm run lint` на LLVM 23.1.6
 - [ ] Идея владельца на будущее: `ideas/01_64_bit_port.md` — 64-битный вариант после первого MVP
@@ -80,10 +52,14 @@
 
 1. Запустить `/skill:resume` (не путать с встроенным восстановлением сессий Kimi).
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Если Superpowers ещё не установлен — выполнить действие выше; затем продолжить текущую фазу.
+3. Пересобрать веб командой `npm run build:web`. В PowerShell задать `$env:KR_BROWSER_HEADED='1'` и выполнить
+   `npm run test:browser`. Эталон при DPR 1 — C1–C6 и K1 из `testcases/TC_browser_input.md`.
+4. Ближайшая веб-задача — повторить ввод и resize при DPR 2. Сверить координаты мыши и касания в CSS-пикселях
+   с размером буфера WebGPU в `platform/web/main.cpp`. Сохранить проверку при DPR 1. После этого — сетка фазы 2.
 
-KNOWLEDGE: нативные контракты Kimi для скилов, хуков, MCP, голоса и WebGPU проверены живыми вызовами;
-результаты записаны в `AGENTS.md`, `HOUSE_RULES.md`, обеих картах и `researches/01–02`.
+KNOWLEDGE: в Chromium на Windows команда колеса Playwright и полученный страницей DOM deltaY могут
+различаться. Проверка сравнивает ядро с доставленным событием. Команда и наблюдения — в
+`EXPERIENCE.md` (EXP-0004) и `testcases/reports/2026-12-05_browser_input.md`.
 
 ---
 

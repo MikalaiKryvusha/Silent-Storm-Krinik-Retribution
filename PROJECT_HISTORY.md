@@ -27,5 +27,31 @@
 
 ## Entries (newest first)
 
+### Сессия 2 — 2026-11-21 14:39 +03:00: Kimi и первый вертикальный срез ✅
+- **37 KAIF-скилов** адаптированы и реально обнаружены Kimi из `.agents/skills/`; вызов `/skill:fable-method`
+  подтверждён. Проверка — `npm run kimi:skills`.
+- **Kimi CLI 2.7.2** установлен; адаптированные хуки активированы в `~/.kimi-code/config.toml` после
+  `kimi doctor`; режим `auto` включён по `[OWNER] «Всегда ДА, разрешаю» · 2026-11-21 · чат этой сессии`.
+  В новой сессии наблюдены `UserPromptSubmit` и
+  запись usage через `Stop`. Контроль окна — 1 048 576 токенов, пороги 75/80/85/92%.
+  После живого compaction хук исправлен: читает `token_counting.measured` на `UserPromptSubmit` и
+  `PostToolUse`, а не ждёт `Stop`; 85 %, повтор и re-arm после compaction проверены (`bugs/03_DONE`).
+- **Superpowers 7.0.2** имеет нативный Kimi-манифест; установка плагина ещё ждёт действия владельца ниже.
+- **Инструменты:** `npm run doctor` — **17/17 OK**. Добавлены vcpkg, Context7 и Serena; Context7 выполнил
+  реальный запрос документации, Serena вернула 28 MCP-инструментов.
+- **Голос:** `tools/kimi-voice-hook.mjs` зовёт владельца на `PermissionRequest` через существующий
+  Silero + Glass (`say.py --file`), фоном и через `pythonw.exe` без окна терминала.
+- **Оба native-дерева собраны:** `Silent-Storm-Reconstruction` (Win32 Release) и `silent-storm-port`
+  (MSVC x86 Debug, 1356 шагов). Загружены upstream и bgfx; vcpkg-зависимости установлены.
+- **Браузерный MVP:** `core/` + native Catch2 + Emscripten/WASM + EmdawnWebGPU + HTML canvas.
+  `KR_BROWSER_HEADED=1 npm run test:browser` наблюдал WebGPU ready, mouse, touch и resize 800×600 → 390×844;
+  скриншот — `testcases/reports/2026-11-21_browser-mvp.png`.
+
+### Сессия 1 — 2026-11-21: фундамент ✅
+- **KAIF 2.9 (+ предрелиз 2.10)** развёрнут из `D:\work\ai_sandbox\KAIF`, язык ru, сфера programming.
+- **Название** — Krinik-Retribution (слово владельца); репозиторий GitHub переименован:
+  `https://github.com/MikalaiKryvusha/Silent-Storm-Krinik-Retribution`.
+- **Карты, мастер-план, домашние правила** заполнены.
+
 ### <date> — <session/phase/release title> <✅/🎉>
 `<The entry as it lived in STATUS.md — verbatim: what was done, key numbers, file pointers.>`

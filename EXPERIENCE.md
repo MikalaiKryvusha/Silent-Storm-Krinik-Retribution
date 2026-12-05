@@ -80,6 +80,15 @@
 
 ## Entries
 
+### EXP-0004 · 2026-12-05 · ❌→✅ · #browser #windows #input
+class: claim-before-evidence
+**Context:** Checking how the WebAssembly adapter forwards wheel input.
+**Tried / did:** Compared the core delta with the number sent to Playwright.
+**Result:** Chromium delivered about −360 CSS pixels for a −120 wheel action. The core matched the DOM event.
+**Lesson:** Compare platform wheel input with the event delivered to the canvas. Dispatch a DOM wheel event when the test needs an exact delta and mode.
+**Repro:** In Git Bash run `KR_BROWSER_HEADED=1 npm run test:browser` after rebuilding the web target.
+mechanized: tests/browser_mvp.mjs
+
 ### EXP-0003 · 2026-11-21 · ❌→✅ · #kimi #hooks #context-window #compaction
 class: claim-before-evidence
 **Context:** Kimi auto-compacted at a displayed 85 % before KAIF started the soft closure.

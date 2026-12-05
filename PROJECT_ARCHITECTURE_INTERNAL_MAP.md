@@ -4,8 +4,8 @@
 > Where `PROJECT_STRUCTURE_EXTERNAL_MAP.md` says *where things live*, this says *how the system thinks*.
 > **Living reference — never DONE-tagged.**
 >
-> State 2026-11-21 after the vertical slice: a small platform-independent core builds and passes native
-> tests; the web adapter presents WebGPU clear frames and routes mouse/touch into that core. This is a
+> State 2026-12-05. A small platform-independent core builds and passes native tests.
+> The web adapter presents WebGPU clear frames and routes pointer, wheel and pinch input into that core. This is a
 > vertical slice, not the ported Silent Storm game. Rows marked *planned* describe later behavior.
 
 ---
@@ -14,7 +14,7 @@
 
 | Abstraction | What it *is* (essence) | Responsibility |
 |-------------|------------------------|----------------|
-| Simulation core (`core/`) | platform-free C++20 library | currently viewport/pointer state; later game rules, pathfinding, line of sight and turns — the only place a game result is computed |
+| Simulation core (`core/`) | platform-free C++20 library | viewport, pointer position, wheel delta and unit, pinch factor and event counts. Later phases add the game rules. |
 | Platform layer (`platform/web/`) | the adapter between core and one platform | entry point, main loop, mouse/touch → core commands, core state → renderer; one directory per platform |
 | Renderer (WebGPU) | EmdawnWebGPU behind the platform layer | currently turns the core state into clear frames; later draws game snapshots |
 | Web shell (`web/`) | thin HTML/JS around the WASM module | canvas, resize / devicePixelRatio, HUD DOM; Emscripten owns the input callbacks |
