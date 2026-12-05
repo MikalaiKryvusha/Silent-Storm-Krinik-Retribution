@@ -109,7 +109,7 @@ async function checkInput(browser, deviceScaleFactor) {
     }), [x, y]);
     const firstFrame = await sampleFrame();
     const gridPixel = (x, y) => sampleFrame(x * deviceScaleFactor, y * deviceScaleFactor);
-    const landscape = { select: [357, 214], neighbor: [400, 236], start: [400, 279], step: [443, 300], distant: [529, 343] };
+    const landscape = { select: [443, 386], neighbor: [486, 407], start: [400, 279], step: [443, 300], distant: [571, 364] };
     const portrait = { select: [216, 464], moving: [216, 422], step: [195, 432], last: [216, 443], empty: [195, 453], far: [279, 412] };
     const mouseCell = await gridPixel(...landscape.select);
     const adjacentCell = await gridPixel(...landscape.neighbor);
@@ -264,6 +264,26 @@ async function checkInput(browser, deviceScaleFactor) {
     assert.deepEqual(await gridPixel(...portrait.last), unitPixel, 'C9: the unit remains in place at zero AP');
     await page.screenshot({ path: join(root, 'build', `browser-movement-dpr-${deviceScaleFactor}.png`) });
     console.log('C9 pass: AP 3 → 2 → 1 → 0. Distant press, staggered touch, and resize during touch preserved position');
+
+    await page.setViewportSize({ width: 800, height: 600 });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => document.querySelector('#status')?.dataset.state === 'ready');
+    await checkViewport(800, 600);
+    await expectAp(3);
+    const freshUnit = await gridPixel(...landscape.start);
+    const intermediate = await gridPixel(...landscape.step);
+    assert.notDeepEqual(await gridPixel(357, 300), intermediate, 'C10: blocked terrain is visible');
+    await page.mouse.click(357, 300);
+    await expectAp(3);
+    await page.mouse.click(314, 321);
+    await expectAp(3);
+    assert.deepEqual(await gridPixel(...landscape.start), freshUnit, 'C10: blocked and over-budget presses preserve position');
+    await page.touchscreen.tap(400, 321);
+    await expectAp(1);
+    assert.deepEqual(await gridPixel(400, 321), freshUnit, 'C10: a two-step route reaches the pressed cell');
+    assert.notDeepEqual(await gridPixel(...landscape.step), intermediate, 'C10: the intermediate path cell shows a route trace');
+    await page.screenshot({ path: join(root, 'build', `browser-path-dpr-${deviceScaleFactor}.png`) });
+    console.log('C10 pass: blocked and over-budget destinations preserved AP 3. Two-step route left AP 1');
 
     assert.deepEqual(consoleLines.filter(line => /^(?:error|pageerror):|\[KR\] WebGPU error/.test(line)), []);
     console.log('C1 pass: WebGPU ready, scene rendered, no browser or WebGPU errors');

@@ -5,8 +5,10 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
+#include <utility>
 
 #include "grid_renderer.h"
 #include "kr_core.h"
@@ -22,6 +24,9 @@ wgpu::TextureFormat surfaceFormat;
 kr::PrototypeState state;
 GridRenderer grid;
 kr::TacticalUnit unit{{3, 2}, 3};
+constexpr std::array kBlockedCells{kr::GridCell{3, 3}};
+std::optional<kr::MovementRange> movementRange;
+std::vector<kr::GridCell> lastRoute;
 constexpr wgpu::Color kSceneBackground{0.035, 0.050, 0.059, 1.0};
 std::optional<kr::GridCell> selectedCell;
 double previousPinchDistance = 0.0;
@@ -69,7 +74,14 @@ void selectCell(CssSize size, int x, int y) {
   // An input event may arrive before the first frame at the new viewport size.
   selectedCell = grid.hitTest(static_cast<int>(std::round(size.width)), static_cast<int>(std::round(size.height)),
                               x, y, unit.cell);
-  if (selectedCell && kr::tryStep(grid.map(), unit, *selectedCell)) updateActionHud();
+  if (!selectedCell) return;
+
+  auto route = movementRange->pathTo(*selectedCell);
+  if (!kr::tryRoute(grid.map(), unit, route, kBlockedCells)) return;
+
+  lastRoute = std::move(route);
+  movementRange.emplace(grid.map(), unit, kBlockedCells);
+  updateActionHud();
 }
 
 EM_JS(void, publishInputEvidence,
@@ -129,7 +141,7 @@ void renderFrame() {
 
   const wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
   const wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&passDescriptor);
-  grid.draw(queue, pass, state.width, state.height, selectedCell, unit);
+  grid.draw(queue, pass, state.width, state.height, selectedCell, unit, *movementRange, kBlockedCells, lastRoute);
   pass.End();
   const wgpu::CommandBuffer commands = encoder.Finish();
   queue.Submit(1, &commands);
@@ -225,6 +237,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   }
   surfaceFormat = capabilities.formats[0];
   grid.initialize(device, surfaceFormat);
+  movementRange.emplace(grid.map(), unit, kBlockedCells);
 
   kr::setViewport(state, 1, 1);
   installInput();

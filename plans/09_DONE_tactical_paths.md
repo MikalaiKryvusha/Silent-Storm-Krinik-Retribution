@@ -1,6 +1,6 @@
 # Plan 09 — Movement routes and blocked cells
 
-> **Created:** 2026-12-06 · **Parent:** `MASTER_PLAN.md` phase 2, “поиск пути” · **Status:** In progress · **Outbound:** `STATUS.md`
+> **Created:** 2026-12-06 · **Parent:** browser prototype before the port roadmap reset · **Status:** Verified harness increment · **Outbound:** `STATUS.md`
 
 ## Goal and acceptance
 
@@ -13,8 +13,12 @@ Achieve movement to a reachable destination over a sequence of orthogonal cells.
 
 ## Steps and observation
 
-- [ ] Derive native cases and C10 from the bounded graph and run them against the previous browser build.
-- [ ] Add a sparse platform-neutral `MovementRange` and a transactional route operation. Show reachability, blocked ground and the last route in the current scene.
-- [ ] Rebuild and read the complete headed browser run at DPR 1 and 2, including one stage screenshot. Rerun native tests.
+- [x] Derive native cases and C10 from the bounded graph and run them against the previous browser build.
+- [x] Add a sparse platform-neutral `MovementRange` and a transactional route operation. Show reachability, blocked ground and the last route in the current scene.
+- [x] Rebuild and read the complete headed browser run at DPR 1 and 2. Rerun native tests. [Run report](../testcases/reports/2026-12-06_tactical_paths.md)
 
 Source of the traversal choice is [research 06](../researches/06_tactical_pathfinding.md). The obstacle is original fixture geometry. Route execution applies the final position and AP together.
+
+## Decisions made without the owner
+
+- `[AI]` Use a selected test obstacle and one-point orthogonal steps in the verification stand. Retain the completed stand as regression infrastructure after the port roadmap reset.

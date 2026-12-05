@@ -11,11 +11,14 @@ constexpr int kColumns = 8;
 constexpr int kRows = 6;
 constexpr std::size_t kVerticesPerCell = 6;
 constexpr std::size_t kSceneQuads = 12;
+constexpr std::size_t kMaxQuadsPerTile = 3;
 constexpr float kBoardFraction = 0.75F;
 constexpr float kFloorDepth = -0.22F;
 constexpr float kWallHeight = 0.38F;
 constexpr float kWallThickness = 0.28F;
 constexpr float kHighlightInset = 0.06F;
+constexpr float kCoverInset = 0.22F;
+constexpr float kCoverHeight = 0.16F;
 const kr::TacticalGrid kGrid(kColumns, kRows);
 
 using Color = std::array<float, 3>;
@@ -27,6 +30,7 @@ constexpr Color kWallFace{0.39F, 0.37F, 0.32F};
 constexpr Color kWallEnd{0.28F, 0.27F, 0.25F};
 constexpr Color kSelectedCell{0.70F, 0.53F, 0.30F};
 constexpr Color kReachableCell{0.41F, 0.55F, 0.47F};
+constexpr Color kRouteCell{0.46F, 0.61F, 0.66F};
 constexpr Color kUnitShadow{0.19F, 0.20F, 0.19F};
 constexpr Color kUnitTrousers{0.20F, 0.28F, 0.27F};
 constexpr Color kUnitJacket{0.71F, 0.48F, 0.27F};
@@ -60,7 +64,7 @@ constexpr std::array kUnitParts{
     UnitPart{-0.10F, 0.10F, -0.10F, 0.10F, -0.82F, -0.66F, kUnitHead},
 };
 constexpr std::size_t kUnitQuads = 1 + kUnitParts.size();
-constexpr std::size_t kVertexCount = (kColumns * kRows + kSceneQuads + kUnitQuads) * kVerticesPerCell;
+constexpr std::size_t kVertexCount = (kColumns * kRows * kMaxQuadsPerTile + kSceneQuads + kUnitQuads) * kVerticesPerCell;
 
 struct Layout {
   Point origin;
@@ -174,7 +178,8 @@ std::optional<kr::GridCell> GridRenderer::hitTest(int width, int height, int x, 
 const kr::TacticalGrid& GridRenderer::map() const { return kGrid; }
 
 void GridRenderer::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, int width, int height,
-                        std::optional<kr::GridCell> selected, const kr::TacticalUnit& unit) const {
+                        std::optional<kr::GridCell> selected, const kr::TacticalUnit& unit, const kr::MovementRange& range,
+                        std::span<const kr::GridCell> blocked, std::span<const kr::GridCell> lastRoute) const {
   if (width <= 0 || height <= 0) return;
   const auto layout = layoutFor(width, height);
   const float scaleX = 2.0F / width;
@@ -210,12 +215,34 @@ void GridRenderer::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder&
   addWall(4.0F, 5.2F);
   addWall(6.6F, kColumns);
 
+  // Keep the entire projected cover shape inside the cell it blocks.
+  const auto addCover = [&](kr::GridCell cell) {
+    const float left = cell.column + kCoverInset;
+    const float right = cell.column + 1 - kCoverInset;
+    const float top = cell.row + kCoverInset;
+    const float bottom = cell.row + 1 - kCoverInset;
+    const Point corner = layout.project(right, bottom, kCoverHeight);
+    addQuad(layout.project(left, bottom), layout.project(left, bottom, kCoverHeight),
+            layout.project(right, bottom), corner, kWallFace);
+    addQuad(layout.project(right, top), layout.project(right, top, kCoverHeight),
+            layout.project(right, bottom), corner, kWallEnd);
+    addQuad(layout.project(left, top, kCoverHeight), layout.project(left, bottom, kCoverHeight),
+            layout.project(right, top, kCoverHeight), corner, kWallTop);
+  };
+
   for (int row = 0; row < kRows; ++row) {
     for (int column = 0; column < kColumns; ++column) {
       const kr::GridCell cell{column, row};
-      if (selected != cell && !kr::canStep(kGrid, unit, cell)) continue;
+      if (std::find(blocked.begin(), blocked.end(), cell) != blocked.end()) {
+        addCover(cell);
+        continue;
+      }
 
-      const auto& color = selected == cell ? kSelectedCell : kReachableCell;
+      const bool onRoute = std::find(lastRoute.begin(), lastRoute.end(), cell) != lastRoute.end();
+      const bool reachable = range.costTo(cell).value_or(0) > 0;
+      if (selected != cell && !onRoute && !reachable) continue;
+
+      const auto& color = selected == cell ? kSelectedCell : (onRoute ? kRouteCell : kReachableCell);
       addFloor(column + kHighlightInset, row + kHighlightInset,
                column + 1 - kHighlightInset, row + 1 - kHighlightInset, color);
     }
