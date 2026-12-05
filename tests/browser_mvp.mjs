@@ -1,5 +1,5 @@
 // Functional browser run of the generated MVP, with observable input and screenshot evidence.
-// [TESTED: 2026-12-06 · headed WebGPU input at DPR 1 and 2 · testcases/reports/2026-12-06_browser_dpr.md]
+// [TESTED: 2026-12-06 · headed WebGPU input and grid at DPR 1 and 2 · testcases/reports/2026-12-06_browser_grid.md]
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
@@ -94,14 +94,18 @@ async function checkInput(browser, deviceScaleFactor) {
     }
     await checkViewport(800, 600);
     // Sample the rendered canvas away from the HUD before and after the clear color changes.
-    const sampleFrame = () => canvas.evaluate(surface => new Promise(resolve => {
+    const sampleFrame = (x = 32, y) => canvas.evaluate((surface, [x, y]) => new Promise(resolve => {
       requestAnimationFrame(() => {
         const sample = new OffscreenCanvas(1, 1).getContext('2d');
-        sample.drawImage(surface, 32, surface.height - 32, 1, 1, 0, 0, 1, 1);
+        sample.drawImage(surface, x, y ?? surface.height - 32, 1, 1, 0, 0, 1, 1);
         resolve(Array.from(sample.getImageData(0, 0, 1, 1).data));
       });
-    }));
+    }), [x, y]);
     const firstFrame = await sampleFrame();
+    const gridPixel = (x, y) => sampleFrame(x * deviceScaleFactor, y * deviceScaleFactor);
+    const mouseCell = await gridPixel(212, 187);
+    const adjacentCell = await gridPixel(287, 187);
+    assert.notDeepEqual(mouseCell, adjacentCell, 'C8: the WebGPU frame must show distinct adjacent cells');
     await page.mouse.move(400, 300);
     await canvas.dispatchEvent('wheel', { deltaY: 120, deltaMode: 0 });
     const wheel = await input();
@@ -128,6 +132,10 @@ async function checkInput(browser, deviceScaleFactor) {
     assert.ok(pointerFrame[0] > firstFrame[0] && pointerFrame[1] > firstFrame[1],
       `expected pointer to increase red and green: ${firstFrame} to ${pointerFrame}`);
     console.log(`Rendered pixel RGBA: ${firstFrame} to ${pointerFrame}`);
+    await page.mouse.click(212, 187);
+    const mouseHighlight = await gridPixel(212, 187);
+    assert.notDeepEqual(mouseHighlight, mouseCell, 'C8: click must highlight the pressed cell');
+    assert.deepEqual(await gridPixel(287, 187), adjacentCell, 'C8: click must preserve the neighboring cell');
 
     const cdp = await context.newCDPSession(page);
     const touch = (type, distance) => cdp.send('Input.dispatchTouchEvent', {
@@ -173,7 +181,15 @@ async function checkInput(browser, deviceScaleFactor) {
     const touchFrame = await sampleFrame();
     assert.deepEqual(touchFrame, pointerFrame, 'center touch after resize must match center mouse');
     console.log(`C5 pass: 800×600 to 390×844, tap advanced pointer count ${beforeTap} to ${count}`);
+    const touchCell = await gridPixel(286, 477);
+    await page.touchscreen.tap(286, 477);
+    const touchHighlight = await gridPixel(286, 477);
+    assert.notDeepEqual(touchHighlight, touchCell, 'C8: tap must highlight the pressed cell after resize');
+    assert.deepEqual(touchHighlight, mouseHighlight, 'C8: mouse and touch must use the same highlight');
     await page.screenshot({ path: screenshot });
+    await page.touchscreen.tap(20, 430);
+    assert.deepEqual(await gridPixel(286, 477), touchCell, 'C8: tap outside must clear selection');
+    console.log(`C8 pass: mouse ${mouseCell} → ${mouseHighlight}, touch ${touchCell} → ${touchHighlight}, outside tap cleared`);
     assert.deepEqual(consoleLines.filter(line => /^(?:error|pageerror):|\[KR\] WebGPU error/.test(line)), []);
     console.log('C1 pass: WebGPU ready, rendered frame changed, no browser or WebGPU errors');
     console.log(`screenshot: ${screenshot}`);

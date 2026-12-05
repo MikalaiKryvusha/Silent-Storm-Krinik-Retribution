@@ -38,6 +38,7 @@
 | C5 | Move/click with mouse, tap with one touch, and resize 800×600 → 390×844 → pointer evidence advances and the WebGPU surface follows the new viewport. | regression use-case | pass · backing size 390×844, tap advanced count |
 | C6 | Begin a two-touch gesture, then end or cancel it before starting another → the next gesture uses its own initial distance. | state transition | pass · fresh baseline after end and cancel |
 | C7 | Repeat the 800×600 mouse action and the single tap after the 390×844 resize at DPR 2 → both sampled pixels match the DPR 1 results. | equivalence partition + viewport transition | pass · same RGBA and exact CSS/backing sizes |
+| C8 | Open the temporary tactical board, click a cell, resize to portrait, tap a different cell, then tap outside the board → the pressed cells highlight and the final tap clears the highlight. | use-case smoke + boundary + state transition | pass · same highlight at both DPRs, neighbor preserved, outside tap cleared |
 
 Machinery: `KR_BROWSER_HEADED=1 npm run test:browser` drives the generated page in Chromium using Playwright mouse/touch input and CDP multi-touch input, then reads HUD state, canvas data attributes, console output, and a screenshot. Catch2 separately checks the core's input values and rejects invalid pinch factors.
 
@@ -49,4 +50,4 @@ Machinery: `KR_BROWSER_HEADED=1 npm run test:browser` drives the generated page 
 
 ## 6. Verdict
 
-Feature status: [TESTED: 2026-12-06 · C1–C6 and K1 at DPR 1 and 2, cross-DPR C7 · testcases/reports/2026-12-06_browser_dpr.md]. [Run report](reports/2026-12-06_browser_dpr.md)
+Feature status: [TESTED: 2026-12-06 · C1–C6, C8 and K1 at DPR 1 and 2, cross-DPR C7 · testcases/reports/2026-12-06_browser_grid.md]. [Run report](reports/2026-12-06_browser_grid.md)

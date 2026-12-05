@@ -4,8 +4,8 @@
 > Where `PROJECT_STRUCTURE_EXTERNAL_MAP.md` says *where things live*, this says *how the system thinks*.
 > **Living reference — never DONE-tagged.**
 >
-> State 2026-12-05. A small platform-independent core builds and passes native tests.
-> The web adapter presents WebGPU clear frames and routes pointer, wheel and pinch input into that core. This is a
+> State 2026-12-06. A small platform-independent core builds and passes native tests.
+> The web adapter presents a selectable WebGPU board and routes pointer, wheel and pinch input into the core. This is a
 > vertical slice, not the ported Silent Storm game. Rows marked *planned* describe later behavior.
 
 ---
@@ -16,7 +16,7 @@
 |-------------|------------------------|----------------|
 | Simulation core (`core/`) | platform-free C++20 library | viewport, pointer, wheel and pinch state, plus `TacticalGrid` for rectangle bounds and stable cell addresses |
 | Platform layer (`platform/web/`) | the adapter between core and one platform | entry point, main loop, mouse/touch → core commands, core state → renderer; one directory per platform |
-| Renderer (WebGPU) | EmdawnWebGPU behind the platform layer | currently turns the core state into clear frames; later draws game snapshots |
+| Renderer (WebGPU) | EmdawnWebGPU behind the platform layer | draws the temporary board and highlights the selected cell. Board drawing and hit testing use one CSS-space layout. |
 | Web shell (`web/`) | thin HTML/JS around the WASM module | canvas, resize / devicePixelRatio, HUD DOM; Emscripten owns the input callbacks |
 | Toolchain registry (`tools/toolchain.mjs`) | the one machine-readable list of tool paths | every script imports paths from it; `tools/doctor.mjs` proves them |
 | Methodology layer (KAIF, `.kaif/`, skills, hooks) | the agent's operating framework | canon documents, rituals, refresh hooks, guards |

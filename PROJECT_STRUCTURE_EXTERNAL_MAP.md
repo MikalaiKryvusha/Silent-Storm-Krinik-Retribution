@@ -14,7 +14,7 @@ Krinik-Retribution/
 ├── AGENT_GUIDE.md · PHILOSOPHY.md · *_FRAMEWORK.md  # KAIF canon (agent-facing, English)
 ├── STATUS.md · MASTER_PLAN.md · KAIF_FRAMEWORK.md   # owner-facing state and plan (Russian)
 ├── HOUSE_RULES.md                                    # local law: owner rules, machine dossier, tools table
-├── CMakeLists.txt                                    # root build (core + tests | core + web) [NOT-TESTED]
+├── CMakeLists.txt                                    # root build (core + tests | core + web)
 ├── AGENTS.md · .agents/skills/                       # shared entry rules and Codex skill copies
 ├── .codex/hooks.json                                 # Codex context, handover and verification hooks
 ├── .kimi-code/skills/                                # native Kimi skill copies
@@ -40,6 +40,7 @@ Krinik-Retribution/
 | `.mcp.json` | MCP servers for this project: `kuips`, `rea` | `D:\work\ai_sandbox\KUIPS`, `_tools\node24\rea`, `_tools\ghidra` |
 | `.claude/settings.json` | KAIF hooks (16) + Superpowers marketplace/plugin | `.kaif/hooks/`, `_tools\superpowers` |
 | `CMakeLists.txt` | working native/web root build; `core/`, `tests/`, `platform/web/` | Catch2 via FetchContent; Emscripten toolchain file |
+| `core/tactical_grid.*`, `platform/web/grid_renderer.*` | map-cell addressing, WebGPU board and CSS-relative hit testing | platform renderer uses the core grid for cell bounds |
 | `.kimi-code/mcp.json` | four Kimi MCP servers | KUIPS, REA, Context7, Serena; requires a trusted workspace |
 | `design/flow-map/` | KUIPS manifest of screens and transitions | KUIPS 1.3.1 |
 | `AUTHOR_STYLOMETRY.md` | owner's voice portrait (public snapshot) — git-ignored | copied from sibling projects |

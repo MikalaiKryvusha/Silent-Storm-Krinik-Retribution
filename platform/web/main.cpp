@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "grid_renderer.h"
 #include "kr_core.h"
 
 namespace {
@@ -19,9 +20,28 @@ wgpu::Queue queue;
 wgpu::Surface surface;
 wgpu::TextureFormat surfaceFormat;
 kr::PrototypeState state;
+GridRenderer grid;
+std::optional<kr::GridCell> selectedCell;
 double previousPinchDistance = 0.0;
 uint32_t configuredWidth = 0;
 uint32_t configuredHeight = 0;
+
+struct CssSize {
+  double width = 0.0;
+  double height = 0.0;
+};
+
+CssSize canvasCssSize() {
+  CssSize size;
+  emscripten_get_element_css_size("#canvas", &size.width, &size.height);
+  return size;
+}
+
+void selectCell(int x, int y) {
+  // An input event may arrive before the first frame at the new viewport size.
+  const auto [width, height] = canvasCssSize();
+  selectedCell = grid.hitTest(static_cast<int>(std::round(width)), static_cast<int>(std::round(height)), x, y);
+}
 
 void setStatus(const char* stateName, const char* message) {
   EM_ASM({
@@ -45,9 +65,7 @@ void updateInputEvidence() {
 }
 
 void configureSurface() {
-  double cssWidth = 0.0;
-  double cssHeight = 0.0;
-  emscripten_get_element_css_size("#canvas", &cssWidth, &cssHeight);
+  const auto [cssWidth, cssHeight] = canvasCssSize();
   const double scale = emscripten_get_device_pixel_ratio();
   const auto width = static_cast<uint32_t>(std::max(1.0, std::round(cssWidth * scale)));
   const auto height = static_cast<uint32_t>(std::max(1.0, std::round(cssHeight * scale)));
@@ -91,13 +109,17 @@ void renderFrame() {
 
   const wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
   const wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&passDescriptor);
+  grid.draw(queue, pass, state.width, state.height, selectedCell);
   pass.End();
   const wgpu::CommandBuffer commands = encoder.Finish();
   queue.Submit(1, &commands);
 }
 
-EM_BOOL onPointer(int, const EmscriptenMouseEvent* event, void*) {
+EM_BOOL onPointer(int type, const EmscriptenMouseEvent* event, void*) {
   kr::registerPointer(state, static_cast<float>(event->targetX), static_cast<float>(event->targetY));
+  if (type == EMSCRIPTEN_EVENT_MOUSEDOWN && event->button == 0) {
+    selectCell(event->targetX, event->targetY);
+  }
   updateInputEvidence();
   return EM_TRUE;
 }
@@ -118,6 +140,9 @@ EM_BOOL onTouch(int type, const EmscriptenTouchEvent* event, void*) {
   const bool moving = type == EMSCRIPTEN_EVENT_TOUCHMOVE;
   if (count > 0 && (moving || type == EMSCRIPTEN_EVENT_TOUCHSTART)) {
     kr::registerPointer(state, contacts[0]->targetX, contacts[0]->targetY);
+  }
+  if (count == 1 && type == EMSCRIPTEN_EVENT_TOUCHSTART) {
+    selectCell(contacts[0]->targetX, contacts[0]->targetY);
   }
   double distance = 0.0;
   if (count == 2 && type != EMSCRIPTEN_EVENT_TOUCHCANCEL) {
@@ -166,11 +191,12 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
     return;
   }
   surfaceFormat = capabilities.formats[0];
+  grid.initialize(device, surfaceFormat);
 
   kr::setViewport(state, 1, 1);
   installInput();
   configureSurface();
-  setStatus("ready", "WebGPU ready — move or touch");
+  setStatus("ready", "WebGPU ready — click or tap a cell");
   std::printf("[KR] WebGPU ready\n");
   emscripten_set_main_loop(renderFrame, 0, false);
 }
