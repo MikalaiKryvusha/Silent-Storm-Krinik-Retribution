@@ -45,6 +45,7 @@ scripts ──paths──▶ tools/toolchain.mjs ◀──proves── tools/doc
 - `[AI]` Core/platform split by directory, enforced by includes (cheap to check, standard for multi-platform engines).
 - `[AI]` WebGPU through emdawnwebgpu (Dawn's maintained `webgpu.h` for Emscripten) instead of the deprecated `-sUSE_WEBGPU`.
 - `[OWNER]` C++ → WebAssembly → Emscripten + EmdawnWebGPU → WebGPU stack · `GOAL.md` → «Технологический стек» (commit `af47732`).
+- `[AI]` The browser input slice records wheel `deltaY` with its `deltaMode` and pinch distance ratios as separate values; it does not invent a camera zoom mapping before a game scene exists. Source evidence and API details: `researches/03_browser_input_recon.md`.
 
 ---
 
