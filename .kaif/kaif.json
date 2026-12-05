@@ -20,6 +20,21 @@
   "contextWindow": {
     "tokens": 1048576
   },
+  "testHook": {
+    "kinds": {
+      "browser": {
+        "files": ["^platform/web/.*\\.(cpp|h|hpp|wgsl)$", "^web/.*\\.(html|css|m?[jt]sx?)$", "^tests/browser_mvp\\.mjs$"],
+        "runs": ["^\\s*(?:npm\\s+run\\s+test:browser|node\\s+(?:\\./)?tests/browser_mvp\\.mjs)(?:\\s|$)"]
+      },
+      "native-core": {
+        "files": ["^(?:core|tests)/.*\\.(?:cpp|h|hpp)$"],
+        "runs": ["^\\s*npm\\s+run\\s+test:native(?:\\s|$)"]
+      },
+      "code": {
+        "files": ["\\.(?:m?[jt]sx?|cjs|py|go|rs|java|kt|cs|c|cc|cpp|h|hpp|rb|php|swift|sh|ps1|sql|vue|svelte|html|css)$"]
+      }
+    }
+  },
   "history": [
     {
       "from": "2.9",

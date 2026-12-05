@@ -75,6 +75,9 @@ KNOWLEDGE: локальная папка `silent-storm-port/` ведёт к Tang
 В Reconstruction есть два новых коммита и два уже доступных локально изменения для эпика UI.
 [Сверка источников](researches/01_source_and_toolchain_recon.md#upstream-review-2026-12-06)
 
+Локальная Reconstruction обновлена до `37357c5`. Для WASM отмечены первые места с x86-ассемблером
+и платформенными заголовками в `Main` и `Misc`. [Инвентаризация](researches/01_source_and_toolchain_recon.md#browser-port-inventory-from-the-android-staging-rules)
+
 ---
 
 ## Открытые баги

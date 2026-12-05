@@ -36,7 +36,7 @@ A direct Emscripten port of the Reconstruction tree and an adaptation of the bgf
 
 ## Upstream review, 2026-12-06
 
-Verified remote default-branch tips with `git ls-remote --symref` and inspected the changed files or pinned upstream documentation. The local working trees and branch pointers were left as observed.
+Verified remote default-branch tips with `git ls-remote --symref` and inspected the changed files or pinned upstream documentation.
 
 | Source | Observed delta | Relevance to Krinik |
 |---|---|---|
@@ -45,3 +45,17 @@ Verified remote default-branch tips with `git ls-remote --symref` and inspected 
 | `timskap/silent-storm-port` | Distinct Nival fork named in the technical brief. Its default `android-port` branch points to `23fec86` from 2026-10-06. It stages selected legacy modules for Android NDK, has a GLES adapter and touch gestures, and imports Reconstruction with an explicit list of Android-enabled patches. Its authors document on-device mission runs. | Use the staging inventory to identify x86 assembly, MSVC-only code and platform assumptions before WASM integration. Use the Android run notes as evidence of what the authors measured on their device. Browser behavior remains a separate verification. [Android port notes](https://github.com/timskap/silent-storm-port/blob/23fec86/android/docs/PORTING.md) · [Reconstruction integration](https://github.com/timskap/silent-storm-port/blob/23fec86/android/docs/RECONSTRUCTION.md) |
 
 Both fractional UI geometry (`5b7ed05`) and resolution-independent dialog pagination (`e9f4cdd`) were found during the Android branch review. `git merge-base --is-ancestor <sha> HEAD` returned 0 for each in the local Reconstruction checkout. These are existing examples for the virtual-pixel epic and are already available locally. [Fractional UI geometry](https://github.com/met-nikita/Silent-Storm-Reconstruction/commit/5b7ed05) · [Dialog pagination](https://github.com/met-nikita/Silent-Storm-Reconstruction/commit/e9f4cdd)
+
+After the owner said «гоу, тяни полезное» on 2026-12-06 at 00:23 +03:00, the clean local Reconstruction checkout fast-forwarded from `ae4c7f2` to `37357c5`. This updates the local reference tree. The main Krinik repository does not track that checkout.
+
+## Browser-port inventory from the Android staging rules
+
+The Android `prepare_sources.py` separates source preparation from platform adapters. Its list covers include path normalization, older MSVC language extensions, inline x86 assembly, 16-bit text assumptions, and replacement of STLport with libc++. Its documented `--report` describes which rules match the source being staged. [Pinned staging script](https://github.com/timskap/silent-storm-port/blob/23fec86/android/tools/prepare_sources.py)
+
+| Adaptation family | Example observed locally | Where to start in the WASM inventory |
+|---|---|---|
+| x86 assembly and timing | January source `Misc/HPTimer.cpp` and `Misc/Tools.h` | Isolate the clock and CPU-specific helpers before timing gameplay. |
+| Software rendering assembly | `Main/2DSceneSW.cpp`, `Main/GfxBuffers.cpp`, and `Main/SWTexture.cpp` | Record the affected draw and texture paths alongside the renderer integration boundary. |
+| Win32 and graphics types in headers | Header scan matched `Misc/StdAfx.h`, `Main/StdAfx.h`, and `Main/GfxShadersDescr.h` | Trace each include to the smallest platform-facing module before compiling it with Emscripten. |
+
+The scoped `rg` scan covered the local `upstream/Soft/Andy/Jan03/a5dll/{Main,Misc}` tree. Android uses NDK and GLES. The direct evidence for Krinik is the classification of portability work and the current source references.

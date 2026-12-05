@@ -19,6 +19,7 @@ Local Emscripten Release build, served over loopback on Windows and opened in he
 | 2026-12-06 00:10:04 +03:00 | `$env:KR_BROWSER_HEADED='1'; npm run test:browser` | Exit 1. C7 detected the cross-DPR difference on the original product build. C1–C6 and K1 passed at both densities. |
 | 2026-12-06 00:10:54 +03:00 | `npm run build:web` then `$env:KR_BROWSER_HEADED='1'; npm run test:browser` | Exit 0 for both. The build emitted existing `EM_ASM` positional argument warnings. |
 | 2026-12-06 00:13:41 +03:00 | `npm run build:web` then `$env:KR_BROWSER_HEADED='1'; npm run test:browser` | Exit 0 for both in the verification rerun. |
+| 2026-12-06 00:25:00 +03:00 | `$env:KR_BROWSER_HEADED='1'; npm run test:browser` | Exit 0. The configured KAIF hook counted the browser run for `platform/web/main.cpp`. |
 
 ## 4. Checks
 

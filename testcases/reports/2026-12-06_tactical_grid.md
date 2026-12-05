@@ -20,6 +20,7 @@ Windows local stage. MSVC Win32 Debug ran Catch2. Emscripten Release built the s
 | 2026-12-06 00:20:27 +03:00 | `em++.exe -std=c++20 -Icore build/tactical-grid-smoke.cpp build/web/core/libkr_core.a -sENVIRONMENT=node -o build/tactical-grid-smoke.js` with `emscriptenEnv()`, then `node build/tactical-grid-smoke.js` | Exit 0. The WASM32 probe verified corner index 14, index 4,999,999,999 and rejection at the cell-count boundary. |
 | 2026-12-06 00:20:54 +03:00 | `./build/native/tests/Debug/kr_core_test.exe` | 83 assertions in nine cases passed. |
 | 2026-12-06 00:20:54 +03:00 | `node build/tactical-grid-mutant.js` | Exit 1. The narrow-arithmetic mutant failed the expected large-index assertion. |
+| 2026-12-06 00:25:07 +03:00 | `npm run test:native` | Exit 0. The configured KAIF hook counted the native run and cleared the remaining grid debt. |
 
 ## 4. Checks
 
