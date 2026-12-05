@@ -56,7 +56,8 @@
 > <!-- classes: question-already-answered, guard-not-proven-against-threat, shown-as-link,
 >      claim-before-evidence, owner-decision-not-applied, text-in-agents-world,
 >      etalon-from-dirty-tree, shell-lied, escaping-layer, twins-missed,
->      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued -->
+>      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued,
+>      graphics-command-without-readback -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -74,6 +75,7 @@
 > | `source-pin-drift` | a staging receipt depends on mutable checkout or remote config |
 > | `premature-process-input-close` | a subprocess handshake closes stdin before the last expected response |
 > | `vm-work-queued` | a host reads execution state after the VM has only scheduled the work |
+> | `graphics-command-without-readback` | the command is recorded without proving the target changed |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -82,6 +84,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0013 · 2026-12-06 · ✅ · #webgpu #ngfx
+class: graphics-command-without-readback
+**Lesson:** For a packed-color blend probe, choose unequal RGB channels and observe direct offscreen readback. A draw-omission control proves the color needs a draw. A missing-index control checks that the validation signal works.
+**Repro:** `node tools/test-ngfx-reference.mjs` prints all three observations at DPR 1 and 2.
+**Trigger:** Adding an indexed color-blend path or changing packed vertex formats.
+**Not for:** Full-scene reference images, depth/stencil or alpha preservation.
+mechanized: tools/test-ngfx-reference.mjs
 
 ### EXP-0012 · 2026-12-06 · ✅ · #wasm #lua #staging
 class: vm-work-queued

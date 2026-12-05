@@ -46,6 +46,7 @@
 | Нативное ядро C++ (Catch2) | проверки платформонезависимой логики | `npm run test:native` | Хук KAIF распознаёт этот запуск для `core/` и C++-файлов в `tests/`. Для `platform/web/` и `web/` он распознаёт браузерный прогон. |
 | FileIO из Reconstruction | чтение авторской записи 67 и обработка ошибок | `node tools/test-port-fileio.mjs --wasm` | Win32 Release и headless Chromium. Без `--wasm` запускается только Win32. Отчёты подготовки находятся в `build/port-fileio-probe/`. |
 | Lua 4.0 из Reconstruction | сравнение вычисления и ошибки синтаксиса | `node tools/test-port-lua.mjs` | Win32 Release и headless Chromium. Отчёты подготовки находятся в `build/port-lua-probe/`. |
+| Эталон регистра WebGPU | пиксели индексированного прямоугольника и контроль пропущенного ресурса | `node tools/test-ngfx-reference.mjs` | Headed Chromium. Прямое чтение пикселей цели 64×64 и снимки её содержимого в `build/ngfx-reference/`. |
 | Установленные Silent Storm: Sentinels — Redesigned | наблюдение нативного запуска и игрового кадра | `SENTINELS.EXE -windowed` из `D:/Games/Silent Storm - Sentinels - Redesigned - 2.26e` | Отдельная установленная версия. Прогон и условия — в `testcases/reports/2026-12-06_native_source_baseline.md`. |
 
 **Снимки на общем рабочем столе.** Для веб-прогона снимай страницу через Playwright. При нативной

@@ -42,6 +42,10 @@
         "files": ["^port/lua-probe/.*\\.(?:cpp|h)$", "^tools/(?:stage-reconstruction|test-port-lua|wasm-probe)\\.mjs$"],
         "runs": ["^\\s*node\\s+(?:\\./)?tools/test-port-lua\\.mjs\\s*$"]
       },
+      "ngfx-reference": {
+        "files": ["^port/ngfx-reference/.*\\.mjs$", "^tools/test-ngfx-reference\\.mjs$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-ngfx-reference\\.mjs\\s*$"]
+      },
       "doctor-mcp": {
         "files": ["^tools/(?:doctor|mcp-probe)\\.mjs$", "^tests/doctor_mcp\\.mjs$"],
         "runs": ["^\\s*npm\\s+run\\s+doctor\\s*$", "^\\s*node\\s+--test\\s+(?:\\./)?tests/doctor_mcp\\.mjs\\s*$"]
