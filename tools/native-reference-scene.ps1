@@ -4,7 +4,9 @@ param(
     [Parameter(ParameterSetName='Keyboard')][switch]$CaptureInput,
     [Parameter(ParameterSetName='SavedState')][switch]$SaveTrace,
     [switch]$TurnBased,
-    [switch]$StaticProps
+    [switch]$StaticProps,
+    # Play: open the mission with sound and leave the game running for a person (desktop shortcut).
+    [switch]$Play
 )
 if ($TurnBased -and $Scene -ne 'Entrance') { throw 'TurnBased requires the authored Entrance scene' }
 if ($StaticProps -and $Scene -ne 'Entrance') { throw 'StaticProps requires the authored Entrance scene' }
@@ -105,6 +107,7 @@ Set-Content (Join-Path $run 'idle.cfg') '// Start at intermission.' -Encoding as
 $start = New-Object Diagnostics.ProcessStartInfo
 $start.FileName = Join-Path $root 'Silent-Storm-Reconstruction/build/RelWithDebInfo/Game.exe'
 $start.Arguments = '-windowed -nosound -harness -cfg idle.cfg'
+$keepRunning = $false
 $start.WorkingDirectory = $run
 $start.UseShellExecute = $false
 $start.EnvironmentVariables['PATH'] = (Join-Path $root 'upstream/bin') + ';' + $env:PATH
@@ -124,6 +127,12 @@ try {
     }
     Send-HarnessCommand "console map $variant"
     if ($game.WaitForExit(6000)) { throw "Early exit $($game.ExitCode)" }
+    if ($Play) {
+        # No captures and no quit: the mission stays open until the player closes the window.
+        $keepRunning = $true
+        Write-Output "Game is running: $run"
+        return
+    }
     function Save-Frame($name) {
         if (![SceneWindow]::CaptureForeground($game.Id, (Join-Path $run "$name.png"))) {
             throw "Could not capture foreground game window for $name"
@@ -290,6 +299,6 @@ try {
     }
     Write-Output $receipt
 } finally {
-    if (!$game.HasExited) { $game.Kill(); $game.WaitForExit() }
+    if (!$keepRunning -and !$game.HasExited) { $game.Kill(); $game.WaitForExit() }
     $game.Dispose()
 }

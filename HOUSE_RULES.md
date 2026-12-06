@@ -132,6 +132,7 @@
 | REA 6.10.1 | `D:\work\ai_sandbox\_tools\node24\rea` (Node 24.22.2) · MCP `rea` в `.mcp.json` | MCP-набор для исследования программ (263 инструмента) |
 | Ghidra 12.2 | `D:\work\ai_sandbox\_tools\ghidra\ghidra_12.2_PUBLIC` (`GHIDRA_INSTALL_DIR` для REA) | движок анализа нативных бинарников для REA |
 | Playwright | пакет в `D:\work\ai_sandbox\KUIPS\node_modules\playwright`, браузеры в `%LOCALAPPDATA%\ms-playwright` | функциональный прогон в браузере, снимки |
+| Ярлыки владельца на рабочем столе | «Silent Storm Часовые» → `D:\Games\Silent Storm - Sentinels - Redesigned - 2.26e\SENTINELS.EXE` (русское издание) · «Silent Storm (наша нативная сборка)» → `powershell -File tools/native-reference-scene.ps1 -Scene Entrance -Play` · «Krinik-Retribution (браузер)» → `tools/play-web.cmd` | запуск трёх версий одним кликом; нативная сборка открывает сразу Entrance на английской базе `upstream/Complete` (русской текстовой базы в наборе Nival нет) и работает только с `-nosound`: со звуком `Game.exe` падает «Failed to set display mode» (2026-12-06) |
 | Расход токенов Codex | `python -I tools/codex_token_usage.py [ГГГГ-ММ-ДД] [--since ЧЧ:ММ]` | сколько токенов съела каждая сессия Codex за день: модель, вызовы, размер контекста на запрос (EXP-0022) |
 
 ## 7. Знания о продукте
