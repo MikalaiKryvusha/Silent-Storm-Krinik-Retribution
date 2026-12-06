@@ -58,7 +58,8 @@
 >      etalon-from-dirty-tree, shell-lied, escaping-layer, twins-missed,
 >      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued,
 >      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing,
->      pass-overwritten-before-readback, density-change-without-css-resize, cross-target-lint-flags -->
+>      pass-overwritten-before-readback, density-change-without-css-resize, cross-target-lint-flags,
+>      emulated-density-drift, inline-javascript-tokenization -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -82,6 +83,8 @@
 > | `pass-overwritten-before-readback` | a later pass hides a fault in an earlier GPU state before the test samples it |
 > | `density-change-without-css-resize` | a backing buffer keeps its old density when viewport CSS bounds stay fixed |
 > | `cross-target-lint-flags` | static analysis silently parses an adapter with host rather than target headers |
+> | `emulated-density-drift` | a browser test infers raster size from requested DPR or silently resets a CDP override |
+> | `inline-javascript-tokenization` | C++ formatting can split JavaScript-only tokens inside a macro |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -90,6 +93,22 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0019 · 2026-12-06 · ❌→✅ · #browser #dpr #playwright
+class: emulated-density-drift
+**Lesson:** Calculate raster dimensions using measured `window.devicePixelRatio` before rounding. Run temporary CDP density overrides after the ordinary coordinate cases and keep that session attached until the context closes. Detaching restored the physical density in the failing headed probe.
+**Repro:** `npm run test:browser` in headed mode covers DPR 1, 1.25 and 2 plus the live transition at fixed CSS dimensions.
+**Trigger:** Extending browser regression to fractional density or CDP device metrics.
+**Not for:** Claims about physical touch devices.
+mechanized: tests/browser_mvp.mjs
+
+### EXP-0020 · 2026-12-06 · ❌→✅ · #wasm #emscripten #build
+class: inline-javascript-tokenization
+**Lesson:** A C++ analyzer accepts JavaScript-only punctuation that formatting can split inside `EM_JS`. Run the actual Emscripten link after changing inline JS and use expressions that survive C++ tokenization.
+**Repro:** `npm run build:web` parses the generated JS during the link. `npm run test:browser` exercises the embedded capability predicate.
+**Trigger:** Formatting or editing a browser macro in C++.
+**Not for:** Standalone JavaScript modules played directly in the browser.
+mechanized: tools/build.mjs
 
 ### EXP-0018 · 2026-12-06 · ✅ · #lint #emscripten
 class: cross-target-lint-flags

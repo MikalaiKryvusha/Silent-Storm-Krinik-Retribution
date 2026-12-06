@@ -1,5 +1,5 @@
 // Functional browser run of the generated MVP, with observable input and screenshot evidence.
-// [TESTED: 2026-12-06 · headed WebGPU projection and input at DPR 1 and 2 · testcases/reports/2026-12-06_angled_tactical_scene.md]
+// [TESTED: 2026-12-06 · capability controls and headed input at DPR 1, 1.25 and 2 · testcases/reports/2026-12-06_browser_capability.md]
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
@@ -37,18 +37,43 @@ try {
     headless: process.env.KR_BROWSER_HEADED !== '1',
     args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'],
   });
+  await checkGraphicsUnavailable(browser, 'missing-api', 'WebGPU API is unavailable');
+  await checkGraphicsUnavailable(browser, 'missing-adapter', 'No WebGPU adapter is available');
   const standard = await checkInput(browser, 1);
-  const dense = await checkInput(browser, 2);
   // @guard browser-input-coordinate-space
   // THREAT: Backing pixel dimensions can distort CSS-relative input in HiDPI browsers.
   // PROVED-AGAINST: A DPR-scaled core viewport in the angled scene (C7 fails on the DPR 2 CSS dimensions).
-  // GAP: Fractional DPR and physical touch devices are outside the emulated contexts.
-  // ON-REAL-PATH: npm run test:browser on the generated WASM page at DPR 1 and 2.
-  assert.deepEqual(dense, standard, 'C7: normalized core input must match at DPR 1 and DPR 2');
-  console.log('C7 pass: mouse and touch reached the same normalized CSS position at DPR 1 and 2');
+  // GAP: Physical touch devices are outside the emulated contexts.
+  // ON-REAL-PATH: npm run test:browser on the generated WASM page at DPR 1, 1.25 and 2.
+  for (const dpr of [1.25, 2]) {
+    assert.deepEqual(await checkInput(browser, dpr), standard, `C7: normalized core input must match at DPR 1 and ${dpr}`);
+  }
+  console.log('C7 pass: mouse and touch reached the same normalized CSS position at DPR 1, 1.25 and 2');
 } finally {
   if (browser) await browser.close();
   await new Promise((resolveClose) => server.close(resolveClose));
+}
+
+async function checkGraphicsUnavailable(browser, scenario, expected) {
+  const page = await browser.newPage();
+  const errors = [];
+  try {
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(scenario => {
+      const gpu = scenario === 'missing-api' ? undefined : { requestAdapter: () => Promise.resolve(null) };
+      Object.defineProperty(navigator, 'gpu', { configurable: true, value: gpu });
+    }, scenario);
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load' });
+    const status = page.locator('#status');
+    await page.locator('#status[data-state="error"]').waitFor({ timeout: 5000 }).catch(async error => {
+      throw new Error(`${scenario}: ${await status.textContent()}, page errors: ${errors.join(' | ')}`, { cause: error });
+    });
+    assert.equal(await status.textContent(), expected, scenario);
+    assert.deepEqual(errors, [], scenario);
+    console.log(`Graphics ${scenario} pass: ${expected}`);
+  } finally {
+    await page.close();
+  }
 }
 
 async function checkInput(browser, deviceScaleFactor) {
@@ -81,8 +106,11 @@ async function checkInput(browser, deviceScaleFactor) {
     assert.equal(initial.pinchFactor, '1');
     assert.equal(initial.pointerCount, '0');
     console.log('K1 pass: no wheel, pinch or pointer input; factor 1');
-    async function checkViewport(width, height) {
-      const backing = [width * deviceScaleFactor, height * deviceScaleFactor];
+    async function checkViewport(width, height, expectedDpr = deviceScaleFactor) {
+      // Fractional headed DPR can land just below a half-pixel rounding boundary.
+      const currentDpr = await page.evaluate(() => window.devicePixelRatio);
+      assert.ok(Math.abs(currentDpr - expectedDpr) < 1e-6, `unexpected DPR ${currentDpr}`);
+      const backing = [width, height].map(size => Math.round(size * currentDpr));
       await page.waitForFunction(([width, height]) => {
         const canvas = document.querySelector('#canvas');
         return canvas.width === width && canvas.height === height;
@@ -95,8 +123,6 @@ async function checkInput(browser, deviceScaleFactor) {
       console.log('Canvas dimensions:', dimensions);
       assert.deepEqual(dimensions.css, [width, height]);
       assert.deepEqual(dimensions.backing, backing);
-      // Headed Chromium can report the emulated DPR with a small floating-point error.
-      assert.ok(Math.abs(dimensions.dpr - deviceScaleFactor) < 1e-6, `unexpected DPR ${dimensions.dpr}`);
     }
     await checkViewport(800, 600);
     // Sample the rendered canvas and keep its backing-pixel scale out of the input actions.
@@ -108,7 +134,13 @@ async function checkInput(browser, deviceScaleFactor) {
       });
     }), [x, y]);
     const firstFrame = await sampleFrame();
-    const gridPixel = (x, y) => sampleFrame(x * deviceScaleFactor, y * deviceScaleFactor);
+    const gridPixel = async (x, y) => {
+      const point = await canvas.evaluate((surface, [x, y]) => [
+        Math.round(x * surface.width / surface.clientWidth),
+        Math.round(y * surface.height / surface.clientHeight),
+      ], [x, y]);
+      return sampleFrame(...point);
+    };
     const landscape = { select: [443, 386], neighbor: [486, 407], start: [400, 279], step: [443, 300], distant: [571, 364] };
     const portrait = { select: [216, 464], moving: [216, 422], step: [195, 432], last: [216, 443], empty: [195, 453], far: [279, 412] };
     const mouseCell = await gridPixel(...landscape.select);
@@ -285,6 +317,17 @@ async function checkInput(browser, deviceScaleFactor) {
     await page.screenshot({ path: join(root, 'build', `browser-path-dpr-${deviceScaleFactor}.png`) });
     console.log('C10 pass: blocked and over-budget destinations preserved AP 3. Two-step route left AP 1');
 
+    // Keep temporary CDP overrides after the ordinary DPR-1 cases.
+    if (deviceScaleFactor === 1) {
+      for (const dpr of [1.25, 1]) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: dpr, mobile: false });
+        await page.waitForFunction(expected => Math.abs(window.devicePixelRatio - expected) < 1e-6, dpr);
+        await checkViewport(800, 600, dpr);
+        await page.mouse.move(400, 300);
+        await corePoint(400, 300, 800, 600);
+      }
+      console.log('Live DPR pass: backing resized at fixed 800×600 CSS viewport');
+    }
     assert.deepEqual(consoleLines.filter(line => /^(?:error|pageerror):|\[KR\] WebGPU error/.test(line)), []);
     console.log('C1 pass: WebGPU ready, scene rendered, no browser or WebGPU errors');
     console.log(`screenshot: ${screenshot}`);

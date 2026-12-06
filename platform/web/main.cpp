@@ -63,6 +63,9 @@ void setStatus(const char* stateName, const char* message) {
   }, stateName, message);
 }
 
+// [TESTED: 2026-12-06 · terminal diagnostics without WebGPU API or adapter · testcases/reports/2026-12-06_browser_capability.md]
+EM_JS(int, hasWebGPU, (), { return navigator.gpu && typeof navigator.gpu.requestAdapter == 'function' ? 1 : 0; });
+
 void updateActionHud() {
   char message[80];
   const char* hint = unit.actionPoints > 0 ? "Choose a marked cell" : "No moves left";
@@ -250,7 +253,8 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
 void onAdapter(wgpu::RequestAdapterStatus status, wgpu::Adapter value, wgpu::StringView message) {
   if (status != wgpu::RequestAdapterStatus::Success) {
     std::printf("[KR] RequestAdapter failed: %.*s\n", static_cast<int>(message.length), message.data);
-    setStatus("error", "WebGPU is unavailable in this browser");
+    setStatus("error", status == wgpu::RequestAdapterStatus::Unavailable ? "No WebGPU adapter is available"
+                                                                         : "WebGPU adapter request failed");
     return;
   }
   adapter = value;
@@ -264,6 +268,10 @@ void onAdapter(wgpu::RequestAdapterStatus status, wgpu::Adapter value, wgpu::Str
 }  // namespace
 
 int main() {
+  if (!hasWebGPU()) {
+    setStatus("error", "WebGPU API is unavailable");
+    return 0;
+  }
   setStatus("loading", "Requesting WebGPU…");
   instance.RequestAdapter(nullptr, wgpu::CallbackMode::AllowSpontaneous, onAdapter);
   return 0;
