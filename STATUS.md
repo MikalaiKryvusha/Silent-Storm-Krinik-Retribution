@@ -16,7 +16,7 @@
 
 Владелец задал порядок работы по полному ТЗ переноса существующего кода в браузер. `MASTER_PLAN.md`
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
-В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. Для фазы 4 доступен кадровый контроль `INTERMISSION`, а сценарий загрузки сцены открыт. Текущая автономная задача — [план 25, линтер C++-адаптеров](plans/25_cpp_adapter_lint.md).
+В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. Для фазы 4 доступен кадровый контроль `INTERMISSION`, а сценарий загрузки сцены открыт. Текущая автономная задача — [план 26, недоступная графика и дробный DPR на основном стенде](plans/26_browser_capability_and_fractional_dpr.md).
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
 
 Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32 и Chromium с CRC32 `5506aeb4`.
@@ -24,6 +24,8 @@ Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32
 [Прогон zlib](testcases/reports/2026-12-06_port_codec.md) · [FileIO и Lua](testcases/reports/2026-12-06_port_wasm.md)
 
 Проверка `doctor` теперь держит stdin открытым до ответа MCP-сервера. Все 17 проверок окружения прошли, Serena вернула 28 инструментов. [Отчёт](testcases/reports/2026-12-06_doctor_mcp.md)
+
+`npm run lint` проверяет формат девяти авторских C++-файлов и анализирует пять единиц трансляции. Отдельные контроли подтвердили ошибку формата и диагностику use-after-move. [Отчёт](testcases/reports/2026-12-06_cpp_adapter_lint.md)
 
 Веб-стенд на `kr_core` проверяет WebGPU, ввод, DPR и тестовую сцену. C1–C10 и K1 прошли при DPR 1 и 2.
 Вызов FileIO и Lua из закреплённой ревизии проверен на отдельных модулях WASM с авторскими входами.
@@ -65,7 +67,8 @@ Krinik собирает собственную оболочку и адапте�
 - [x] [Фаза 3: проверить `NGfx::CopyRegister` на авторской текстуре](plans/23_DONE_epic14_3_ngfx_register_copy.md)
 - [x] [Фаза 3: проверить первичные режимы глубины, stencil и RGB-маски](plans/24_DONE_epic14_3_ngfx_depth_stencil.md)
 - [x] Эпик 03: [инвентаризация координат и сравнение раскладок](plans/04_DONE_epic03_1_coordinate_inventory.md)
-- [ ] [`.clang-tidy` / `.clang-format` и `npm run lint` для проверяемых адаптеров](plans/25_cpp_adapter_lint.md)
+- [x] [`.clang-tidy` / `.clang-format` и `npm run lint` для проверяемых адаптеров](plans/25_DONE_cpp_adapter_lint.md)
+- [ ] [Проверить недоступную графику и дробный DPR на основном стенде](plans/26_browser_capability_and_fractional_dpr.md)
 
 ---
 
@@ -88,7 +91,7 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Продолжить [план 25](plans/25_cpp_adapter_lint.md). Вернуться к [плану 17](plans/17_epic16_1_reference_scene.md) при появлении совместимой нативной сцены. Сравнение интерфейса повторяется через `node tools/test-virtual-layout.mjs`.
+3. Продолжить [план 26](plans/26_browser_capability_and_fractional_dpr.md). Вернуться к [плану 17](plans/17_epic16_1_reference_scene.md) при появлении совместимой нативной сцены. Сравнение интерфейса повторяется через `node tools/test-virtual-layout.mjs`.
 4. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1 и 2. Существующая проверка сохраняется как стенд для адаптеров.
 

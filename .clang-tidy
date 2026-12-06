@@ -1,0 +1,3 @@
+Checks: '-*,bugprone-suspicious-semicolon,bugprone-use-after-move,clang-analyzer-core.*'
+WarningsAsErrors: '*'
+HeaderFilterRegex: '[/\\](platform[/\\]web|port[/\\](fileio|lua|ngfx)-probe)[/\\]'

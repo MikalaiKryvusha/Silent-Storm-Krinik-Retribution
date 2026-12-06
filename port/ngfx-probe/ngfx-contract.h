@@ -11,15 +11,19 @@ using std::vector;
 using WORD = std::uint16_t;
 #define ASSERT(expression) assert(expression)
 
-template<class T> T Min(T lhs, T rhs) { return std::min(lhs, rhs); }
+template <class T>
+T Min(T lhs, T rhs) { return std::min(lhs, rhs); }
 
 struct CVec2 {
     float x, y;
     CVec2(float width, float height) : x(width), y(height) {}
 };
 
-struct CVec4 { float x, y, z, w; };
-template<class T> struct CTRect {
+struct CVec4 {
+    float x, y, z, w;
+};
+template <class T>
+struct CTRect {
     T x1, y1, x2, y2;
     T Width() const { return x2 - x1; }
     T Height() const { return y2 - y1; }
@@ -43,13 +47,17 @@ struct STriangleList {
     STriangleList(const STriangle* data, int length, int offset) : triangles(data), count(length), base(offset) {}
 };
 
-enum Combine { COMBINE_NONE, COMBINE_MUL };
-enum Depth { DEPTH_UNSET, DEPTH_NONE };
+enum Combine { COMBINE_NONE,
+               COMBINE_MUL };
+enum Depth { DEPTH_UNSET,
+             DEPTH_NONE };
 inline constexpr int QRM_DEPTH_NONE = 0;
 inline constexpr int QRM_NOCOLOR = 2;
 inline constexpr int QRM_SOLID = 4;
 inline constexpr int QRM_USER_EFFECT = 6;
-struct SPixel8888 { std::uint32_t color; };
+struct SPixel8888 {
+    std::uint32_t color;
+};
 struct CTexture;
 class I2DEffect;
 

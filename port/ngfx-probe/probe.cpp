@@ -12,7 +12,10 @@
 #include "ngfx-contract.h"
 
 namespace NGfx {
-struct CTexture { int registerId; wgpu::Texture handle; };
+struct CTexture {
+    int registerId;
+    wgpu::Texture handle;
+};
 }
 
 namespace {
@@ -43,12 +46,26 @@ static_assert(sizeof(Vertex) == 36 && offsetof(Vertex, diffuse) == 28);
 using Color = std::array<unsigned, 4>;
 constexpr Color kClear = {160, 150, 84, 255};
 constexpr std::array<Color, 4> kPattern = {{
-    {17, 53, 131, 64}, {201, 37, 5, 128}, {33, 160, 20, 0}, {44, 12, 175, 255},
+    {17, 53, 131, 64},
+    {201, 37, 5, 128},
+    {33, 160, 20, 0},
+    {44, 12, 175, 255},
 }};
 constexpr CVec4 kDiffuse = {102.0F / 256, 153.0F / 256, 85.0F / 256, 1};
 
-enum class Mode { Draw, OmitDraw, OmitIndex, MissingRegister, UnexpectedValidation, Copy, CopyOmitDraw, MissingSource, AliasSource };
-enum class StateFixture { None, Depth, Stencil, ColorMask };
+enum class Mode { Draw,
+                  OmitDraw,
+                  OmitIndex,
+                  MissingRegister,
+                  UnexpectedValidation,
+                  Copy,
+                  CopyOmitDraw,
+                  MissingSource,
+                  AliasSource };
+enum class StateFixture { None,
+                          Depth,
+                          Stencil,
+                          ColorMask };
 
 struct Probe {
     Mode mode = Mode::Draw;
@@ -141,7 +158,8 @@ wgpu::RenderPipeline makePipeline(const PipelineState& state)
     const wgpu::VertexAttribute attributes[] = {
         {.format = wgpu::VertexFormat::Float32x3},
         {.format = textured ? wgpu::VertexFormat::Float32x2 : wgpu::VertexFormat::Unorm8x4BGRA,
-         .offset = textured ? offsetof(Vertex, u) : offsetof(Vertex, diffuse), .shaderLocation = 1},
+         .offset = textured ? offsetof(Vertex, u) : offsetof(Vertex, diffuse),
+         .shaderLocation = 1},
     };
     wgpu::VertexBufferLayout layout{};
     layout.arrayStride = sizeof(Vertex);
@@ -317,7 +335,7 @@ void renderStateFixture()
 
     if (probe.fixture == StateFixture::ColorMask) {
         const auto mask = probe.stateEnabled ? wgpu::ColorWriteMask::Red | wgpu::ColorWriteMask::Green | wgpu::ColorWriteMask::Blue
-            : wgpu::ColorWriteMask::All;
+                                             : wgpu::ColorWriteMask::All;
         drawStateRect(full, {71, 29, 203, 96}, 0, {.writeMask = mask});
         return;
     }
@@ -392,12 +410,12 @@ void onMap(wgpu::MapAsyncStatus status, wgpu::StringView message)
     constexpr unsigned kFarQuadrant = 46;
     unsigned mismatches = 0;
     std::printf("{\"dpr\":%.12g,\"register\":%d,\"rect\":[%g,%g,%g,%g],\"packed\":\"%08x\","
-        "\"geometry\":{\"reserved\":%zu,\"vertices\":%zu,\"vertexBytes\":%zu,\"indices\":%zu,\"indexBytes\":%zu,\"draws\":%u},"
-        "\"indexOrder\":[%u,%u,%u,%u,%u,%u],",
-        emscripten_get_device_pixel_ratio(), probe.registerId, probe.rect.x1, probe.rect.y1, probe.rect.x2, probe.rect.y2,
-        static_cast<unsigned>(probe.packed), kReserved, probe.vertices.size(), sizeof(probe.vertices), probe.indices.size(),
-        sizeof(probe.indices), probe.draws, probe.indices[0], probe.indices[1], probe.indices[2],
-        probe.indices[3], probe.indices[4], probe.indices[5]);
+                "\"geometry\":{\"reserved\":%zu,\"vertices\":%zu,\"vertexBytes\":%zu,\"indices\":%zu,\"indexBytes\":%zu,\"draws\":%u},"
+                "\"indexOrder\":[%u,%u,%u,%u,%u,%u],",
+                emscripten_get_device_pixel_ratio(), probe.registerId, probe.rect.x1, probe.rect.y1, probe.rect.x2, probe.rect.y2,
+                static_cast<unsigned>(probe.packed), kReserved, probe.vertices.size(), sizeof(probe.vertices), probe.indices.size(),
+                sizeof(probe.indices), probe.draws, probe.indices[0], probe.indices[1], probe.indices[2],
+                probe.indices[3], probe.indices[4], probe.indices[5]);
     unsigned samples = kCenterSide * kCenterSide;
     if (copying() || probe.fixture != StateFixture::None) {
         const std::array quadrants = {
@@ -501,8 +519,9 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device device, wgpu::Strin
         renderStateFixture();
     } else if (copying()) {
         uploadSourcePattern();
-        const int source = probe.mode == Mode::AliasSource ? kCopyDestination
-            : probe.mode == Mode::MissingSource ? kAbsentSource : kRegister;
+        const int source = probe.mode == Mode::AliasSource     ? kCopyDestination
+                           : probe.mode == Mode::MissingSource ? kAbsentSource
+                                                               : kRegister;
         NGfx::CopyRegister(kCopyDestination, source);
     } else {
         NGfx::CRenderContext context;
@@ -604,14 +623,22 @@ int main(int argc, char** argv)
 {
     if (argc != 2) return 1;
     const std::string_view mode = argv[1];
-    if (mode == "omit-draw") probe.mode = Mode::OmitDraw;
-    else if (mode == "omit-index") probe.mode = Mode::OmitIndex;
-    else if (mode == "missing-register") probe.mode = Mode::MissingRegister;
-    else if (mode == "unexpected-validation") probe.mode = Mode::UnexpectedValidation;
-    else if (mode == "copy") probe.mode = Mode::Copy;
-    else if (mode == "copy-omit-draw") probe.mode = Mode::CopyOmitDraw;
-    else if (mode == "missing-source") probe.mode = Mode::MissingSource;
-    else if (mode == "alias-source") probe.mode = Mode::AliasSource;
+    if (mode == "omit-draw")
+        probe.mode = Mode::OmitDraw;
+    else if (mode == "omit-index")
+        probe.mode = Mode::OmitIndex;
+    else if (mode == "missing-register")
+        probe.mode = Mode::MissingRegister;
+    else if (mode == "unexpected-validation")
+        probe.mode = Mode::UnexpectedValidation;
+    else if (mode == "copy")
+        probe.mode = Mode::Copy;
+    else if (mode == "copy-omit-draw")
+        probe.mode = Mode::CopyOmitDraw;
+    else if (mode == "missing-source")
+        probe.mode = Mode::MissingSource;
+    else if (mode == "alias-source")
+        probe.mode = Mode::AliasSource;
     else if (mode == "depth-normal" || mode == "depth-disabled") {
         probe.fixture = StateFixture::Depth;
         probe.stateEnabled = mode == "depth-normal";
@@ -621,7 +648,8 @@ int main(int argc, char** argv)
     } else if (mode == "rgb-mask" || mode == "rgba-mask") {
         probe.fixture = StateFixture::ColorMask;
         probe.stateEnabled = mode == "rgb-mask";
-    } else if (mode != "draw") return 1;
+    } else if (mode != "draw")
+        return 1;
 
     instance.RequestAdapter(nullptr, kCallback, onAdapter);
 }

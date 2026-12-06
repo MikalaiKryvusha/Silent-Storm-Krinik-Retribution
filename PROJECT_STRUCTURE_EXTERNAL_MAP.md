@@ -38,6 +38,7 @@ Krinik-Retribution/
 | `tools/toolchain.mjs` | tool paths, `KR_TOOLS` override, `emscriptenEnv()` | `D:\work\ai_sandbox\_tools`, Visual Studio 2022 |
 | `tools/doctor.mjs` | `npm run doctor` — runs every tool, MCP handshakes | `tools/toolchain.mjs` |
 | `tools/mcp-probe.mjs`, `tests/doctor_mcp.mjs` | MCP stdio preflight and lifecycle fixtures | Node child processes and the four local MCP servers |
+| `tools/lint-adapters.mjs`, `.clang-format`, `.clang-tidy`, `port/.clang-format` | `npm run lint` for the authored browser and port adapters | LLVM tools, Emscripten front-end flags, pinned staged headers |
 | `.mcp.json` | MCP servers for this project: `kuips`, `rea` | `D:\work\ai_sandbox\KUIPS`, `_tools\node24\rea`, `_tools\ghidra` |
 | `.claude/settings.json` | KAIF hooks (16) + Superpowers marketplace/plugin | `.kaif/hooks/`, `_tools\superpowers` |
 | `CMakeLists.txt` | working native/web root build; `core/`, `tests/`, `platform/web/` | Catch2 via FetchContent; Emscripten toolchain file |

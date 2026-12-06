@@ -58,7 +58,7 @@
 >      etalon-from-dirty-tree, shell-lied, escaping-layer, twins-missed,
 >      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued,
 >      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing,
->      pass-overwritten-before-readback, density-change-without-css-resize -->
+>      pass-overwritten-before-readback, density-change-without-css-resize, cross-target-lint-flags -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -81,6 +81,7 @@
 > | `alpha-transfer-masked-by-compositing` | a composited screenshot hides a change in raw texture alpha or transparent RGB |
 > | `pass-overwritten-before-readback` | a later pass hides a fault in an earlier GPU state before the test samples it |
 > | `density-change-without-css-resize` | a backing buffer keeps its old density when viewport CSS bounds stay fixed |
+> | `cross-target-lint-flags` | static analysis silently parses an adapter with host rather than target headers |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -89,6 +90,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0018 · 2026-12-06 · ✅ · #lint #emscripten
+class: cross-target-lint-flags
+**Lesson:** Feed the installed Emscripten front-end flags to Clang analysis so WebGPU adapters use the same target, sysroot and package includes. Use pinned staged headers as include roots and keep third-party translation units outside the authored lint scope.
+**Repro:** `npm run lint` analyzes the five authored adapter units, comparing staging receipts for the required headers.
+**Trigger:** Adding static analysis for an adapter that targets WebAssembly or includes staged sources.
+**Not for:** Full analysis of the upstream engine or native-only Windows adapters.
+mechanized: tools/lint-adapters.mjs
 
 ### EXP-0017 · 2026-12-06 · ❌→✅ · #browser #dpr #layout
 class: density-change-without-css-resize

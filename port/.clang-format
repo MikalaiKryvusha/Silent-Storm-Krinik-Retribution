@@ -1,0 +1,8 @@
+BasedOnStyle: InheritParentConfig
+IndentWidth: 4
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
+SpacesBeforeTrailingComments: 1
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
