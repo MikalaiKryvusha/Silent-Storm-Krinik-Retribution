@@ -95,7 +95,7 @@
 |---|---|---|
 | ОС | Windows 11 Pro 10.0.26200 | `ver` |
 | CPU / RAM / GPU | AMD Ryzen 7 5700G (8 ядер / 16 потоков) · 32 ГБ · NVIDIA GeForce RTX 5070 Ti, драйвер 621.01 | `Get-CimInstance Win32_Processor` · `nvidia-smi` |
-| Диски | D: ≈ 28 ГБ свободно из 954 (98 % занято) · C: ≈ 223 ГБ свободно | `df -h /c /d` |
+| Диски | D: ≈ 72 ГБ свободно из 954 (93 % занято; проба 2026-12-06) · C: ≈ 223 ГБ свободно (проба 2026-11-21) | `df -h /c /d` |
 | Оболочки | Git Bash (основная для агента) · Windows PowerShell 5.1 | — |
 | Кодировка консоли | cp866 (OEM); PowerShell `[Console]::OutputEncoding` = cp866 | `chcp` |
 | Локаль | PowerShell `ru-RU`; Git Bash `LANG` не задан | `(Get-Culture).Name` · `echo $LANG` |
@@ -135,6 +135,8 @@
 | Ghidra 12.2 | `D:\work\ai_sandbox\_tools\ghidra\ghidra_12.2_PUBLIC` (`GHIDRA_INSTALL_DIR` для REA) | движок анализа нативных бинарников для REA |
 | Playwright | пакет в `D:\work\ai_sandbox\KUIPS\node_modules\playwright`, браузеры в `%LOCALAPPDATA%\ms-playwright` | функциональный прогон в браузере, снимки |
 | Ярлыки владельца на рабочем столе | «Silent Storm (GOG)» → `D:\Games\Silent Storm Gold\Silent Storm\Game.exe` · «Silent Storm Часовые (GOG)» → `…\Silent Storm Sentinels\Sentinels.exe` · «Silent Storm Часовые» → `D:\Games\Silent Storm - Sentinels - Redesigned - 2.26e\SENTINELS.EXE` · «Silent Storm (наша нативная сборка)» → `powershell -File tools/native-reference-scene.ps1 -Scene Entrance -Play -GameDb "D:\Games\Silent Storm Gold\Silent Storm\game.db"` · «Krinik-Retribution (браузер)» → `tools/play-web.cmd` | запуск версий одним кликом; все на русском, кроме надписей веб-версии. Нативная сборка открывает сразу Entrance и работает только с `-nosound`: со звуком `Game.exe` падает «Failed to set display mode» (2026-12-06) |
+| Архив растровой графики (план 29) | `python -I tools/extract-raster-assets.py`, затем `python -I tools/extract-raster-assets.py --names` | все текстуры `upstream/Complete` (MMP: BGRA8, DXT1, DXT3, R5G6B5) и курсоры → `assets-local/raster/` (вне git): `original/` без изменений, `png/` — верхний мип-уровень RGBA для апскейла, `catalog.csv` и `ui-textures.csv` с названиями из `UITextures`. Только стандартная библиотека Python |
+| Перевод README модов | `python -I tools/translate-mod-readmes.py "<папка модов>" [--dry-run] [--force]` | русские машинные копии `<имя>.ru.txt` рядом с README (txt, html, docx, doc), через Google Translate; русские оригиналы пропускает. 2026-12-06 в `D:\Games\Silent Storm Gold\Silent Storm Mods\`: 23 переведено, 15 уже на русском |
 | Расход токенов Codex | `python -I tools/codex_token_usage.py [ГГГГ-ММ-ДД] [--since ЧЧ:ММ]` | сколько токенов съела каждая сессия Codex за день: модель, вызовы, размер контекста на запрос (EXP-0022) |
 
 ## 7. Знания о продукте

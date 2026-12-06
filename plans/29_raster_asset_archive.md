@@ -1,6 +1,6 @@
 # Plan 29 — Local archive of every raster asset of the game data
 
-> **Created:** 2026-12-06 · **Parent:** owner decision D3, [research 14](../researches/14_owner_ui_direction.md); [epic 03](03_EPIC_virtual_ui_pixels.md) · **Status:** not started — Codex only surveyed file headers before its usage limit (2026-12-06 11:59 +03:00); no directory, no tool · **Outbound:** input for [idea 02](../ideas/02_hd_raster_assets.md) and for the Entrance combat panel
+> **Created:** 2026-12-06 · **Parent:** owner decision D3, [research 14](../researches/14_owner_ui_direction.md); [epic 03](03_EPIC_virtual_ui_pixels.md) · **Status:** archive built 2026-12-06 13:13 +03:00 ([run report](../testcases/reports/2026-12-06_raster_archive.md)) with `tools/extract-raster-assets.py` (all MMP textures and cursors of `upstream/Complete`, UI names from `UITextures`); open — the `*.res` packages and the owner's GOG Russian data · **Outbound:** input for [idea 02](../ideas/02_hd_raster_assets.md) and for the Entrance combat panel
 
 ## Goal vector and acceptance
 
@@ -19,14 +19,16 @@
 
 ## Steps
 
-- [ ] Inventory: list every file of `upstream/Complete` whose header or container entry is raster, grouped by kind. Record the command and the counts.
-- [ ] Catalogue: join texture IDs to their `game.db` names (`UITextures`, materials, fonts). Write `assets-local/raster/catalog.json` plus a CSV for the owner.
-- [ ] Extract: copy the original bytes and write PNG previews for the verified formats (MMP BGRA8 first; others after their decoder is checked against a native read).
-- [ ] Check: compare row count to inventory count, and decode three known IDs (1971, 2097, 3959) against their recorded sizes and hashes. Write the run report in `testcases/reports/`.
-- [ ] Hand-over: point epic 03 and idea 02 at the catalogue.
+- [x] Inventory: list every file of `upstream/Complete` whose header or container entry is raster, grouped by kind. Record the command and the counts.
+- [x] Catalogue (UI part): join texture IDs to their `game.db` names (`UITextures`, materials, fonts). Written as `assets-local/raster/catalog.csv` (every file) and `ui-textures.csv` (UI textures with their `UserName`).
+- [x] Extract: copy the original bytes and write PNG previews for the verified formats (MMP BGRA8 first; others after their decoder is checked against a native read).
+- [x] Check: compare row count to inventory count, and decode three known IDs (1971, 2097, 3959) against their recorded sizes and hashes. Write the run report in `testcases/reports/`.
+- [x] Hand-over: point epic 03 and idea 02 at the catalogue.
+- [ ] Names beyond the UI: materials, terrain tiles, fonts (texture IDs referenced by other `game.db` tables).
+- [ ] The `*.res` packages and the GOG Russian `res/Textures.res`: do any textures differ from `upstream/Complete` (UI art with baked text)? Are the 16 UI textures missing from `upstream/Complete/Textures` there (1744, 2021, 2042–2051, 2115, 2454, 2456, 6667)?
 
 ## Risks
 
 - The game data belongs to its publisher; the archive stays local (`/assets-local/` in `.gitignore`, added 2026-12-06 together with this plan).
-- D: has ≈ 28 GB free (`HOUSE_RULES.md` §4). Measure the archive size after the inventory, before extracting.
+- D: had 72 GB free on 2026-12-06; the archive takes 1.2 GB of originals plus 367 MB of PNG.
 - Token economy (`HOUSE_RULES.md` R4): one thread; the extraction is a script, not a model task.
