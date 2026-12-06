@@ -2,11 +2,15 @@
 
 import runpy
 import struct
+import sys
 import unittest
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import native_save
+
 reader = runpy.run_path(str(ROOT / "tools/read-native-camera.py"))
 read_camera = reader["read_camera"]
 
@@ -58,7 +62,7 @@ class CameraReaderTest(unittest.TestCase):
 
     def test_literal_packed_payloads_and_short_input(self):
         compressed = b""
-        for tag, payload in reader["chunks"](fixture()):
+        for tag, payload in native_save.chunks(fixture()):
             if tag in (0, 1, 2):
                 # StorePack emits one zero control bit per literal.
                 groups = [b"\x00" + bytes(payload[i:i + 8]) for i in range(0, len(payload), 8)]
@@ -67,11 +71,11 @@ class CameraReaderTest(unittest.TestCase):
         self.assertEqual(read_camera(compressed + chunk(3, b"A3\0")), read_camera(fixture()))
         for payload in (u32(2) + b"\x00A", u32(100_000_001), b"\x00"):
             with self.assertRaises(ValueError):
-                reader["unpack"](payload)
+                native_save.unpack(payload)
 
     def test_rejects_bad_graph_and_framing(self):
         shadowed = b"".join(chunk(tag, bytes(payload) + (struct.pack("<IIB", 123, 40, 0) if tag == 0 else b""))
-                            for tag, payload in reader["chunks"](fixture()))
+                            for tag, payload in native_save.chunks(fixture()))
         inputs = [
             shadowed,
             fixture(camera_ref=20), fixture(camera_ref=999), fixture(root_ref=30),
