@@ -22,6 +22,14 @@
   },
   "testHook": {
     "kinds": {
+      "terrain-material": {
+        "files": ["^platform/web/terrain_material\\.(cpp|h)$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tests/browser_mvp\\.mjs\\s+--material\\s*$"]
+      },
+      "terrain-texture": {
+        "files": ["^port/terrain-texture/.*\\.(cpp|h)$", "^tools/test-terrain-texture\\.mjs$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-terrain-texture\\.mjs\\s*$"]
+      },
       "browser": {
         "files": ["^platform/web/.*\\.(cpp|h|hpp|wgsl)$", "^web/.*\\.(html|css|m?[jt]sx?)$", "^tests/browser_mvp\\.mjs$"],
         "runs": ["^\\s*(?:npm\\s+run\\s+test:browser|node\\s+(?:\\./)?tests/browser_mvp\\.mjs)(?:\\s|$)"]
@@ -40,7 +48,7 @@
       },
       "port-wasm": {
         "files": ["^port/lua-probe/.*\\.(?:cpp|h)$", "^tools/(?:stage-reconstruction|test-port-lua|wasm-probe)\\.mjs$"],
-        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-port-lua\\.mjs\\s*$"]
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-port-lua\\.mjs(?:\\s+--scene)?\\s*$"]
       },
       "ngfx-reference": {
         "files": ["^port/ngfx-reference/.*\\.mjs$", "^tools/test-ngfx-reference\\.mjs$"],

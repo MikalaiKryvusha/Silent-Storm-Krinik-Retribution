@@ -1,5 +1,13 @@
 add_executable(kr main.cpp grid_renderer.cpp webgpu_capability.cpp)
 target_link_libraries(kr PRIVATE kr_core)
+if(KR_TERRAIN_SOURCE)
+  add_subdirectory("${CMAKE_SOURCE_DIR}/port/terrain-texture" terrain-texture)
+  target_sources(kr PRIVATE terrain_material.cpp)
+  target_compile_definitions(kr PRIVATE KR_REFERENCE_MATERIAL)
+  target_link_libraries(kr PRIVATE kr_terrain_texture)
+  target_link_options(kr PRIVATE "--preload-file" "${KR_TERRAIN_ASSET}@/Textures/1971")
+  set_property(TARGET kr APPEND PROPERTY LINK_DEPENDS "${KR_TERRAIN_ASSET}")
+endif()
 target_compile_options(kr PRIVATE --use-port=emdawnwebgpu)
 target_link_options(kr PRIVATE
   --use-port=emdawnwebgpu

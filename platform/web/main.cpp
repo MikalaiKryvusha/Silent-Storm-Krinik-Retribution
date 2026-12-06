@@ -13,6 +13,9 @@
 #include "grid_renderer.h"
 #include "kr_core.h"
 #include "webgpu_capability.h"
+#ifdef KR_REFERENCE_MATERIAL
+#include "terrain_material.h"
+#endif
 
 namespace {
 
@@ -24,6 +27,9 @@ wgpu::Surface surface;
 wgpu::TextureFormat surfaceFormat;
 kr::PrototypeState state;
 GridRenderer grid;
+#ifdef KR_REFERENCE_MATERIAL
+kr::web::TerrainMaterial material;
+#endif
 kr::TacticalUnit unit{{3, 2}, 3};
 constexpr std::array kBlockedCells{kr::GridCell{3, 3}};
 std::optional<kr::MovementRange> movementRange;
@@ -142,7 +148,11 @@ void renderFrame() {
 
   const wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
   const wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&passDescriptor);
+#ifdef KR_REFERENCE_MATERIAL
+  material.draw(pass, configuredWidth, configuredHeight);
+#else
   grid.draw(queue, pass, state.width, state.height, selectedCell, unit, *movementRange, kBlockedCells, lastRoute);
+#endif
   pass.End();
   const wgpu::CommandBuffer commands = encoder.Finish();
   queue.Submit(1, &commands);
@@ -237,6 +247,14 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
     return;
   }
   surfaceFormat = capabilities.formats[0];
+#ifdef KR_REFERENCE_MATERIAL
+  if (!material.initialize(device, surfaceFormat)) {
+    setStatus("error", "Could not read terrain texture 1971");
+    return;
+  }
+  configureSurface();
+  setStatus("ready", "Terrain tile 79 · diffuse texture 1971");
+#else
   grid.initialize(device, surfaceFormat);
   movementRange.emplace(grid.map(), unit, kBlockedCells);
 
@@ -244,6 +262,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   installInput();
   configureSurface();
   updateActionHud();
+#endif
   std::printf("[KR] WebGPU ready\n");
   emscripten_set_main_loop(renderFrame, 0, false);
 }

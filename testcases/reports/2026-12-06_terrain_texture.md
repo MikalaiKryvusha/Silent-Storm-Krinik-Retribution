@@ -36,3 +36,9 @@ The adapter checks byte lengths and dimensions before passing a `CFixedMemStream
 ## 7. Scope
 
 This verifies the texture data used by the default world's material. GPU sampling, random texture-variant selection, grass overlays, lighting and a complete browser mission require separate observations.
+
+### WebGPU surface comparison
+
+`npm run build:web:material` creates a local build in `build/web-material` with the selected Nival texture. Serve that directory using an HTTP server to open the material view. The build reuses the project canvas, Emscripten entry point and WebGPU device setup. Its optional MMP asset is only written to the ignored build tree.
+
+In headed Chromium, `node tests/browser_mvp.mjs --material` compared all 16,384 texels from the rendered canvas at 1:1 with the native base-level digest above. The full-page screenshot also matched across the image with a one-pixel horizontal margin. A tight desktop screenshot previously repeated an edge column even when the canvas pixels agreed; the test measures both surfaces independently. The missing API and missing adapter checks passed. Ordinary `build/web` continues to run the interactive grid and its DPR/input checks. This is the diffuse atlas before scene layout and lighting.

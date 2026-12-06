@@ -1,9 +1,11 @@
 // Native and web builds for the vertical slice; all machine paths come from toolchain.mjs.
 // [TESTED: 2026-11-21 · native/web build commands · testcases/reports/2026-11-21_browser_mvp.md]
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { emscriptenEnv, tools } from './toolchain.mjs';
+import { stageReconstruction } from './stage-reconstruction.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const command = process.argv[2] || 'check';
@@ -34,12 +36,26 @@ if (command === 'check') {
   run(tools.cmake, ['-S', '.', '-B', 'build/native', '-A', 'Win32']);
   run(tools.cmake, ['--build', 'build/native', '--config', 'Debug']);
   run(tools.ctest, ['--test-dir', 'build/native', '-C', 'Debug', '--output-on-failure']);
-} else if (command === 'web') {
+} else if (command === 'web' || command === 'web-material') {
   checkCoreBoundary();
-  run(tools.cmake, ['-S', '.', '-B', 'build/web', '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release'], { env: emscriptenEnv() });
-  run(tools.cmake, ['--build', 'build/web'], { env: emscriptenEnv() });
-  copyFileSync(join(root, 'web', 'index.html'), join(root, 'build', 'web', 'index.html'));
+  const output = join(root, 'build', command);
+  const options = [];
+  if (command === 'web-material') {
+    const { runDir, staged } = stageReconstruction('terrain', ['platform/web/terrain_material.cpp',
+      'port/terrain-texture/terrain-texture.cpp', 'port/terrain-texture/terrain-storage.h']);
+    const asset = join(runDir, '1971');
+    const bytes = execFileSync('git', ['--no-replace-objects', '-C', join(root, 'upstream'), 'show',
+      'ae9231708a0c5e375c67e3bd4615c59fe113cb11:Complete/Textures/1971']);
+    if (createHash('sha256').update(bytes).digest('hex') !== 'b5a9d8217732b64cb059724bb9e700e1960c8ac9cf9d3897bd52e200e2b70466') {
+      throw new Error('Unexpected bytes for native terrain texture 1971');
+    }
+    writeFileSync(asset, bytes);
+    options.push(`-DKR_TERRAIN_SOURCE:PATH=${staged}`, `-DKR_TERRAIN_ASSET:FILEPATH=${asset}`);
+  }
+  run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
+  run(tools.cmake, ['--build', output], { env: emscriptenEnv() });
+  copyFileSync(join(root, 'web', 'index.html'), join(output, 'index.html'));
 } else {
-  console.error('usage: node tools/build.mjs check|native|web');
+  console.error('usage: node tools/build.mjs check|native|web|web-material');
   process.exit(2);
 }

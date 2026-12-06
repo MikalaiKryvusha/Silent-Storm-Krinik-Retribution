@@ -4,13 +4,16 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { tools } from '../tools/toolchain.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(tools.playwright);
 const root = resolve(import.meta.dirname, '..');
-const dist = join(root, 'build', 'web');
+const material = process.argv[2] === '--material';
+assert.ok(process.argv.length === 2 || (material && process.argv.length === 3));
+const dist = join(root, 'build', material ? 'web-material' : 'web');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 
 for (const file of ['index.html', 'kr.js', 'kr.wasm']) {
@@ -39,19 +42,58 @@ try {
   });
   await checkGraphicsUnavailable(browser, 'missing-api', 'WebGPU API is unavailable');
   await checkGraphicsUnavailable(browser, 'missing-adapter', 'No WebGPU adapter is available');
-  const standard = await checkInput(browser, 1);
-  // @guard browser-input-coordinate-space
-  // THREAT: Backing pixel dimensions can distort CSS-relative input in HiDPI browsers.
-  // PROVED-AGAINST: A DPR-scaled core viewport in the angled scene (C7 fails on the DPR 2 CSS dimensions).
-  // GAP: Physical touch devices are outside the emulated contexts.
-  // ON-REAL-PATH: npm run test:browser on the generated WASM page at DPR 1, 1.25 and 2.
-  for (const dpr of [1.25, 2]) {
-    assert.deepEqual(await checkInput(browser, dpr), standard, `C7: normalized core input must match at DPR 1 and ${dpr}`);
+  if (material) {
+    await checkMaterial(browser);
+  } else {
+    const standard = await checkInput(browser, 1);
+    // @guard browser-input-coordinate-space
+    // THREAT: Backing pixel dimensions can distort CSS-relative input in HiDPI browsers.
+    // PROVED-AGAINST: A DPR-scaled core viewport in the angled scene (C7 fails on the DPR 2 CSS dimensions).
+    // GAP: Physical touch devices are outside the emulated contexts.
+    // ON-REAL-PATH: npm run test:browser on the generated WASM page at DPR 1, 1.25 and 2.
+    for (const dpr of [1.25, 2]) {
+      assert.deepEqual(await checkInput(browser, dpr), standard, `C7: normalized core input must match at DPR 1 and ${dpr}`);
+    }
+    console.log('C7 pass: mouse and touch reached the same normalized CSS position at DPR 1, 1.25 and 2');
   }
-  console.log('C7 pass: mouse and touch reached the same normalized CSS position at DPR 1, 1.25 and 2');
 } finally {
   if (browser) await browser.close();
   await new Promise((resolveClose) => server.close(resolveClose));
+}
+
+async function checkMaterial(browser) {
+  const page = await browser.newPage({ viewport: { width: 258, height: 256 }, deviceScaleFactor: 1 });
+  try {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (message.text().includes('[KR] WebGPU error')) errors.push(message.text());
+    });
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.locator('#status[data-state=ready]').waitFor();
+    assert.match(await page.locator('#status').textContent(), /1971/);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    // At 1:1 scale the material occupies the center 64 rows. Compare the displayed surface.
+    const rgba = await page.locator('#canvas').evaluate(canvas => new Promise(resolve => requestAnimationFrame(() => {
+      const context = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d');
+      context.drawImage(canvas, 0, 0);
+      resolve([...context.getImageData(1, 96, 256, 64).data]);
+    })));
+    assert.equal(createHash('sha256').update(Buffer.from(rgba)).digest('hex'),
+      '67d21fe0ef3308f2d71a38ebaf0adc93ac17b3c8f58aaae2292e596df9272c5c');
+    assert.deepEqual(errors, []);
+    const screenshot = await page.screenshot({ path: join(root, 'build', 'terrain-material-presented.png') });
+    const composited = await page.evaluate(async png => {
+      const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob());
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      context.drawImage(bitmap, 0, 0);
+      return [...context.getImageData(1, 96, 256, 64).data];
+    }, screenshot.toString('base64'));
+    assert.deepEqual(composited, rgba);
+    console.log('Canvas displays all 16384 native diffuse texels at their source coordinates.');
+  } finally {
+    await page.close();
+  }
 }
 
 async function checkGraphicsUnavailable(browser, scenario, expected) {

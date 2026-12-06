@@ -6,6 +6,7 @@
     "check:core": "node tools/build.mjs check",
     "test:native": "node tools/build.mjs native",
     "build:web": "node tools/build.mjs web",
+    "build:web:material": "node tools/build.mjs web-material",
     "test:browser": "node tests/browser_mvp.mjs",
     "kimi:skills": "node tools/check-kimi-skills.mjs",
     "kaif:version": "node .kaif/kaif-core.mjs version",
