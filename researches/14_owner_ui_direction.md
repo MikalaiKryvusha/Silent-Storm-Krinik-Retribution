@@ -120,6 +120,17 @@ the record. The token-economy words were said in the Claude Code chat of the sam
 ----- 2026-12-06 12:30 4 да, так сделано в командном каиф
 ----- 2026-12-06 12:30 1 не понял 2 не понял
 
+----- 2026-12-06 13:19 поставь лучшие апскейлеры, проверенные сообщесмтвом
+----- 2026-12-06 13:20 и случшими моделями и комерческими и некомерческими
+----- 2026-12-06 13:20 будем делать апскейл, будешь приносить мне на отсмотр и согласование, какие текстуры какой моделью лучше получаются
+
+----- 2026-12-06 13:20 ультрашарм, ультрамикс, аниме - классные модели
+----- 2026-12-06 13:21 кстати. У меня на машине есть lossless scaling. в него можно ультрамикс и ультрашарп поставить? которые есть в upscayl
+----- 2026-12-06 13:22 в моем GH найди KARTUN
+----- 2026-12-06 13:22 мы там делали эти модели
+----- 2026-12-06 13:23 я смотрю в текстурах и карты высот есть? их придётся перегенерировать после апскейла?
+----- 2026-12-06 13:23 тоже нужен будет инструмент
+
 ## Decisions (structured; each traces to the verbatim lines above)
 
 | # | Decision | Author | Lands in |
@@ -131,5 +142,6 @@ the record. The token-economy words were said in the Claude Code chat of the sam
 | D5 | Work token-economically, by default in one thread; when parallelism is needed — a short brief on a clean context and a cap on simultaneous threads | `[OWNER]` 12:11 + 12:13 | `HOUSE_RULES.md` R4 · `AGENTS.md` · KAIF #219 |
 | D8 | Every send to KAIF is automatic, without asking the owner | `[OWNER]` 12:28–12:29 | `HOUSE_RULES.md` R5 · KAIF #65 comment · #221 delivered |
 | D9 | Loop proposals 3 (owner's decision recorded first) and 4 (only the main thread talks to the owner) approved; 1 and 2 re-explained | `[OWNER]` 12:30 | KAIF #220 comment |
+| D10 | Upscaling starts now: the agent installs community-proven upscalers and models (commercial and non-commercial licences), runs them, and brings blind comparisons to the owner, who approves which model suits which textures | `[OWNER]` 13:19–13:20 | `ideas/02_hd_raster_assets.md` · `MASTER_PLAN.md` |
 | D7 | Unify the loop skills: one description, the fundamental rules and agreements brought to one best form; guarded-loop's purpose is surviving internet drops; differences only where a loop functionally needs them | `[OWNER]` 12:24–12:26 | KAIF #220 (`bugs/KAIF/02`) |
 | D6 | Loops obey the context-overflow hook (unless the owner explicitly ordered to work without stopping and ignore it); the periodic canon re-read is economical and skipped when the chat context is full; loop skills drop "don't spare tokens"; guarded-loop gains the own-initiative entry | `[OWNER]` 12:22 | `HOUSE_RULES.md` R4 items 7–8 · KAIF #219 comment 7455124755 |

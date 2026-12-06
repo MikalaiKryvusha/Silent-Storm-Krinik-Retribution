@@ -12,6 +12,8 @@ Pixel formats (Main/GPixelFormat.h): 1 DXT1, 3 DXT3, 6 A8R8G8B8 (stored B,G,R,A)
 Pure standard library: zlib for PNG, hand-written DXT1/DXT3/565 decoders - no installs.
 
   ui-textures.csv            the UI textures alone, named from the UITextures table (--names)
+  png/Cursors-software/      the textured in-game cursors (UICursors -> UITextures), named (--names)
+  cursors.csv                their hotspots and the paired Windows .cur hardware cursors (--names)
 
 Usage: python -I tools/extract-raster-assets.py [--source upstream/Complete] [--out assets-local/raster] [--limit N]
        python -I tools/extract-raster-assets.py --names     (after an extraction: add the UI names)
@@ -122,7 +124,15 @@ def decode_mmp(blob):
         rgba, _ = decode_dxt(bytes(body[:need]), width, height, fmt == 3)
     else:
         raise ValueError(f"unsupported pixel format {fmt}")
-    return fmt, width, height, mips, rgba
+    return fmt, width, height, mips, flip_rows(rgba, width, height)
+
+
+def flip_rows(rgba, width, height):
+    """MMP stores rows bottom-up like BMP: portrait 5890 "Abala" reads upside down in file order
+    (checked 2026-12-06 by eye). The engine uploads file order and its UVs compensate; a person
+    and an upscaler need the picture upright."""
+    stride = width * 4
+    return b"".join(bytes(rgba[y * stride:(y + 1) * stride]) for y in range(height - 1, -1, -1))
 
 
 def decode_icon(blob):
@@ -195,8 +205,68 @@ def ui_texture_names(game_db):
     return names
 
 
+def table_rows(game_db, table_id):
+    """Rows of one columnar game.db table as (ints by column name, strings by column name)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from native_save import chunks, field, uint32
+    data = memoryview(open(game_db, "rb").read())
+    entries = list(chunks(field(field(data, 1), 1)))
+    tables = {uint32(k): uint32(v) for (_, k), (_, v) in zip(entries[::2], entries[1::2])}
+    objects = {uint32(field(o, 0)): field(o, 1) for _, o in chunks(field(data, 2))}
+    table = objects[tables[table_id]]
+
+    def names(tag):
+        try:
+            return [bytes(p).decode("latin-1") for _, p in chunks(field(table, tag))]
+        except ValueError:
+            return []
+    int_cols, str_cols = names(6), names(8)
+    int_rows = list(chunks(field(table, 2)))
+    try:
+        str_rows = [payload for _, payload in chunks(field(table, 4))]
+    except ValueError:
+        str_rows = [None] * len(int_rows)
+    rows = []
+    for (_, ints), text in zip(int_rows, str_rows):
+        count = uint32(field(ints, 1))
+        values = struct.unpack_from(f"<{count}i", field(ints, 2))
+        strings = [bytes(p).decode("utf-16-le") for _, p in chunks(text)] if text is not None else []
+        rows.append((dict(zip(int_cols, values)), dict(zip(str_cols, strings))))
+    return rows
+
+
+def software_cursors(source, out):
+    """The game's textured ("software") cursors: UICursors (table 0x71) -> UITextures -> file id.
+
+    Writes png/Cursors-software/<name> <file id>.png (copies of the decoded textures) and
+    cursors.csv with the hotspot and the paired Windows .cur file used for the hardware cursor.
+    """
+    game_db = os.path.join(source, "game.db")
+    ui = {i["ID"]: (i["R_1024x768"], s.get("UserName", "")) for i, s in table_rows(game_db, 49)}
+    folder = os.path.join(out, "png", "Cursors-software")
+    os.makedirs(folder, exist_ok=True)
+    rows = []
+    for ints, strings in table_rows(game_db, 0x71):
+        file_id, ui_name = ui.get(ints.get("UITexture"), (0, ""))
+        name = strings.get("UserName", "") or f"cursor{ints['ID']}"
+        png = os.path.join(out, "png", "Textures", f"{file_id}.png")
+        copied = ""
+        if file_id > 0 and os.path.exists(png):
+            copied = f"{name} {file_id}.png"
+            shutil.copyfile(png, os.path.join(folder, copied))
+        rows.append({"id": ints["ID"], "name": name, "ui_texture_name": ui_name, "texture_file": file_id,
+                     "center_x": ints.get("CenterX"), "center_y": ints.get("CenterY"),
+                     "hardware_cur": strings.get("FileName", ""), "png": copied})
+    with open(os.path.join(out, "cursors.csv"), "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"software cursors: {len(rows)} records, {sum(1 for r in rows if r['png'])} PNG in png/Cursors-software")
+
+
 def add_names(source, out):
-    """Add ui_name to catalog.csv and write ui-textures.csv (the UI textures alone)."""
+    """Add ui_name to catalog.csv, write ui-textures.csv (the UI textures alone) and the software cursors."""
+    software_cursors(source, out)
     names = ui_texture_names(os.path.join(source, "game.db"))
     path = os.path.join(out, "catalog.csv")
     rows = list(csv.DictReader(open(path, encoding="utf-8")))

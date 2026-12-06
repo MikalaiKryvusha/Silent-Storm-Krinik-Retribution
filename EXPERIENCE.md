@@ -60,7 +60,7 @@
 >      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing,
 >      pass-overwritten-before-readback, density-change-without-css-resize, cross-target-lint-flags,
 >      emulated-density-drift, inline-javascript-tokenization, missing-browser-capability-before-bridge,
->      parallel-full-context-threads -->
+>      parallel-full-context-threads, orientation-not-checked -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -88,6 +88,7 @@
 > | `inline-javascript-tokenization` | C++ formatting can split JavaScript-only tokens inside a macro |
 > | `missing-browser-capability-before-bridge` | a browser API is absent and the native bridge throws before its callback |
 > | `parallel-full-context-threads` | parallel agent threads each carry the whole conversation, so one hour costs N hours of a long context |
+> | `orientation-not-checked` | decoded pictures handed over without checking which way is up |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -96,6 +97,17 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0023 · 2026-12-06 · ❌→✅ · #texture #mmp #assets
+class: orientation-not-checked
+**Context:** `tools/extract-raster-assets.py` wrote Nival MMP textures to PNG for the owner's upscaling.
+**Tried / did:** checked the decoder by a reference SHA-256 of 1971 and by looking at an inventory sheet, a starry sky and a 48×48 icon.
+**Result:** ❌ every PNG was upside down — MMP stores rows bottom-up. The reference hash was also taken in file order, and none of the images looked at had an obvious "up"; the owner spotted it on the software cursors. ✅ after flipping rows: portrait 5890 «Abala» upright.
+**Lesson:** a hash in storage order and an image without a natural up cannot catch a vertical or horizontal flip. Check one asymmetric subject — a face or text — by eye before handing pictures to a person.
+**Repro:** `python -I tools/extract-raster-assets.py`, then open `assets-local/raster/png/Textures/5890.png` — a face, upright.
+**Trigger:** writing or changing any decoder that turns game data into pictures (textures, fonts, frames).
+**Not for:** data the engine uploads as stored (the WebGPU path keeps file order; its UVs compensate).
+none-cheap: no automatic "which way is up" test without a labelled reference image; the Repro is the check.
 
 ### EXP-0022 · 2026-12-06 · ❌ · #loop #tokens #codex #subagents
 class: parallel-full-context-threads
