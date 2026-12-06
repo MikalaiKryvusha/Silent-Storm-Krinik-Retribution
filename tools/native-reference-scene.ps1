@@ -5,8 +5,11 @@ param(
     [Parameter(ParameterSetName='SavedState')][switch]$SaveTrace,
     [switch]$TurnBased,
     [switch]$StaticProps,
-    # Play: open the mission with sound and leave the game running for a person (desktop shortcut).
-    [switch]$Play
+    # Play: open the mission and leave the game running for a person (desktop shortcut).
+    [switch]$Play,
+    # GameDb: a game.db of the same v1.2 format to use instead of upstream/Complete's English one,
+    # e.g. the owner's GOG Gold Russian database. Fonts are byte-identical between the two sets.
+    [string]$GameDb
 )
 if ($TurnBased -and $Scene -ne 'Entrance') { throw 'TurnBased requires the authored Entrance scene' }
 if ($StaticProps -and $Scene -ne 'Entrance') { throw 'StaticProps requires the authored Entrance scene' }
@@ -89,6 +92,10 @@ Copy-Item -LiteralPath (Join-Path $complete 'cfg') -Destination $run -Recurse
 Add-Content -LiteralPath (Join-Path $run 'cfg/config.cfg') -Value 'setvar gfx_fullscreen = 0'
 foreach ($file in 'game.db', 'tree.mma') {
     Copy-Item -LiteralPath (Join-Path $complete $file) -Destination $run
+}
+if ($GameDb) {
+    if (!(Test-Path -LiteralPath $GameDb -PathType Leaf)) { throw "GameDb not found: $GameDb" }
+    Copy-Item -LiteralPath $GameDb -Destination (Join-Path $run 'game.db') -Force
 }
 New-Item -ItemType Junction -Path (Join-Path $run 'Scripts') -Target (Join-Path $complete 'Scripts') | Out-Null
 $categories = 'Fonts','Textures','LRTextures','Heads','Skeletons','Animations','Binds','Geometries',

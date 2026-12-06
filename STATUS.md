@@ -119,8 +119,7 @@ Krinik собирает собственную оболочку и адапте�
    [эпик 03](plans/03_EPIC_virtual_ui_pixels.md#направление-ui--решение-владельца)): боевая панель подключена,
    проверить её при 1920×1080 и 3840×2160, перевести надписи на русский, шрифт по D4. Архив растровой
    графики — [план 29](plans/29_raster_asset_archive.md).
-4. Русская нативная сборка: нужна русская `game.db` оригинального Silent Storm 2003 (в наборе Nival её нет; у владельца
-   установлены только «Часовые» Redesigned — другая игра). Запасной путь — перенести совпадающие строки из `sentinels.db`.
+4. Русская нативная сборка работает с базой GOG (`-GameDb`). Кадр оригинальной боевой панели — эталон для веб-панели (D1).
 5. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1, 1,25 и 2, а также две проверки недоступной графики.
 
@@ -159,6 +158,6 @@ KNOWLEDGE: локальная папка `silent-storm-port/` ведёт к Tang
 - `bugs/02_port_native_runtime.md` — сборка есть, `silent_storm.exe` завершается без принятого окна.
   Эти исследования не блокируют уже проверенный новый WebGPU-срез.
 
-KNOWLEDGE: в опубликованном наборе Nival нет русской текстовой базы: `upstream/Complete/game.db` — 467 454 латинских строк UTF-16 и 283 кириллических; русские только `Soft/Andy/RussianGold` (exe, звуки), `RussianPatch1` и озвучка `Complete/VOICEOVER/Russian`. «Часовые» (`sentinels.db`, 87 865 кириллических строк) — русские, но это отдельная игра 2004 года с модом Redesigned: другой заголовок базы, своя кампания; Reconstruction читает `game.db` Silent Storm v1.2 (Steam), подмена `sentinels.db` запуском не проверялась. Нативная сборка Reconstruction без `-nosound` падает «Failed to set display mode». Записано в `HOUSE_RULES.md` §6 (ярлыки).
+KNOWLEDGE: в опубликованном наборе Nival нет русской текстовой базы: `upstream/Complete/game.db` — 467 454 латинских строк UTF-16 и 283 кириллических; русские только `Soft/Andy/RussianGold` (exe, звуки), `RussianPatch1` и озвучка `Complete/VOICEOVER/Russian`. «Часовые» (`sentinels.db`, 87 865 кириллических строк) — русские, но это отдельная игра 2004 года с модом Redesigned: другой заголовок базы, своя кампания; Reconstruction читает `game.db` Silent Storm v1.2 (Steam), подмена `sentinels.db` запуском не проверялась. Нативная сборка Reconstruction без `-nosound` падает «Failed to set display mode». У владельца есть GOG Silent Storm Gold 1.2 с русской `game.db` того же формата: с ней наша нативная сборка показывает Entrance по-русски («Меню», «Задания», «НАЧАТЬ БОЙ», «Фриц», «Рокко», «Клаус»; кадр — `assets-local/reference/native-entrance-hud-ru-2026-12-06.png`, локально). Записано в `HOUSE_RULES.md` §5–6.
 
 KNOWLEDGE: расход агента растёт как «потоки × запросы × контекст на запрос»; модель и усилие на него почти не влияют (Sol xhigh ≈ 90–95 млн/ч, Astra medium ≈ 97 млн/ч в одном потоке). Записано в `EXPERIENCE.md` EXP-0022 и `HOUSE_RULES.md` R4. Журналы Codex `~/.codex/sessions/ГГГГ/ММ/ДД/*.jsonl` хранят сообщения владельца дословно — по ним восстанавливаются незаписанные решения.
