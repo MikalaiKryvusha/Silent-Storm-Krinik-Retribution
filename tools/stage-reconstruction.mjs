@@ -26,10 +26,12 @@ const luaSources = [
 const sourceSuites = {
   fileio: fileioSources,
   lua: luaSources,
-  terrainMesh: ['Main/Grid.h', 'Main/GTerrain.cpp', 'Main/wTerrain.cpp', 'Misc/Geom.h'],
   ngfx: ['Main/GfxUtils.cpp', 'Main/GfxUtils.h'],
   terrain: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Main/GPixelFormat.h',
     'Main/mmpFormat.h', 'Main/SWTexture.cpp', 'Misc/2Darray.h', 'Misc/Basic2.h'],
+  terrainMesh: ['Main/Grid.h', 'Main/GTerrain.cpp', 'Main/wTerrain.cpp', 'Misc/Geom.h'],
+  terrainLayout: ['Main/GTerrainTexture.cpp', 'Main/SWRectLayout.h', 'Main/Render.h',
+    'Misc/Geom.h', 'Misc/RandomGen.cpp', 'Misc/RetailSort.h'],
 };
 const ngfxAdaptations = [
   { adapter: 'port/ngfx-probe/ngfx-contract.h', behavior: 'Authored bindings for solid and sampled offscreen registers' },
@@ -174,6 +176,35 @@ function transform(name, original) {
         /^\tpvVertex->tex\.u = [^\n]*\n\tpvVertex->tex\.v = [^\n]*\n/gm);
       text = `#include "terrain-native.h"\n#include "Main/Grid.h"\nnamespace kr_mesh {\nvoid projectVertex(Projected* pvVertex, const CVec3& vPoint, const CTRect<int>& nrRegion) {\n${pos}${uv}}\n}\n`;
       rules.push('retain-terrain-position-and-uv-projection');
+      break;
+    }
+    case 'Misc/RandomGen.cpp': {
+      const get = retain('SRand::Get', /^int SRand::Get\( int nMax \)\n\{[\s\S]*?^\}\n/gm);
+      text = `#include "layout-native.h"\nnamespace kr_layout {\n${get}}\n`;
+      rules.push('retain-seeded-terrain-random');
+      break;
+    }
+    case 'Main/SWRectLayout.h': {
+      const types = retain('CSWRectLayout::ERectOrient and STextureCoord', /^\tenum ERectOrient\n\t\{[\s\S]*?^\tstruct STextureCoord\n\t\{[\s\S]*?^\t\};\n/gm);
+      const orient = retain('ApplyRectOrient pair', /^template<class T>\ninline void ApplyRectOrient\([\s\S]*?^\}\n/gm);
+      text = `#pragma once\n#include "Misc/Geom.h"\n#include <cassert>\n#include <vector>\nnamespace kr_layout {\nusing kr_mesh::CTRect;\nclass CSWRectLayout { public:\n${types}struct Rect { short x,y; STextureCoord diffuse,mask; };\nstd::vector<Rect> rects;\nvoid AddRect(short x, short y, const STextureCoord& t) { rects.push_back({x,y,t,t}); }\nvoid AddRect(short x, short y, const STextureCoord& t, const STextureCoord& m) { rects.push_back({x,y,t,m}); }\n};\n#define ASSERT(x) assert(x)\n${orient}#undef ASSERT\n}\n`;
+      rules.push('retain-software-rectangle-uv-orientation');
+      break;
+    }
+    case 'Main/Render.h': {
+      const mapping = retain('STextureMapping', /^struct STextureMapping\n\{[\s\S]*?^\};\n/gm);
+      text = `#pragma once\nnamespace kr_layout {\nstruct CVec4 { float x,y,z,w; };\n${mapping}}\n`;
+      rules.push('retain-software-texel-center-mapping');
+      break;
+    }
+    case 'Main/GTerrainTexture.cpp': {
+      const priority = retain('STerrainTileSort', /^struct STerrainTileSort\n\{[\s\S]*?^\};\n/gm);
+      const sizes = retain('terrain texture and mask dimensions', /^const int N_TILE_SIZE = 64;\n[\s\S]*?^const int N_MASKS_PER_TILE = [^\n]*\n/gm);
+      const rng = retain('CTerrainTexture::CalcNewTexture random rows', /^\tSRand sRandom\( sSeed \);\n[\s\S]*?^\tvector<CSWRectLayout::ERectOrient> vRandomTextureOrients[^\n]*\n/gm);
+      const tilePlan = retain('CTerrainTexture::CalcNewTexture diffuse and masked rectangle selection',
+        /^\t\tNDb::CTerrainTile \*pTile = \*iTempTile;\n[\s\S]*?(?=^\t\tif \( !rLayout\.rects\.empty\(\) \))/gm);
+      text = `#include "layout-native.h"\n#include "Misc/RetailSort.h"\nnamespace kr_layout {\n${sizes}${priority}\nvoid planGroup(std::vector<NDb::CTerrainTile*>& tilesList, const TypeMap* ptiInfo, const CTRect<int>& nrRegion, std::uint32_t sSeed, std::vector<Layer>& result) {\nNRetail::Sort(tilesList.begin(), tilesList.end(), STerrainTileSort());\nbool tileMap[8][8]{};\n${rng}for (auto iTempTile = tilesList.begin(); iTempTile != tilesList.end(); ++iTempTile) {\n${tilePlan}if (!rLayout.rects.empty() || !rLayoutMasked.rects.empty()) result.push_back({pTile->texture, pTile->mask, std::move(rLayout.rects), std::move(rLayoutMasked.rects)});\n}\n}\n}\n`;
+      rules.push('retain-native-diffuse-and-mask-planner');
       break;
     }
     case 'Main/GfxUtils.cpp': {

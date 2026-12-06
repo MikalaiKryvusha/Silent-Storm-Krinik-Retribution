@@ -5,6 +5,11 @@
 namespace kr {
 bool decodeTerrainTexture(const std::uint8_t* bytes, std::size_t size, TerrainTexture& image)
 {
+    return decodeTerrainTextureMip(bytes, size, 0, image);
+}
+
+bool decodeTerrainTextureMip(const std::uint8_t* bytes, std::size_t size, int mip, TerrainTexture& image)
+{
     // Keep malformed dimensions out of the legacy row allocator. This bounds all mip data
     // plus the RGBA copy used by the browser for the selected terrain texture.
     constexpr std::size_t maxBytes = 16 * 1024 * 1024;
@@ -17,7 +22,7 @@ bool decodeTerrainTexture(const std::uint8_t* bytes, std::size_t size, TerrainTe
     CFixedMemStream stream(bytes, static_cast<int>(size));
     SMMPFileHeader header;
     stream.Read(&header, sizeof(header));
-    if (header.dwSignature != MMP_SIGNATURE || header.nNumMipLevels <= 0) return false;
+    if (header.dwSignature != MMP_SIGNATURE || mip < 0 || mip >= header.nNumMipLevels) return false;
     std::size_t remaining = size - sizeof(header);
     int width = header.nSizeX;
     int height = header.nSizeY;
@@ -34,13 +39,14 @@ bool decodeTerrainTexture(const std::uint8_t* bytes, std::size_t size, TerrainTe
     KrTerrainStage::CSWTextureData texture;
     KrTerrainStage::LoadTextureData<NGfx::SPixel8888>(&texture, header.nNumMipLevels, header.nSizeX, header.nSizeY, &stream);
     TerrainTexture decoded;
-    decoded.width = header.nSizeX;
-    decoded.height = header.nSizeY;
+    const auto& pixels = texture.mips[mip];
+    decoded.width = pixels.GetXSize();
+    decoded.height = pixels.GetYSize();
     decoded.mipLevels = header.nNumMipLevels;
     decoded.rgba.reserve(std::size_t(decoded.width) * decoded.height * 4);
     for (int y = 0; y < decoded.height; ++y) {
         for (int x = 0; x < decoded.width; ++x) {
-            const auto pixel = texture.mips.front()[y][x];
+            const auto pixel = pixels[y][x];
             decoded.rgba.push_back(static_cast<std::uint8_t>(pixel.r));
             decoded.rgba.push_back(static_cast<std::uint8_t>(pixel.g));
             decoded.rgba.push_back(static_cast<std::uint8_t>(pixel.b));
