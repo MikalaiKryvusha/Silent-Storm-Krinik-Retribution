@@ -87,3 +87,17 @@ the record. The token-economy words were said in the Claude Code chat of the sam
 ----- 2026-12-06 12:09 как это возможно???
 ----- 2026-12-06 12:09 это Астра на медиуме была. Она так токены жрет? или был сбой?
 ----- 2026-12-06 12:11 запиши это в руководства агента Codex по этому проекту. Сформулируй такую мысль, что работать нуно ЭКОНОМНО ПО ТАКЕНАМ, и желаетльно в одном потоке!
+----- 2026-12-06 12:13 (the owner quoted the agent's line and confirmed it) Если параллельность нужна, давать субагенту короткое ТЗ на чистом контексте и ограничивать число одновременных потоков.
+----- 2026-12-06 12:13 Да, и неси это импрувментом в KAIF. Codex должен был работать по KAIF 2.10, и, как я понимаю, этого KAIF ему не пояснил
+----- 2026-12-06 12:14 Астра, mediumв одном потоку получается экономнее, чем  Sol xhigh ?
+----- 2026-12-06 12:15 ну-ка перешурсти все автономные цикры и тезисно в таблице перечисли мне заявления и приказы, которые они делают для ИИ агента. Идейно.
+
+## Decisions (structured; each traces to the verbatim lines above)
+
+| # | Decision | Author | Lands in |
+|---|---|---|---|
+| D1 | UI direction: keep the original UI's look and behaviour (commands, hotkeys, button states, tooltips, HUD grouping); make layout and text anew (HUD anchored to the screen corners, HUD scale independent of the 3D resolution, scalable font); redraw graphics selectively; 3D portraits stay live at their on-screen resolution; first target — the Entrance bottom combat panel, compared on an ordinary monitor and a 4K TV; no full redesign now | `[OWNER]` "хорошо, тогда делаем, как ты написал" accepting the 08:57:21Z proposal | `plans/03_EPIC_virtual_ui_pixels.md` · `MASTER_PLAN.md` |
+| D2 | Bringing raster assets to high resolution (the owner may do a neural upscale) is debt for the future; the first panel uses the originals at native resolution | `[OWNER]` 08:57:32Z + 08:58:08Z | `ideas/02_hd_raster_assets.md` |
+| D3 | Extract everything raster from the game data — UI, textures, font atlases, cursors, images inside containers — into a separate directory with a catalogue | `[OWNER]` 08:58:35Z–08:59:04Z | `plans/29_raster_asset_archive.md` |
+| D4 | Fonts: modern approach — a scalable font with Cyrillic; the old atlases stay in the raster archive as reference | `[OWNER]` 08:59:32Z | `plans/03_EPIC_virtual_ui_pixels.md` |
+| D5 | Work token-economically, by default in one thread; when parallelism is needed — a short brief on a clean context and a cap on simultaneous threads | `[OWNER]` 12:11 + 12:13 | `HOUSE_RULES.md` R4 · `AGENTS.md` · KAIF #219 |

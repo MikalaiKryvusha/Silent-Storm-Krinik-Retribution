@@ -59,7 +59,8 @@
 >      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued,
 >      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing,
 >      pass-overwritten-before-readback, density-change-without-css-resize, cross-target-lint-flags,
->      emulated-density-drift, inline-javascript-tokenization, missing-browser-capability-before-bridge -->
+>      emulated-density-drift, inline-javascript-tokenization, missing-browser-capability-before-bridge,
+>      parallel-full-context-threads -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -86,6 +87,7 @@
 > | `emulated-density-drift` | a browser test infers raster size from requested DPR or silently resets a CDP override |
 > | `inline-javascript-tokenization` | C++ formatting can split JavaScript-only tokens inside a macro |
 > | `missing-browser-capability-before-bridge` | a browser API is absent and the native bridge throws before its callback |
+> | `parallel-full-context-threads` | parallel agent threads each carry the whole conversation, so one hour costs N hours of a long context |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -94,6 +96,16 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0022 · 2026-12-06 · ❌ · #loop #tokens #codex #subagents
+class: parallel-full-context-threads
+**Context:** Codex dayloop 10:52–12:00 +03:00 ran gpt-6.2-astra medium as one main thread plus three forked branches (movement, squad, props); the owner's weekly limit went from 40 % to 0 % in about an hour.
+**Tried / did:** each fork inherited the main conversation and re-read the full KAIF canon; every model request re-sends the whole context.
+**Result:** ❌ ≈ 403 M tokens in 1 h 37 min — 1 356 tool calls × a per-request context that grew from 24 K to 444–512 K (medians 244–293 K). No errors, no compaction, no loop; reasoning was 94 K of 403 M, so the effort level was not the cost — context × requests × threads was.
+**Lesson:** In an autonomous loop run ONE thread by default. Parallelism is a budget decision: a subagent gets a short self-contained brief on a fresh context (never a fork of the whole conversation), at most one at a time unless the owner names more, and the loop checks spend before spawning. The model is not the lever: one Sol xhigh thread spent ≈ 90–95 M/h and one Astra medium thread ≈ 97 M/h. Chat length is — every request re-sends the context, so close long chats at a natural cut. Owner's rule: `HOUSE_RULES.md` R4 · KAIF improvement #219.
+**Repro:** `python -I tools/codex_token_usage.py 2026-12-06 --since 10:00` prints the four threads and the 402.85 M sum.
+**Trigger:** entering `/dayloop` · `/nightloop` · `/autoloop` or spawning a fork/subagent → run the Repro for today first and count threads × median context.
+**Not for:** a single short subagent with a narrow brief (≈ 2–5 M tokens per run in the night logs).
 
 ### EXP-0021 · 2026-12-06 · ❌→✅ · #browser #webgpu #wasm
 class: missing-browser-capability-before-bridge

@@ -2,6 +2,8 @@
 
 This project is KAIF-wrapped and uses Superpowers. Before every task read `AGENT_GUIDE.md` (the canon) and `STATUS.md` (current state); think per `PHILOSOPHY.md`; write requirements per `REQUIREMENTS_FRAMEWORK.md`; test per `TESTING_FRAMEWORK.md`; debug per `BUG_FIXING_FRAMEWORK.md`; execute tasks per the fable loop (`/skill:fable-method`, `/skill:fable-judge`).
 
+**Work TOKEN-ECONOMICALLY and, by default, in ONE thread** — the owner's standing rule R4 in `HOUSE_RULES.md`. It overrides any skill that says "don't spare tokens" or "fan out": no parallel loop branches and no fork of the whole conversation. When parallelism is truly needed, give a subagent a short brief on a fresh context, with at most one extra thread unless the owner names more. Check the day's spend with `python -I tools/codex_token_usage.py`.
+
 Invoke every relevant project or Superpowers skill before acting on the task. The source for project skills is `.kaif/skills-canonical/`. Codex loads `.agents/skills/` and Kimi loads `.kimi-code/skills/`. Superpowers skills come from the enabled `superpowers` Kimi plugin. Do not substitute a remembered skill for its current file.
 
 ## Codex conventions

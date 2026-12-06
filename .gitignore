@@ -31,6 +31,9 @@ AUTHOR_STYLOMETRY.md
 /build/
 __pycache__/
 
+# Local archive of the game's raster assets (owner decision D3, plans/29) - publisher's data, never committed
+/assets-local/
+
 # Third-party source trees the owner keeps alongside (separate git repos, not part of this repository)
 /Silent-Storm-Reconstruction/
 /silent-storm-port/
