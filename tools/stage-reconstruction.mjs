@@ -26,6 +26,7 @@ const luaSources = [
 const sourceSuites = {
   fileio: fileioSources,
   lua: luaSources,
+  terrainMesh: ['Main/Grid.h', 'Main/GTerrain.cpp', 'Main/wTerrain.cpp', 'Misc/Geom.h'],
   ngfx: ['Main/GfxUtils.cpp', 'Main/GfxUtils.h'],
   terrain: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Main/GPixelFormat.h',
     'Main/mmpFormat.h', 'Main/SWTexture.cpp', 'Misc/2Darray.h', 'Misc/Basic2.h'],
@@ -149,6 +150,30 @@ function transform(name, original) {
       const loader = retain('NGScene::LoadTextureData', /^template <class TPixel>\nvoid LoadTextureData\([^\n]*\n\{[\s\S]*?^\}\n/gm);
       text = `#include "terrain-storage.h"\nnamespace KrTerrainStage {\n${loader}template void LoadTextureData<NGfx::SPixel8888>(CSWTextureData*, int, int, int, CDataStream*);\n}\n`;
       rules.push('retain-mmp-mip-row-reader');
+      break;
+    }
+    case 'Misc/Geom.h': {
+      const rect = retain('CTRect', /^template <class TYPE>\nclass CTRect\n\{[\s\S]*?^\};\n/gm);
+      const triangle = retain('STriangle', /^struct STriangle\n\{[\s\S]*?^\};\n/gm);
+      text = `#pragma once\n#include <cstdint>\nnamespace kr_mesh {\nusing WORD = std::uint16_t;\ntemplate<class T> struct CTPoint;\n${rect}${triangle}}\n`;
+      rules.push('retain-terrain-rectangle-and-triangle');
+      break;
+    }
+    case 'Main/wTerrain.cpp': {
+      const step = retain('NTerrain::N_TERRA_STEP', /^const int\n\tN_TERRA_STEP = 8;\n/gm);
+      const loops = retain('NTerrain::CPartBuilder::Recalc no-hole vertex and index loops',
+        /(?<=\tif \( sHole\.polygonsList\.empty\(\) \)\n\t\{\n)\t\tfor \( int nTempY = 0; nTempY <= nPartYSize; nTempY\+\+ \)[\s\S]*?^\t\treturn;\n/gm);
+      text = `#include "terrain-native.h"\nnamespace kr_mesh {\n${step}static_assert(N_TERRA_STEP == kr::terrainGroupCells, "terrain group size mismatch");\nvoid buildPart(const CTRect<int>& sRegion, const HeightInfo& sInfo, Part* pValue) {\nconst int nPartXSize = sRegion.Width();\nconst int nPartYSize = sRegion.Height();\n${loops}}\n}\n`;
+      rules.push('retain-no-hole-heightfield-geometry');
+      break;
+    }
+    case 'Main/GTerrain.cpp': {
+      const pos = retain('NGScene::SetupMapVertex position',
+        /^\tpvVertex->pos\.x = vPoint\.x \* FP_GRID_STEP;\n\tpvVertex->pos\.y[^\n]*\n\tpvVertex->pos\.z[^\n]*\n/gm);
+      const uv = retain('NGScene::SetupMapVertex texture coordinates',
+        /^\tpvVertex->tex\.u = [^\n]*\n\tpvVertex->tex\.v = [^\n]*\n/gm);
+      text = `#include "terrain-native.h"\n#include "Main/Grid.h"\nnamespace kr_mesh {\nvoid projectVertex(Projected* pvVertex, const CVec3& vPoint, const CTRect<int>& nrRegion) {\n${pos}${uv}}\n}\n`;
+      rules.push('retain-terrain-position-and-uv-projection');
       break;
     }
     case 'Main/GfxUtils.cpp': {

@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.24)
+project(KrinikTerrainMesh LANGUAGES CXX)
+
+if(NOT IS_DIRECTORY "${KR_TERRAIN_MESH_SOURCE}")
+  message(FATAL_ERROR "Prepare the pinned terrainMesh sources with stageReconstruction")
+endif()
+add_library(kr_terrain_mesh STATIC terrain-mesh.cpp
+  "${KR_TERRAIN_MESH_SOURCE}/Main/wTerrain.cpp" "${KR_TERRAIN_MESH_SOURCE}/Main/GTerrain.cpp")
+target_include_directories(kr_terrain_mesh PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${KR_TERRAIN_MESH_SOURCE}")
+target_compile_features(kr_terrain_mesh PUBLIC cxx_std_14)
+if(PROJECT_IS_TOP_LEVEL)
+  add_executable(kr_mesh_probe probe.cpp)
+  target_link_libraries(kr_mesh_probe PRIVATE kr_terrain_mesh)
+  if(EMSCRIPTEN)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../wasm-probe.cmake")
+    kr_enable_browser_probe(kr_mesh_probe)
+  endif()
+endif()
