@@ -16,7 +16,7 @@
 
 Владелец задал порядок работы по полному ТЗ переноса существующего кода в браузер. `MASTER_PLAN.md`
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
-В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. Текущая работа — [план 17, нативная контрольная сцена](plans/17_epic16_1_reference_scene.md).
+В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. Для фазы 4 открыта нативная контрольная сцена. Пока доступен кадровый контроль `INTERMISSION`. Текущая автономная задача — [план 04, сравнение раскладок интерфейса](plans/04_epic03_1_coordinate_inventory.md).
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
 
 Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32 и Chromium с CRC32 `5506aeb4`.
@@ -47,7 +47,7 @@ Krinik собирает собственную оболочку и адапте�
 | 0 — Контрольная база | Ревизии и карта закреплены | [20](plans/20_DONE_epic10_2_compare_controls.md) |
 | 1–2 — PAL и WASM | Проверены FileIO и Lua | [13](plans/13_DONE_epic12_1_first_pal_module.md) · [21](plans/21_DONE_epic12_2_wasm_bringup.md) |
 | 3 — NGfx-WebGPU | Первый набор вызовов и состояний проверен | [22](plans/22_DONE_epic14_2_ngfx_modulate_probe.md) · [23](plans/23_DONE_epic14_3_ngfx_register_copy.md) · [24](plans/24_DONE_epic14_3_ngfx_depth_stencil.md) |
-| 4–5 — Срез и Reconstruction | Открыли проверку нативной контрольной сцены | [17](plans/17_epic16_1_reference_scene.md) |
+| 4–5 — Срез и Reconstruction | Загрузчик прослежен. Нужен совместимый вход сцены с камерой, актёром и действием | [17](plans/17_epic16_1_reference_scene.md) · [Манифест](researches/13_native_scene_entry.md) |
 | 6–7 — Ресурсы и платформы | После принятого среза | [19](plans/19_epic18_1_resources_baseline.md) |
 
 ---
@@ -62,7 +62,6 @@ Krinik собирает собственную оболочку и адапте�
 - [x] [Фаза 3: выполнить `NGfx::ModulateRegister` через EmdawnWebGPU](plans/22_DONE_epic14_2_ngfx_modulate_probe.md)
 - [x] [Фаза 3: проверить `NGfx::CopyRegister` на авторской текстуре](plans/23_DONE_epic14_3_ngfx_register_copy.md)
 - [x] [Фаза 3: проверить первичные режимы глубины, stencil и RGB-маски](plans/24_DONE_epic14_3_ngfx_depth_stencil.md)
-- [ ] [Фаза 4: проверить доступный нативный сценарий для контрольной сцены](plans/17_epic16_1_reference_scene.md)
 - [ ] Эпик 03: [инвентаризация координат и сравнение раскладок](plans/04_epic03_1_coordinate_inventory.md)
 - [ ] `.clang-tidy` / `.clang-format` и команда `npm run lint` для проверяемых адаптеров
 
@@ -87,7 +86,7 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Открыть [план 17](plans/17_epic16_1_reference_scene.md) и проверить нативные точки входа, данные и пригодность контрольного кадра для сценария с камерой и действием. Графический эталон повторяется через `node tools/test-ngfx-wasm.mjs`.
+3. Продолжить [план 04](plans/04_epic03_1_coordinate_inventory.md). Вернуться к [плану 17](plans/17_epic16_1_reference_scene.md) при появлении совместимой нативной сцены. Графический эталон повторяется через `node tools/test-ngfx-wasm.mjs`.
 4. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1 и 2. Существующая проверка сохраняется как стенд для адаптеров.
 
