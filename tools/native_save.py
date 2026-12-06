@@ -123,7 +123,7 @@ def unpack(data):
     return memoryview(output)
 
 
-def read_mission(data, classes):
+def read_mission(data, classes, *, whole_mission=False):
     data = memoryview(data)
     if uint32(data[:4]) in SLOT_MAGIC:
         if len(data) < SLOT_HEADER_BYTES:
@@ -183,7 +183,8 @@ def read_mission(data, classes):
             raise ValueError(f"broken reference to class {kind:#x}")
         return bodies[address]
 
-    return field(body(missions[0], MISSION), 1), body
+    mission = body(missions[0], MISSION)
+    return (mission if whole_mission else field(mission, 1)), body
 
 
 def read_save(path):

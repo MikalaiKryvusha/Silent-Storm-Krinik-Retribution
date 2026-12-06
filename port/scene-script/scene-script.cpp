@@ -1,0 +1,170 @@
+#include "scene-script.h"
+
+#include "lua-compat.h"
+#include "Script/lua.h"
+#include <cmath>
+#include <limits>
+#include <memory>
+#include <mutex>
+
+namespace kr {
+namespace {
+struct Campaign {
+    std::unordered_map<std::string, std::string> globalVars;
+#include "global-vars.inc"
+};
+struct CObject {
+    int nStage, nDestroyStages, nVP, nMaxVP;
+    void SetDestroyStage(int);
+};
+int Clamp(int value, int lo, int hi) { return std::min(std::max(value, lo), hi); }
+int Float2Int(float value) { return static_cast<int>(std::nearbyint(value)); }
+#include "rpg-stage.inc"
+
+class Handle final : public CObjectBase {
+    OBJECT_NOCOPY_METHODS(Handle)
+public:
+    std::size_t index = 0;
+};
+struct Context {
+    EntranceScriptState working;
+    Campaign campaign;
+    std::vector<CObj<Handle>> handles;
+    std::string failure;
+};
+// This Lua revision shares its error state and C-function registry. Serialize
+// scene entry and keep references alive until lua_close releases its userdata.
+std::mutex entryMutex;
+Context* context = nullptr;
+struct BindingScope {
+    explicit BindingScope(Context& ctx) { context = &ctx; }
+    ~BindingScope() { context = nullptr; }
+};
+int fail(lua_State* lua, const char* why)
+{
+    context->failure = why;
+    lua_error(lua, why);
+    return 0;
+}
+int getObject(lua_State* lua)
+{
+    if (lua_gettop(lua) != 1 || lua_type(lua, 1) != LUA_TSTRING) return fail(lua, "GetObject requires a name");
+    std::string key(lua_tostring(lua, 1));
+    auto first = key.find_first_not_of(" \t\r\n");
+    if (first != std::string::npos) key = key.substr(first, key.find_last_not_of(" \t\r\n") - first + 1);
+    for (char& ch : key)
+        if (ch >= 'a' && ch <= 'z') ch = char(ch - 'a' + 'A');
+    for (const auto& ptr : context->handles) {
+        if (context->working.objects[ptr->index].name == key) {
+            lua_pushusertag(lua, ptr.GetPtr(), tagLuaCPtr);
+            return 1;
+        }
+    }
+    return fail(lua, "named object missing from Entrance snapshot");
+}
+int setVariable(lua_State* lua)
+{
+    if (lua_gettop(lua) != 2 || lua_type(lua, 1) != LUA_TSTRING || lua_type(lua, 2) != LUA_TSTRING)
+        return fail(lua, "SetGlobalGameVar requires name and value");
+    context->campaign.SetGlobalVar(lua_tostring(lua, 1), lua_tostring(lua, 2));
+    return 0;
+}
+int getVariable(lua_State* lua)
+{
+    const int count = lua_gettop(lua);
+    if ((count != 1 && count != 2) || lua_type(lua, 1) != LUA_TSTRING || (count == 2 && lua_type(lua, 2) != LUA_TSTRING))
+        return fail(lua, "GetGlobalGameVar requires a name and optional default");
+    const auto value = context->campaign.GetGlobalVar(lua_tostring(lua, 1), count == 2 ? lua_tostring(lua, 2) : "");
+    lua_pushstring(lua, value.c_str());
+    return 1;
+}
+int setStage(lua_State* lua)
+{
+    if (lua_gettop(lua) != 2 || lua_tag(lua, 1) != tagLuaCPtr || lua_type(lua, 2) != LUA_TNUMBER)
+        return fail(lua, "ObjectSetDestroyStage requires an object and stage");
+    auto* handle = dynamic_cast<Handle*>(lua_touserdata(lua, 1));
+    if (!handle || handle->index >= context->working.objects.size()) return fail(lua, "invalid Entrance object handle");
+    auto& object = context->working.objects[handle->index];
+    const double requested = lua_tonumber(lua, 2);
+    if (requested != object.stage) return fail(lua, "stage change requires native world effects");
+    CObject rpg{object.stage, object.maxStage, object.hp, object.maxHp};
+    rpg.SetDestroyStage(object.stage);
+    object.hp = rpg.nVP;
+    object.stage = rpg.nStage;
+    ++context->working.stageCalls;
+    return 0;
+}
+int sound(lua_State* lua) { return fail(lua, "PlaySound requires native audio"); }
+int fade(lua_State* lua) { return fail(lua, "FadeIn requires the mission interface"); }
+int deploy(lua_State* lua) { return fail(lua, "DividedDeploy requires the native world"); }
+}
+
+bool runEntranceStartup(const std::string& code, EntranceScriptState& state, std::string& error)
+{
+    const std::lock_guard<std::mutex> lock(entryMutex);
+    error.clear();
+    if (code.empty() || code.find('\0') != std::string::npos || state.objects.size() != 2) {
+        error = "incomplete Entrance script input";
+        return false;
+    }
+    Context ctx;
+    ctx.working = state;
+    ctx.working.stageCalls = 0;
+    ctx.campaign.globalVars = state.variables;
+    bool platform = false, button = false;
+    for (const auto& obj : state.objects) {
+        if (obj.name == "PLATFORM" && obj.classId == 0x11291180)
+            platform = true;
+        else if (obj.name == "SW" && obj.classId == 0x12512140)
+            button = true;
+        if (obj.stage < 0 || obj.maxStage < obj.stage || obj.hp < 0 || obj.hp > obj.maxHp ||
+            std::int64_t(obj.maxStage) * obj.maxHp >= std::numeric_limits<int>::max()) {
+            error = "invalid Entrance object state";
+            return false;
+        }
+        CObj<Handle> handle(new Handle);
+        handle->index = ctx.handles.size();
+        ctx.handles.push_back(handle);
+    }
+    if (!platform || !button) {
+        error = "Entrance object name or class mismatch";
+        return false;
+    }
+    BindingScope bindings(ctx);
+    std::unique_ptr<lua_State, decltype(&lua_close)> vm(lua_open(0), lua_close);
+    if (!vm || lua_newtag(vm.get()) != tagLuaCPtr) {
+        error = "Lua object tag initialization failed";
+        return false;
+    }
+    auto* lua = vm.get();
+    lua_register(lua, "GetObject", getObject);
+    lua_register(lua, "SetGlobalGameVar", setVariable);
+    lua_register(lua, "GetGlobalGameVar", getVariable);
+    lua_register(lua, "ObjectSetDestroyStage", setStage);
+    lua_register(lua, "PlaySound", sound);
+    lua_register(lua, "FadeIn", fade);
+    lua_register(lua, "DividedDeploy", deploy);
+    NScript::luaLastError.szError.clear();
+    if (lua_dobuffer(lua, code.data(), code.size(), "Entrance") != 0) {
+        error = NScript::luaLastError.szError;
+        return false;
+    }
+    lua_executeThreads(lua);
+    if (ctx.failure.empty() && NScript::luaLastError.szError.empty()) {
+        lua_getglobal(lua, "OnEnterZone");
+        if (!lua_isfunction(lua, -1)) {
+            error = "OnEnterZone missing";
+            return false;
+        }
+        lua_startThread(lua, 0);
+        lua_executeThreads(lua);
+    }
+    if (!ctx.failure.empty() || !NScript::luaLastError.szError.empty()) {
+        error = ctx.failure.empty() ? NScript::luaLastError.szError : ctx.failure;
+        return false;
+    }
+    ctx.working.variables = std::move(ctx.campaign.globalVars);
+    state = std::move(ctx.working);
+    return true;
+}
+}
