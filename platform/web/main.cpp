@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <string_view>
 #include <utility>
 
 #include "grid_renderer.h"
@@ -15,6 +16,8 @@
 #include "webgpu_capability.h"
 #ifdef KR_REFERENCE_MATERIAL
 #include "terrain_material.h"
+#elif defined(KR_REFERENCE_TERRAIN)
+#include "terrain_view.h"
 #endif
 
 namespace {
@@ -29,6 +32,32 @@ kr::PrototypeState state;
 GridRenderer grid;
 #ifdef KR_REFERENCE_MATERIAL
 kr::web::TerrainMaterial material;
+#elif defined(KR_REFERENCE_TERRAIN)
+kr::web::TerrainView terrain;
+std::optional<double> lastTerrainTouchX;
+double lastTerrainPinch = 0;
+
+EM_BOOL onTerrainTouch(int type, const EmscriptenTouchEvent* event, void*) {
+  const EmscriptenTouchPoint* contacts[2]{};
+  int count = 0;
+  for (int i = 0; i < event->numTouches && count < 2; ++i) {
+    if (event->touches[i].onTarget) contacts[count++] = &event->touches[i];
+  }
+  if (type == EMSCRIPTEN_EVENT_TOUCHEND || type == EMSCRIPTEN_EVENT_TOUCHCANCEL || count == 0) {
+    lastTerrainTouchX.reset();
+    lastTerrainPinch = 0;
+  } else if (count == 1) {
+    if (type == EMSCRIPTEN_EVENT_TOUCHMOVE && lastTerrainTouchX) terrain.rotate((contacts[0]->targetX - *lastTerrainTouchX) * 0.008F);
+    lastTerrainTouchX = contacts[0]->targetX;
+    lastTerrainPinch = 0;
+  } else {
+    const double gap = std::hypot(contacts[0]->targetX - contacts[1]->targetX, contacts[0]->targetY - contacts[1]->targetY);
+    if (type == EMSCRIPTEN_EVENT_TOUCHMOVE && gap > 0 && lastTerrainPinch > 0) terrain.zoom(std::log(gap / lastTerrainPinch));
+    lastTerrainTouchX.reset();
+    lastTerrainPinch = gap;
+  }
+  return EM_TRUE;
+}
 #endif
 kr::TacticalUnit unit{{3, 2}, 3};
 constexpr std::array kBlockedCells{kr::GridCell{3, 3}};
@@ -123,6 +152,9 @@ void configureSurface() {
   config.alphaMode = wgpu::CompositeAlphaMode::Auto;
   config.presentMode = wgpu::PresentMode::Fifo;
   surface.Configure(&config);
+#ifdef KR_REFERENCE_TERRAIN
+  terrain.resize(device, width, height);
+#endif
   configuredWidth = width;
   configuredHeight = height;
   std::printf("[KR] canvas %u x %u (device scale %.2f)\n", width, height, scale);
@@ -145,11 +177,21 @@ void renderFrame() {
   wgpu::RenderPassDescriptor passDescriptor{};
   passDescriptor.colorAttachmentCount = 1;
   passDescriptor.colorAttachments = &attachment;
+#ifdef KR_REFERENCE_TERRAIN
+  wgpu::RenderPassDepthStencilAttachment depth{};
+  depth.view = terrain.depth();
+  depth.depthClearValue = 1.0F;
+  depth.depthLoadOp = wgpu::LoadOp::Clear;
+  depth.depthStoreOp = wgpu::StoreOp::Discard;
+  passDescriptor.depthStencilAttachment = &depth;
+#endif
 
   const wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
   const wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&passDescriptor);
 #ifdef KR_REFERENCE_MATERIAL
   material.draw(pass, configuredWidth, configuredHeight);
+#elif defined(KR_REFERENCE_TERRAIN)
+  terrain.draw(queue, pass, configuredWidth, configuredHeight);
 #else
   grid.draw(queue, pass, state.width, state.height, selectedCell, unit, *movementRange, kBlockedCells, lastRoute);
 #endif
@@ -213,7 +255,7 @@ EM_BOOL onTouch(int type, const EmscriptenTouchEvent* event, void*) {
   return type != EMSCRIPTEN_EVENT_TOUCHCANCEL;
 }
 
-void installInput() {
+[[maybe_unused]] void installInput() {
   emscripten_set_mousemove_callback("#canvas", nullptr, true, onPointer);
   emscripten_set_mousedown_callback("#canvas", nullptr, true, onPointer);
   emscripten_set_wheel_callback("#canvas", nullptr, true, onWheel);
@@ -254,6 +296,39 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   }
   configureSurface();
   setStatus("ready", "Terrain tile 79 · diffuse texture 1971");
+#elif defined(KR_REFERENCE_TERRAIN)
+  if (!terrain.initialize(device, surfaceFormat)) {
+    setStatus("error", "Could not read the mission height field");
+    return;
+  }
+  configureSurface();
+  emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, false,
+                                  [](int, const EmscriptenKeyboardEvent* key, void*) -> EM_BOOL {
+                                    if (std::string_view(key->key) == "ArrowLeft")
+                                      terrain.rotate(-0.15F);
+                                    else if (std::string_view(key->key) == "ArrowRight")
+                                      terrain.rotate(0.15F);
+                                    else
+                                      return EM_FALSE;
+                                    return EM_TRUE;
+                                  });
+  emscripten_set_wheel_callback("#canvas", nullptr, false,
+                                [](int, const EmscriptenWheelEvent* event, void*) -> EM_BOOL {
+                                  if (event->deltaY == 0) return EM_FALSE;
+                                  terrain.zoom(event->deltaY < 0 ? 0.1F : -0.1F);
+                                  return EM_TRUE;
+                                });
+  emscripten_set_mousemove_callback("#canvas", nullptr, false,
+                                    [](int, const EmscriptenMouseEvent* event, void*) -> EM_BOOL {
+                                      if (!(event->buttons & 1)) return EM_FALSE;
+                                      terrain.rotate(event->movementX * 0.008F);
+                                      return EM_TRUE;
+                                    });
+  emscripten_set_touchstart_callback("#canvas", nullptr, false, onTerrainTouch);
+  emscripten_set_touchmove_callback("#canvas", nullptr, false, onTerrainTouch);
+  emscripten_set_touchend_callback("#canvas", nullptr, false, onTerrainTouch);
+  emscripten_set_touchcancel_callback("#canvas", nullptr, false, onTerrainTouch);
+  setStatus("ready", "Mission height field · drag to rotate · pinch or scroll to zoom");
 #else
   grid.initialize(device, surfaceFormat);
   movementRange.emplace(grid.map(), unit, kBlockedCells);

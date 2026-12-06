@@ -12,8 +12,9 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(tools.playwright);
 const root = resolve(import.meta.dirname, '..');
 const material = process.argv[2] === '--material';
-assert.ok(process.argv.length === 2 || (material && process.argv.length === 3));
-const dist = join(root, 'build', material ? 'web-material' : 'web');
+const terrainView = process.argv[2] === '--terrain';
+assert.ok(process.argv.length === 2 || ((material || terrainView) && process.argv.length === 3));
+const dist = join(root, 'build', material ? 'web-material' : terrainView ? 'web-terrain' : 'web');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 
 for (const file of ['index.html', 'kr.js', 'kr.wasm']) {
@@ -44,6 +45,8 @@ try {
   await checkGraphicsUnavailable(browser, 'missing-adapter', 'No WebGPU adapter is available');
   if (material) {
     await checkMaterial(browser);
+  } else if (terrainView) {
+    await checkTerrain(browser);
   } else {
     const standard = await checkInput(browser, 1);
     // @guard browser-input-coordinate-space
@@ -59,6 +62,61 @@ try {
 } finally {
   if (browser) await browser.close();
   await new Promise((resolveClose) => server.close(resolveClose));
+}
+
+async function checkTerrain(browser) {
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 }, deviceScaleFactor: 1, hasTouch: true });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.text().includes('[KR] WebGPU error')) errors.push(message.text());
+  });
+  try {
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.locator('#status[data-state=ready]').waitFor();
+    assert.match(await page.locator('#status').textContent(), /height field/);
+    const read = () => page.locator('#canvas').evaluate(canvas => new Promise(resolve => requestAnimationFrame(() => {
+      requestAnimationFrame(async () => {
+        const context = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d');
+        context.drawImage(canvas, 0, 0);
+        const image = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        const colors = new Uint32Array(image.buffer);
+        let visible = 0;
+        for (const color of colors) if (color !== colors[0]) visible++;
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', image))];
+        resolve({ visible, hash });
+      });
+    })));
+    const initial = await read();
+    assert.ok(initial.visible > 15000, 'expected a visible terrain mesh');
+    await page.keyboard.press('ArrowRight');
+    const turned = await read();
+    assert.notDeepEqual(turned.hash, initial.hash, 'orbit must change the displayed ground');
+    await page.keyboard.press('ArrowLeft');
+    assert.deepEqual((await read()).hash, initial.hash, 'inverse orbit restores the same surface');
+    await page.mouse.move(400, 300);
+    await page.mouse.wheel(120, 0);
+    assert.deepEqual((await read()).hash, initial.hash, 'horizontal scroll preserves zoom');
+    await page.mouse.wheel(0, -120);
+    const closer = await read();
+    assert.ok(closer.visible > initial.visible * 1.1, 'zoom must increase projected ground area');
+    await page.screenshot({ path: join(root, 'build', 'entrance-height-field.png') });
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await touch('touchStart', [{ x: 300, y: 300, id: 1 }]);
+    await touch('touchMove', [{ x: 340, y: 300, id: 1 }]);
+    await touch('touchEnd', []);
+    const dragged = await read();
+    assert.notDeepEqual(dragged.hash, closer.hash, 'touch drag rotates the terrain');
+    await touch('touchStart', [{ x: 350, y: 300, id: 1 }, { x: 450, y: 300, id: 2 }]);
+    await touch('touchMove', [{ x: 325, y: 300, id: 1 }, { x: 475, y: 300, id: 2 }]);
+    await touch('touchEnd', []);
+    assert.ok((await read()).visible > dragged.visible * 1.15, 'pinch enlarges the visible terrain');
+    assert.deepEqual(errors, []);
+    console.log(`Terrain pixels: ${initial.visible} initial, ${turned.visible} after orbit, ${closer.visible} after zoom.`);
+  } finally {
+    await page.close();
+  }
 }
 
 async function checkMaterial(browser) {

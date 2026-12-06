@@ -36,10 +36,23 @@ if (command === 'check') {
   run(tools.cmake, ['-S', '.', '-B', 'build/native', '-A', 'Win32']);
   run(tools.cmake, ['--build', 'build/native', '--config', 'Debug']);
   run(tools.ctest, ['--test-dir', 'build/native', '-C', 'Debug', '--output-on-failure']);
-} else if (command === 'web' || command === 'web-material') {
+} else if (['web', 'web-material', 'web-terrain'].includes(command)) {
   checkCoreBoundary();
   const output = join(root, 'build', command);
   const options = [];
+  if (command === 'web-terrain') {
+    if (process.argv.length !== 4) throw new Error('Usage: npm run build:web:terrain -- <native game.sav>');
+    const { runDir, staged } = stageReconstruction('terrainMesh', ['port/terrain-mesh/terrain-mesh.cpp',
+      'platform/web/terrain_view.cpp', 'tools/export-native-terrain.py']);
+    const grids = join(runDir, 'terrain');
+    run('python', ['tools/export-native-terrain.py', resolve(process.argv[3]), grids]);
+    const { cells, vertices, averageColor } = JSON.parse(readFileSync(join(grids, 'terrain.json'), 'utf8'));
+    if (averageColor.dimensions.some((value, i) => value !== vertices[i])) {
+      throw new Error('This viewer expects one native average color per height sample');
+    }
+    writeFileSync(join(grids, 'cells.txt'), cells.join(' ') + '\n');
+    options.push(`-DKR_TERRAIN_MESH_SOURCE:PATH=${staged}`, `-DKR_TERRAIN_GRIDS:PATH=${grids}`);
+  }
   if (command === 'web-material') {
     const { runDir, staged } = stageReconstruction('terrain', ['platform/web/terrain_material.cpp',
       'port/terrain-texture/terrain-texture.cpp', 'port/terrain-texture/terrain-storage.h']);
@@ -56,6 +69,6 @@ if (command === 'check') {
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });
   copyFileSync(join(root, 'web', 'index.html'), join(output, 'index.html'));
 } else {
-  console.error('usage: node tools/build.mjs check|native|web|web-material');
+  console.error('usage: node tools/build.mjs check|native|web|web-material|web-terrain <native game.sav>');
   process.exit(2);
 }

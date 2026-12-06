@@ -37,3 +37,9 @@ STerrainInfo field 3 contains two holes, with 64 and 16 ordered CVec2 vertices r
 ## 7. Result
 
 Raw and named formats give matching grids and hole records for the same authored mission. Verified bundles are in `build/authored-terrain-3845-color/` and `build/authored-terrain-3845-color-restart/`. The exporter does not infer a variant ID from the filename. Variant 3845 is established by the native run log.
+
+## Browser height-field replay
+
+Run `powershell -NoProfile -File tools/native-reference-scene.ps1 -Scene Entrance` on the local Win32 stand. Pass the resulting `save/default/kr_entrance/game.sav` to `npm run build:web:terrain -- <path>`. Serve `build/web-terrain` over HTTP. The build extracts the saved grids and stages the original no-hole geometry loops and position/UV projection. The initial renderer shows the uncut height field in average terrain colors under diagnostic lighting. The stored hole polygons, actors, buildings, and mission simulation have separate acceptance checks.
+
+With the 56 by 120 Entrance field in headed Chromium at 800 by 600, the initial mesh covered 92,789 pixels. A right arrow changed its projection to 93,622. A left arrow restored the original pixel digest. Zoom covered 113,340 pixels. Horizontal scrolling preserved the frame; a touch drag and two-contact pinch changed it. Replay with `node tests/browser_mvp.mjs --terrain` and KR_BROWSER_HEADED=1. The image is retained under build/entrance-height-field.png.
