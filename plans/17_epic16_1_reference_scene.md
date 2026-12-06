@@ -1,6 +1,6 @@
 # Plan 17 — Define the reference scene and input trace
 
-> **Created:** 2026-12-06 · **Parent:** `plans/16_EPIC_engine_slice.md` phase 1 · **Status:** Loader traced 2026-12-06 03:19 +03:00. Pending a compatible native scene with camera, animation and tactical trace · **Outbound:** [native entry and input manifest](../researches/13_native_scene_entry.md)
+> **Created:** 2026-12-06 · **Parent:** `plans/16_EPIC_engine_slice.md` phase 1 · **Status:** Loader traced 2026-12-06 03:19 +03:00. Default mission captured with camera input and crouch. Numerical camera coordinates, resource IDs and Lua/AI trace pending · **Outbound:** [native entry and input manifest](../researches/13_native_scene_entry.md)
 
 ## Goal and acceptance
 

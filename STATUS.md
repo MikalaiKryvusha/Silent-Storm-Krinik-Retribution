@@ -21,7 +21,9 @@
 
 ## Где мы сейчас
 
-**Передача после срочного закрытия, 2026-12-06 10:34 +03:00.** Следующая сессия начинает с [плана 17](plans/17_epic16_1_reference_scene.md). На отдельном нативном стенде `INTERMISSION` принял `quit` и завершился с кодом 0. `console map -1` запустил создание мира и скрипты, после предупреждения `OnEnterZone` контрольный кадр и ответ на `quit` не получены. Локальный повтор — `& ./build/native-entry-probe.ps1 default`. Сначала локализовать, на каком этапе инициализация перестаёт возвращать управление в цикл.
+По уточнению Николая от 6 декабря 2026 года, проект до описанного ниже состояния довела Sol 6.2.
+
+**План 17, 6 декабря.** В Win32 на данных `upstream/Complete` открывается карта по умолчанию. На кадрах видны приседание Фрица и изменение его очков действия (53 → 52 AP). После команды `quit` процесс завершился с кодом 0. [Манифест и повтор](researches/13_native_scene_entry.md#default-mission-on-the-complete-dataset)
 
 KNOWLEDGE: `-loadslot` читает профильный `game.sav`, а снимок `restart.sav` читает отдельный внутриигровой обработчик. [Манифест](researches/13_native_scene_entry.md#local-scene-input-inventory)
 
@@ -31,7 +33,7 @@ KNOWLEDGE: `-loadslot` читает профильный `game.sav`, а сним
 
 Владелец задал порядок работы по полному ТЗ переноса существующего кода в браузер. `MASTER_PLAN.md`
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
-В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. Для фазы 4 доступен кадровый контроль `INTERMISSION`, а сценарий загрузки сцены открыт. Все пункты текущего автономного пула проверены.
+В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. В фазе 4 на Windows получены кадры до и после приседания в миссии `map -1`. Все пункты текущего автономного пула проверены.
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
 
 Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32 и Chromium с CRC32 `5506aeb4`.
@@ -93,7 +95,7 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Вернуться к [плану 17](plans/17_epic16_1_reference_scene.md) при появлении совместимой нативной сцены. В двух локальных библиотеках Steam установки Silent Storm нет. Найденный `upstream/Complete/temp/restart.sav` лежит по пути снимка перезапуска миссии. `-loadslot` требует профильный `game.sav` с другим заголовком. [Инвентаризация входов](researches/13_native_scene_entry.md#local-scene-input-inventory)
+3. По [плану 17](plans/17_epic16_1_reference_scene.md) снять численные координаты камеры и проверить состояние Lua/AI в сцене `map -1`.
 4. Для следующей фазы UI выбрать раскладку по [измерениям](testcases/reports/2026-12-06_virtual_layout_comparison.md). Сравнение повторяется через `node tools/test-virtual-layout.mjs`.
 5. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1, 1,25 и 2, а также две проверки недоступной графики.
