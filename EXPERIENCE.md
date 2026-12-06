@@ -106,6 +106,7 @@ class: parallel-full-context-threads
 **Repro:** `python -I tools/codex_token_usage.py 2026-12-06 --since 10:00` prints the four threads and the 402.85 M sum.
 **Trigger:** entering `/dayloop` · `/nightloop` · `/autoloop` or spawning a fork/subagent → run the Repro for today first and count threads × median context.
 **Not for:** a single short subagent with a narrow brief (≈ 2–5 M tokens per run in the night logs).
+none-cheap: a guard that reddens on threads over budget needs a spend receipt inside the loop skills themselves; proposed upstream as KAIF #219 items 5–6. Locally the owner's rule R4 and the Repro command carry it.
 
 ### EXP-0021 · 2026-12-06 · ❌→✅ · #browser #webgpu #wasm
 class: missing-browser-capability-before-bridge

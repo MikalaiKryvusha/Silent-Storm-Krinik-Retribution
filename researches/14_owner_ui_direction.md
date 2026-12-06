@@ -92,6 +92,24 @@ the record. The token-economy words were said in the Claude Code chat of the sam
 ----- 2026-12-06 12:14 Астра, mediumв одном потоку получается экономнее, чем  Sol xhigh ?
 ----- 2026-12-06 12:15 ну-ка перешурсти все автономные цикры и тезисно в таблице перечисли мне заявления и приказы, которые они делают для ИИ агента. Идейно.
 
+----- 2026-12-06 12:22 (numbers refer to the theses of `researches/15_autonomous_loops_directives.md`)
+Сводный импрувмент в KAIF:
+
+- №3 нужно добавить в guarded
+- №7 - убрать из всех автоциклов
+- №8 - убрать из всех автоциклов. Слушать хук автопереполнения контекста.
+ИСКЛЮЧЕНИЕ: ТОЛЬКО ЕСЛИ ПОЛЬЗОВАТЕЛЬ ЯВНО СКАЗАЛ РАБОТАТЬ БЕЗ ОСТАНОВКИ И ИГНОРИРОВАТЬ ХУК ПЕРЕПОЛНЕНИЯ КОНТЕКСТНОГО ОКНА.
+№9 - не весь канон, а как сделано в KAIF 2.10 - экономно, и не перечитывать если контекст чата переполнен
+
+----- 2026-12-06 12:23 в каких циклах какие есть сильные стороны
+----- 2026-12-06 12:23 а в каких слабые
+----- 2026-12-06 12:23 и можем ли мы сократить цисло автоциклов? я не понимаю, зачем их 5 штук
+----- 2026-12-06 12:23 в чем разница
+----- 2026-12-06 12:23 я понимаю fable - мы заимствовали его
+----- 2026-12-06 12:24 я понимаю guarded - я хотел, чтобы агент переживал обрывы интернета
+----- 2026-12-06 12:24 я на веру принял и не изучал auto, day, night
+----- 2026-12-06 12:25 нужно унифицировать описания циклов, фундаментальные правила и договоренности привести к одному наилучшему виду
+
 ## Decisions (structured; each traces to the verbatim lines above)
 
 | # | Decision | Author | Lands in |
@@ -101,3 +119,5 @@ the record. The token-economy words were said in the Claude Code chat of the sam
 | D3 | Extract everything raster from the game data — UI, textures, font atlases, cursors, images inside containers — into a separate directory with a catalogue | `[OWNER]` 08:58:35Z–08:59:04Z | `plans/29_raster_asset_archive.md` |
 | D4 | Fonts: modern approach — a scalable font with Cyrillic; the old atlases stay in the raster archive as reference | `[OWNER]` 08:59:32Z | `plans/03_EPIC_virtual_ui_pixels.md` |
 | D5 | Work token-economically, by default in one thread; when parallelism is needed — a short brief on a clean context and a cap on simultaneous threads | `[OWNER]` 12:11 + 12:13 | `HOUSE_RULES.md` R4 · `AGENTS.md` · KAIF #219 |
+| D7 | Unify the loop skills: one description, the fundamental rules and agreements brought to one best form; guarded-loop's purpose is surviving internet drops; differences only where a loop functionally needs them | `[OWNER]` 12:24–12:26 | KAIF #220 (`bugs/KAIF/02`) |
+| D6 | Loops obey the context-overflow hook (unless the owner explicitly ordered to work without stopping and ignore it); the periodic canon re-read is economical and skipped when the chat context is full; loop skills drop "don't spare tokens"; guarded-loop gains the own-initiative entry | `[OWNER]` 12:22 | `HOUSE_RULES.md` R4 items 7–8 · KAIF #219 comment 7455124755 |

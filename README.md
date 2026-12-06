@@ -28,8 +28,12 @@ the primary target, with Android as an additional platform. [Master plan](MASTER
 
 The browser harness checks WebGPU startup and input at DPR 1, 1.25, and 2. Win32 and Chromium agree on the
 SHA-256 of FileIO record 67 and the Lua 4.0 script results for the authored fixtures.
-The staged `ModulateRegister` and `CopyRegister` calls run through EmdawnWebGPU. Native scene verification
-awaits compatible test data. [Status](STATUS.md) · [WASM results](testcases/reports/2026-12-06_port_wasm.md) · [NGfx results](testcases/reports/2026-12-06_ngfx_render_states.md)
+The staged `ModulateRegister` and `CopyRegister` calls run through EmdawnWebGPU.
+In Win32 the Entrance mission opens on the published game data: Fritz crouches and his action points go
+from 53 to 52. Chromium builds the Entrance terrain from that mission's save and draws its height field
+through WebGPU; the terrain holes are cut along the saved outlines. Fritz's geometry, skeleton poses and face
+with glasses are read from the original game files, and his poses are compared with native saves.
+[Status](STATUS.md) · [WASM results](testcases/reports/2026-12-06_port_wasm.md) · [NGfx results](testcases/reports/2026-12-06_ngfx_render_states.md) · [Entrance in Win32](testcases/reports/2026-12-06_native_entrance_scene.md) · [Terrain holes](testcases/reports/2026-12-06_terrain_holes.md) · [Fritz's pose](testcases/reports/2026-12-06_actor_pose.md)
 
 ### Build and run
 
@@ -115,8 +119,12 @@ Krinik-Retribution переносит существующий код движк
 
 Браузерный стенд проверяет запуск WebGPU и ввод при DPR 1, 1,25 и 2. В Win32 и Chromium совпали SHA-256
 записи 67 из тестового архива и результаты контрольных скриптов Lua 4.0.
-Вызовы `ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU. Для проверки нативной сцены
-нужны совместимые данные. [Статус](STATUS.md) · [Прогон WASM](testcases/reports/2026-12-06_port_wasm.md) · [Прогон NGfx](testcases/reports/2026-12-06_ngfx_render_states.md)
+Вызовы `ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU.
+В Win32 миссия Entrance открывается на опубликованных данных игры: Фриц приседает, его очки действия
+меняются с 53 на 52. Chromium строит рельеф Entrance из сохранения этой миссии и рисует карту высот через
+WebGPU, отверстия в рельефе вырезаются по сохранённым контурам. Геометрия, позы скелета и лицо Фрица с
+очками читаются из исходных файлов игры, позы сверяются с нативными сохранениями.
+[Статус](STATUS.md) · [Прогон WASM](testcases/reports/2026-12-06_port_wasm.md) · [Прогон NGfx](testcases/reports/2026-12-06_ngfx_render_states.md) · [Entrance в Win32](testcases/reports/2026-12-06_native_entrance_scene.md) · [Отверстия в рельефе](testcases/reports/2026-12-06_terrain_holes.md) · [Поза Фрица](testcases/reports/2026-12-06_actor_pose.md)
 
 ### Собрать и запустить
 

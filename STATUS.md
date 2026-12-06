@@ -27,9 +27,29 @@
 
 KNOWLEDGE: `-loadslot` читает профильный `game.sav`, а снимок `restart.sav` читает отдельный внутриигровой обработчик. [Манифест](researches/13_native_scene_entry.md#local-scene-input-inventory)
 
-⚠️ Срочное закрытие 2026-12-06 10:34 +03:00. При следующем `end-chat-soft` остаются проверка судьёй, свёртка статуса, обновление README и проверки витрины. Долгов тестового хука и известных неисправленных утверждений нет.
+Дневной цикл Codex 6 декабря, 10:52–12:00, закоммичен до `5e0c296`: рельеф Entrance из сохранения на WebGPU, материалы рельефа, отверстия по сохранённым контурам, геометрия, скелет и лицо Фрица. Остальное лежит в рабочем дереве незакоммиченным — карта ниже, в разделе «Работа Codex на полпути». В 12:00 у Codex кончился недельный лимит; Codex недоступен до 2026-12-12 17:02. [Отверстия](testcases/reports/2026-12-06_terrain_holes.md) · [Поза Фрица](testcases/reports/2026-12-06_actor_pose.md)
 
-Дневной цикл 6 декабря. Состояние отряда и камеры читается из запущенной игры и её сохранений. Chromium выполняет оригинальный Constants.l и показывает диффузную текстуру 1971 на WebGPU. Следующий переход — собрать геометрию земли по данным нативной сцены. [Камера и стойка](testcases/reports/2026-12-06_native_saved_state_replay.md) · [Материал](testcases/reports/2026-12-06_terrain_texture.md)
+**Чат Claude Code 6 декабря, с 12:04.** Разобрал по журналам Codex, где он работал и что бросил. Записал пять решений владельца, которые Codex услышал в 11:55–11:59, но не записал (дословно — `daed126`, по документам — `0e33d64`): направление UI, HD-ассеты как долг, архив растровой графики, шрифты, экономия токенов. Правило R4 и улучшение KAIF [#219](https://github.com/MikalaiKryvusha/KAIF/issues/219) — следствие разбора расхода: четыре потока Codex за час съели ≈ 403 млн токенов. Таблица того, что циклы KAIF приказывают агенту, — [исследование 15](researches/15_autonomous_loops_directives.md). По ней владелец утвердил правки циклов (комментарий к #219) и их унификацию — KAIF [#220](https://github.com/MikalaiKryvusha/KAIF/issues/220). [Решения D1–D5](researches/14_owner_ui_direction.md)
+
+## Работа Codex на полпути — не закоммичена, проверена частично
+
+Снимок рабочего дерева на прогон закрытия 2026-12-06 12:19 +03:00. Хук тестового долга числит 12 файлов, правленных после последнего прогона (`node .kaif/hooks/test-after-code.mjs --status`). Закрытие 12:19 собрало веб-цель из этого дерева: `check:core`, `test:native`, `build:web`, `doctor` — зелёные; `test:browser` красный из-за двух 404 на `entrance-hud.css` (заготовка панели ниже). С закоммиченным `web/index.html` C1–C10, K1 и DPR проходят. [Отчёт закрытия](testcases/reports/2026-12-06_closing_rebuild.md)
+
+| Направление | Файлы | Что заявил Codex (по его журналам и отчётам; мной не перепроверено, кроме selftest хука) | Что осталось |
+|---|---|---|---|
+| Сцена Entrance в браузере | `platform/web/{terrain_view,actor_view,terrain_asset,main}.*`, `platform/web/CMakeLists.txt`, `tools/{build,prepare-web-scene,scene-data}.mjs`, `tests/browser_mvp.mjs`, `package.json` | В 11:49 Codex показал превью: Фриц на рельефе, `OnEnterZone` выполняется, 53 → 52 AP при приседании | После правок не прогонялось: `node tools/build.mjs web-entrance`, `$env:KR_BROWSER_HEADED='1'; node tests/browser_mvp.mjs --entrance`, затем коммит |
+| Сохранённая сцена | `port/saved-scene/*`, `tools/{stage,test}-saved-scene.mjs` | — | `node tools/test-saved-scene.mjs <Entrance game.sav>` |
+| Скрипт Entrance | `port/scene-script/*`, `tools/{export-scene-script.py,stage-scene-script.mjs,test-scene-script.mjs}`, `port/lua-probe/CMakeLists.txt` | 7 сценариев в Win32 и Chromium ([отчёт](testcases/reports/2026-12-06_entrance_script.md)) | Повтор `node tools/test-scene-script.mjs --native-save <путь>`, коммит |
+| Проекция камеры | `port/scene-camera-projection/*`, `tools/{export-native-projection.py,stage-native-projection.mjs,test-native-projection.mjs}` | Win32 и Chromium ([отчёт](testcases/reports/2026-12-06_native_projection.md)) | Повтор `node tools/test-native-projection.mjs`, коммит |
+| Стойка и AP | `port/stance/*`, `tools/{native_stance.py,stage-stance.mjs,test-stance.mjs}` | [Отчёт](testcases/reports/2026-12-06_native_stance_ap.md) | `stance.h/.cpp` правились после отчёта — повтор `node tools/test-stance.mjs`, коммит |
+| Общая запись геометрии | `port/geometry-record/`, `port/actor-geometry/actor-geometry.cpp`, `tools/{export-native-actor.py,stage-actor-geometry.mjs}` | — | Вынос общего кода в 11:52; повторить проверку геометрии Фрица |
+| Голова Фрица | `port/native-head/bake.cpp`, `tools/{bake-native-head,native-head-host}.mjs` | Коммит `5e0c296` | Правки после коммита не проверены |
+| Движение | `tools/export-native-movement.py` | Win32: четыре направления на клетку, расход AP, отказ на занятой клетке | Экспорт навигации отклоняет эталонное сохранение; в браузере движения нет |
+| Отряд: Рокко и Клаус | `port/scene-squad/*`, `tools/{export-native-squad.py,prepare-native-squad.mjs}` | Экспорт моделей, материалов и поз | Код отображения частичный; CMake, WASM и проверка картинки не сделаны |
+| Окружение: деревья, кусты, камни | `port/static-geometry/*`, `tools/{export-native-props.py,package-static-geometry.py,test-static-geometry.mjs}` | Нативно 224 экземпляра; загрузчик прошёл Win32 и Chromium | Отрисовка в WebGPU и отчёт |
+| Боевая панель UI | `web/index.html`, `web/entrance-hud.css` | — | Заготовка 12:00: имя, AP, режим хода, стойка, камера, «Large controls». `tools/build.mjs` не копирует CSS; к WASM не подключена |
+| Хук тестового долга | `.kaif/hooks/test-after-code.mjs`, `.kaif/kaif.json` | `--selftest`: all ok (12:07) | Ручная правка машинерии KAIF: оформить тикет в `bugs/KAIF/` или откатить |
+| Нативный стенд | `tools/native-reference-scene.ps1`, `tools/native_save.py` | — | `powershell -NoProfile -File tools/native-reference-scene.ps1 -Scene Entrance` |
 
 Владелец задал порядок работы по полному ТЗ переноса существующего кода в браузер. `MASTER_PLAN.md`
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
@@ -78,8 +98,12 @@ Krinik собирает собственную оболочку и адапте�
 
 ## ❓ Ждёт владельца (интервью / домашние задания)
 
-- 👀 Вычитать опубликованный `README.md` на GitHub; машинная и независимая языковая проверки уже зелёные,
-  окончательная оценка текста принадлежит владельцу.
+- 👀 Вычитать `README.md`: 2026-12-06 12:22 +03:00 обновлён абзац «Текущее состояние» в обоих языках (Entrance в
+  Win32, рельеф в Chromium, Фриц). Машинная проверка голоса — 0 находок; независимая проверка §7B не
+  делалась (R4: субагент с полной преамбулой канона ради двух абзацев).
+- 📨 Отчёт об обновлении KAIF 2.10 `reports/KAIF_UPDATES/KRINIK_RETRIBUTION_KAIF_2.10_UPDATE_REPORT.md`
+  не доставлен: сессия 5 декабря пометила «publication awaits authorization». Отправить —
+  `node .kaif/kaif-core.mjs report reports/KAIF_UPDATES/KRINIK_RETRIBUTION_KAIF_2.10_UPDATE_REPORT.md`?
 - 🧰 Установить нативный Superpowers в Kimi: `/plugins install D:/work/ai_sandbox/_tools/superpowers`,
   затем `/reload` или `/new`. Проверка — `using-superpowers` появляется в новой сессии.
 - 🧰 При запуске новой сессии доверить эту папку Kimi («Trust this folder»), чтобы включить четыре
@@ -92,11 +116,17 @@ Krinik собирает собственную оболочку и адапте�
 
 ## Где продолжить в следующей сессии
 
-1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
-   `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
-2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. По [плану 28](plans/28_epic16_2_browser_entrance.md) собрать в браузере поверхность и модель Фрица, сверить анимации 687 и 685 с нативной Entrance.
-4. Для следующей фазы UI выбрать раскладку по [измерениям](testcases/reports/2026-12-06_virtual_layout_comparison.md). Сравнение повторяется через `node tools/test-virtual-layout.mjs`.
+0. **Правило R4 (`HOUSE_RULES.md`): экономно по токенам, один поток.** Codex недоступен до 2026-12-12 17:02 —
+   входить через `resume` в Claude Code или `/skill:resume` в Kimi Code. Расход Codex за день:
+   `python -I tools/codex_token_usage.py`.
+1. `npm run doctor` · `git status` · `git log --oneline -5`.
+2. Довести до коммитов работу Codex по таблице «Работа Codex на полпути». Сначала проверенные направления: скрипт
+   Entrance, проекция камеры, стойка и AP — повторить их команды, коммит на каждое отдельно. Потом сцена
+   Entrance в браузере и сохранённая сцена. Хук тестового долга — тикет в `bugs/KAIF/` или откат.
+3. По [плану 28](plans/28_epic16_2_browser_entrance.md): отрисовка окружения, отряд Рокко и Клауса, движение.
+4. UI по решению владельца D1 «хорошо, тогда делаем, как ты написал» (дословно в коммите `daed126`; [эпик 03](plans/03_EPIC_virtual_ui_pixels.md#направление-ui--решение-владельца)): подключить
+   заготовку нижней боевой панели Entrance (в том числе копирование `entrance-hud.css` в `tools/build.mjs`), проверить
+   при 1920×1080 и 3840×2160. Архив растровой графики — [план 29](plans/29_raster_asset_archive.md).
 5. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1, 1,25 и 2, а также две проверки недоступной графики.
 
@@ -134,3 +164,5 @@ KNOWLEDGE: локальная папка `silent-storm-port/` ведёт к Tang
 - `bugs/01_reconstruction_native_runtime.md` — сборка есть, runtime на текущих данных не принят.
 - `bugs/02_port_native_runtime.md` — сборка есть, `silent_storm.exe` завершается без принятого окна.
   Эти исследования не блокируют уже проверенный новый WebGPU-срез.
+
+KNOWLEDGE: расход агента растёт как «потоки × запросы × контекст на запрос»; модель и усилие на него почти не влияют (Sol xhigh ≈ 90–95 млн/ч, Astra medium ≈ 97 млн/ч в одном потоке). Записано в `EXPERIENCE.md` EXP-0022 и `HOUSE_RULES.md` R4. Журналы Codex `~/.codex/sessions/ГГГГ/ММ/ДД/*.jsonl` хранят сообщения владельца дословно — по ним восстанавливаются незаписанные решения.

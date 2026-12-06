@@ -76,6 +76,28 @@ The owner's resulting standing rule, verbatim (2026-12-06 12:11 and 12:13 +03:00
 6. **`/fable-judge` hunt**: "parallel threads over budget" (more live threads than the budget, or a fork of the
    whole conversation where a brief would do).
 
+## The owner's consolidated proposal (2026-12-06 12:22 +03:00)
+
+The thesis numbers refer to the table of what the KAIF 2.10 loop skills order the agent (Krinik-Retribution `researches/15_autonomous_loops_directives.md`):
+№3 "enter a loop on your own initiative" (autoloop · dayloop · nightloop) · №7 "INTENSIVE mode: don't spare tokens/time" (dayloop · nightloop) · №8 "context overflow / risk of the limit are NOT stop conditions; don't assess the context left; grind to the limit" (all four loops) · №9 "re-read the core every hour / before a heavy item" (all four loops). The owner's words, verbatim:
+
+> Сводный импрувмент в KAIF:
+>
+> - №3 нужно добавить в guarded
+> - №7 - убрать из всех автоциклов
+> - №8 - убрать из всех автоциклов. Слушать хук автопереполнения контекста.
+> ИСКЛЮЧЕНИЕ: ТОЛЬКО ЕСЛИ ПОЛЬЗОВАТЕЛЬ ЯВНО СКАЗАЛ РАБОТАТЬ БЕЗ ОСТАНОВКИ И ИГНОРИРОВАТЬ ХУК ПЕРЕПОЛНЕНИЯ КОНТЕКСТНОГО ОКНА.
+> №9 - не весь канон, а как сделано в KAIF 2.10 - экономно, и не перечитывать если контекст чата переполнен
+
+Rendered as changes:
+
+1. `guarded-loop`: add the own-initiative entry that `autoloop`, `dayloop` and `nightloop` already have (autonomous pool open, no interactive task, environment ready).
+2. `dayloop`, `nightloop` (and any loop that carries it): delete "This is an INTENSIVE mode: don't spare tokens/time".
+3. `autoloop`, `dayloop`, `nightloop`, `guarded-loop`: delete the "context overflow / turn exhausted / risk of hitting the limit are NOT stop conditions … grind to the limit" block. In its place, obey the context-window hook: at its closing level, finish to a natural cut and close with a handover. The single exception is the owner's explicit word to work without stopping and to ignore the context-overflow hook.
+4. The loops' periodic refresh: re-read economically the way KAIF 2.10 does elsewhere (the slice the task needs; Codex already stops automatic refresh at 75 %), and skip the re-read when the chat context is full — close with a handover instead.
+
+Local remediation for items 3–4: `HOUSE_RULES.md` R4 items 7–8.
+
 ## Expected effect and its check
 
 Rerun the same kind of `/dayloop` hour. The spend receipt shows one thread, or no more threads than the budget allows. Each request
