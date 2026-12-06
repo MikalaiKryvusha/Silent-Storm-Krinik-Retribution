@@ -111,6 +111,7 @@
 | Поверхность | Где лежит работа | Что покрывает |
 |---|---|---|
 | Push и авторизация на GitHub | `gh` (keyring, протокол https) — `gh auth setup-git` при сбое | non-fast-forward → `git pull --rebase` → повтор (`AGENT_GUIDE.md` → «Push / GitHub authentication») |
+| Вложенные клоны `upstream/`, `silent-storm-port/`, `Silent-Storm-Reconstruction/` | лежат в папке проекта как локальный референс и источник технических решений (R3); в наш git не входят (`.gitignore`) | их локальные хвосты прячем в их собственном `.git/info/exclude`; VS Code их не сканирует — локальный `.vscode/settings.json` (исключён через `.git/info/exclude`). `[OWNER]` 2026-12-06 12:53–12:54 +03:00: «мы же их к себе в проект не несём» · «а локально тут просто в папке держим, как референс» · «и источник полезных технических наработок» |
 | Сигнатуры WebGPU (emdawnwebgpu) | `_tools\emsdk\upstream\emscripten\cache\ports\emdawnwebgpu\emdawnwebgpu_pkg\webgpu_cpp\include\webgpu\webgpu_cpp.h` | колбэки — лямбды `(Status, Object, StringView)`; поверхность — `EmscriptenSurfaceSourceCanvasHTMLSelector` |
 
 ## 6. Инструменты этого проекта
