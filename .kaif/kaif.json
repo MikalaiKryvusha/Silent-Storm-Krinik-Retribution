@@ -22,6 +22,30 @@
   },
   "testHook": {
     "kinds": {
+      "terrain-view": {
+        "files": ["^platform/web/terrain_view\\.(cpp|h)$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tests/browser_mvp\\.mjs\\s+--(?:terrain|entrance)\\s*$"]
+      },
+      "actor-view": {
+        "files": ["^platform/web/actor_view\\.(cpp|h)$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tests/browser_mvp\\.mjs\\s+--entrance\\s*$"]
+      },
+      "scene-data": {
+        "files": ["^tools/scene-data\\.mjs$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/build\\.mjs\\s+web-(?:material|entrance)(?:\\s|$)", "^\\s*node\\s+(?:\\./)?tools/build\\.mjs\\s+web-terrain\\s+\\S"]
+      },
+      "entrance-build": {
+        "files": ["^tools/(?:build|prepare-web-scene)\\.mjs$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/build\\.mjs\\s+web-entrance(?:\\s|$)", "^\\s*node\\s+(?:\\./)?tools/build\\.mjs\\s+web-terrain\\s+\\S"]
+      },
+      "saved-scene": {
+        "files": ["^port/saved-scene/.*\\.(?:cpp|h)$", "^tools/(?:stage|test)-saved-scene\\.mjs$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-saved-scene\\.mjs\\s+\\S"]
+      },
+      "native-scene": {
+        "files": ["^tools/native-reference-scene\\.ps1$"],
+        "runs": ["^\\s*(?:powershell(?:\\.exe)?|pwsh)\\s+(?:-NoProfile\\s+)?-File\\s+(?:\\./)?tools/native-reference-scene\\.ps1\\s+-Scene\\s+Entrance(?:\\s|$)"]
+      },
       "terrain-material": {
         "files": ["^platform/web/terrain_material\\.(cpp|h)$"],
         "runs": ["^\\s*node\\s+(?:\\./)?tests/browser_mvp\\.mjs\\s+--material\\s*$"]

@@ -117,7 +117,10 @@ export function cleared(command, debt, rules) {
   const segments = segmentsOf(command).filter((s) => !rules.hygiene.some((r) => r.test(s)));
   const out = [];
   for (const [key, d] of Object.entries(debt)) {
-    const k = rules.kinds.find((x) => x.name === d.kind);
+    // A project can register its real harness after a source file was first
+    // recorded as generic code. Apply the current rule to that outstanding file.
+    const kind = d.kind === 'code' && !key.startsWith('deploy:') ? kindOf(key, rules) || d.kind : d.kind;
+    const k = rules.kinds.find((x) => x.name === kind);
     const hit = (seg) => (k && k.runs.length) ? k.runs.some((r) => r.test(seg)) : (!key.startsWith('deploy:') && runsFile(seg, key));
     if (segments.some(hit)) out.push(key);   // a deploy debt clears only by its kind's runs; a source file without runs — by running it
   }
@@ -272,6 +275,9 @@ if (argv[0] === '--selftest') {
     // the project's own kinds and runs (the field shape), a deploy, the self-test that is not a run
     const P = rulesOf({ kinds: { game: { files: ['^game/.*\\.(cs|tscn)$', '(^|/)modpack\\.json$'], runs: ['tools/run-game\\.mjs', 'tools/test-(?!guards)[\\w-]+\\.mjs'] },
       engine: { files: ['^src/.*\\.cs$'], runs: ['dotnet test'] } }, deploys: ['deploy-pack\\.ps1(?!.*-DryRun)'], deployKind: 'game' });
+    const older = { 'game/Viewer.cs': { kind: 'code', at: T }, 'src/Rules/Day.cs': { kind: 'code', at: T } };
+    ok(cleared('node tools/run-game.mjs', older, P).join() === 'game/Viewer.cs' &&
+      !cleared('node --check tools/run-game.mjs', older, P).length, 'new harness rule clears only its matching old generic debt');
     s = session(P); s.edit('game/Viewer.cs'); s.edit('src/Rules/Day.cs'); s.edit('game/modpack.json');
     ok(Object.values(s.debt).map((d) => d.kind).sort().join() === 'engine,game,game' && s.edit('docs/x.md') === null, 'project kinds: code and build data by the project\'s patterns; a document is not debt');
     s = session(P); s.edit('game/Viewer.cs');
