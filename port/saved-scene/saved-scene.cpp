@@ -1,0 +1,218 @@
+#include "saved-scene.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <span>
+#include <stdexcept>
+#include <unordered_map>
+
+namespace kr {
+namespace {
+using Bytes = std::span<const std::uint8_t>;
+constexpr std::size_t maxChunk = 100000000; // ReadShortChunkSave
+struct InvalidSave {};
+void require(bool valid) { if (!valid) throw InvalidSave{}; }
+
+template<typename T> T scalar(Bytes bytes) {
+    require(bytes.size() == sizeof(T));
+    T value;
+    std::memcpy(&value, bytes.data(), sizeof(T));
+    return value;
+}
+
+Bytes take(Bytes& bytes, std::size_t count) {
+    require(count <= bytes.size());
+    auto part = bytes.first(count);
+    bytes = bytes.subspan(count);
+    return part;
+}
+
+Bytes record(Bytes& bytes) {
+    require(!bytes.empty());
+    const unsigned size = bytes.front() & 1 ? scalar<std::uint32_t>(take(bytes, 4)) : take(bytes, 1).front();
+    require(size / 2 <= maxChunk);
+    return take(bytes, size / 2);
+}
+
+template<typename F> void each(Bytes bytes, F visit) {
+    while (!bytes.empty()) {
+        const auto tag = take(bytes, 1).front();
+        visit(tag, record(bytes));
+    }
+}
+
+Bytes field(Bytes bytes, unsigned wanted) {
+    Bytes match;
+    bool found = false;
+    each(bytes, [&](unsigned tag, Bytes value) {
+        if (tag == wanted) {
+            require(!found);
+            match = value;
+            found = true;
+        }
+    });
+    require(found);
+    return match;
+}
+
+// Adapter for the original LSB-first prefix decoder. Literal bytes and control
+// bits share one cursor, so a literal must preserve all pending control bits.
+struct CBitStream {
+    Bytes bytes;
+    unsigned pending = 0, available = 0;
+    unsigned ReadBits(unsigned bits) {
+        while (available < bits) {
+            pending |= unsigned(take(bytes, 1).front()) << available;
+            available += 8;
+        }
+        const unsigned value = pending & ((1U << bits) - 1);
+        pending >>= bits;
+        available -= bits;
+        return value;
+    }
+    unsigned ReadBit() { return ReadBits(1); }
+    void Read(unsigned char* value, unsigned count) {
+        require(count == 1);
+        *value = take(bytes, 1).front();
+    }
+};
+
+struct Output {
+    std::vector<std::uint8_t> bytes;
+    void Write(const unsigned char* value, unsigned count) {
+        require(count == 1);
+        bytes.push_back(*value);
+    }
+};
+
+#include "saved-compression.inl"
+
+std::vector<std::uint8_t> unpack(Bytes bytes) {
+    const auto size = scalar<std::uint32_t>(take(bytes, 4));
+    require(size <= maxChunk);
+    CBitStream in{bytes};
+    Output data;
+    data.bytes.reserve(size);
+    unsigned char cBuffer[1024]{};
+    int nCurrent = 0;
+    int nLeft = static_cast<int>(size);
+#include "saved-unpack-loop.inl"
+    return std::move(data.bytes);
+}
+
+constexpr std::uint32_t missionType = 0xb251121b, worldType = 0x0251101b, holderType = 0xa0562160;
+struct Object { std::uint32_t type; Bytes data; };
+
+SavedTerrain read(Bytes file) {
+    require(file.size() >= 4 && file.size() <= 3 * maxChunk);
+    auto magic = scalar<std::uint32_t>(file.first(4));
+    if (magic == 0x828CA022 || magic == 0x818B9F21) {
+        take(file, 4);
+        const auto mods = scalar<std::uint32_t>(take(file, 4));
+        take(file, 320 * 200 * 4);
+        for (unsigned i = 0; i < mods; ++i) record(file);
+    }
+    std::array<Bytes, 5> sections{};
+    std::array<bool, 5> present{};
+    each(file, [&](unsigned tag, Bytes value) {
+        if (tag < sections.size()) {
+            require(!present[tag]);
+            present[tag] = true;
+            sections[tag] = value;
+        }
+    });
+    require(present[0] && present[1] && present[2]);
+    if (present[4]) require(scalar<std::uint32_t>(sections[4]) <= 1);
+    std::array<std::vector<std::uint8_t>, 3> buffers;
+    if (present[3]) {
+        require(sections[3].size() == 3 && std::memcmp(sections[3].data(), "A3", 3) == 0);
+        for (unsigned i = 0; i < 3; ++i) {
+            buffers[i] = unpack(sections[i]);
+            sections[i] = buffers[i];
+        }
+    }
+    std::unordered_map<std::uint32_t, Object> objects;
+    auto table = sections[0];
+    while (!table.empty()) {
+        const auto type = scalar<std::uint32_t>(take(table, 4));
+        const auto address = scalar<std::uint32_t>(take(table, 4));
+        const bool valid = take(table, 1).front() != 0;
+        require(objects.emplace(address, Object{valid ? type : 0, {}}).second);
+    }
+    each(sections[2], [&](unsigned tag, Bytes entry) {
+        if (tag != 1) return;
+        const auto ref = scalar<std::uint32_t>(field(entry, 0));
+        auto it = objects.find(ref);
+        if (it == objects.end()) return;
+        const auto type = it->second.type;
+        if (type == missionType || type == worldType || type == holderType) {
+            require(it->second.data.data() == nullptr);
+            it->second.data = field(entry, 1);
+        }
+    });
+    auto body = [&](Bytes ref, std::uint32_t expected) {
+        const auto it = objects.find(scalar<std::uint32_t>(ref));
+        require(it != objects.end() && it->second.type == expected && !it->second.data.empty());
+        return it->second.data;
+    };
+    Bytes mission;
+    each(field(sections[1], 2), [&](unsigned tag, Bytes ref) {
+        if (tag != 1) return;
+        const auto it = objects.find(scalar<std::uint32_t>(ref));
+        if (it != objects.end() && it->second.type == missionType) {
+            require(mission.empty());
+            mission = body(ref, missionType);
+        }
+    });
+    const auto world = body(field(field(mission, 1), 10), worldType);
+    const auto terrain = field(body(field(world, 25), holderType), 1);
+    SavedTerrain out;
+    out.variant = scalar<std::uint32_t>(field(mission, 3));
+    out.width = scalar<int>(field(terrain, 1));
+    out.height = scalar<int>(field(terrain, 2));
+    require(out.width > 0 && out.width <= 512 && out.height > 0 && out.height <= 512);
+    const std::size_t samples = (out.width + 1) * (out.height + 1);
+    auto grid = [&](unsigned tag, unsigned stride) {
+        const auto array = field(terrain, tag);
+        require(scalar<int>(field(array, 1)) == out.width + 1 && scalar<int>(field(array, 2)) == out.height + 1);
+        const auto raw = field(array, 3);
+        require(raw.size() == samples * stride);
+        return raw;
+    };
+    auto h = grid(5, 2), t = grid(4, 1), bgra = grid(11, 4);
+    out.heights.resize(samples);
+    std::memcpy(out.heights.data(), h.data(), h.size());
+    out.tiles.assign(t.begin(), t.end());
+    out.average.resize(samples);
+    for (std::size_t i = 0; i < samples; i++) out.average[i] = {bgra[i*4+2], bgra[i*4+1], bgra[i*4], bgra[i*4+3]};
+    each(field(terrain, 3), [&](unsigned tag, Bytes entry) {
+        require(tag == 1 && out.holes.size() < 256);
+        TerrainHole hole;
+        hole.height = scalar<int>(field(entry, 1));
+        const auto visible = scalar<std::uint8_t>(field(entry, 2));
+        require(visible <= 1);
+        hole.visible = visible != 0;
+        const auto points = field(entry, 4);
+        const auto length = scalar<std::uint32_t>(field(points, 1));
+        require(length >= 3 && length <= 4096);
+        auto coords = field(points, 2);
+        require(coords.size() == length * 8);
+        for (unsigned i = 0; i < length; ++i) {
+            const auto x = scalar<float>(take(coords, 4)), y = scalar<float>(take(coords, 4));
+            require(std::isfinite(x) && std::isfinite(y));
+            hole.polygon.push_back({x,y});
+        }
+        out.holes.push_back(std::move(hole));
+    });
+    return out;
+}
+}
+
+bool readSavedTerrain(const std::uint8_t* file, std::size_t length, SavedTerrain& output) {
+    if (!file || !length) return false;
+    try { output = read(Bytes(file, length)); }
+    catch (const InvalidSave&) { return false; }
+    return true;
+}
+}
