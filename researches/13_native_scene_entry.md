@@ -1,6 +1,21 @@
 # Research 13 — Native entry points for the scene checkpoint
 
-> **Created:** 2026-12-06 · **Parent:** `plans/17_epic16_1_reference_scene.md` · **Status:** Startup control rechecked 2026-12-06 03:19 +03:00. Scene acceptance pending · **Outbound:** native input and state requirements
+> **Created:** 2026-12-06 · **Parent:** `plans/17_DONE_epic16_1_reference_scene.md` · **Status:** Entrance selected and replayed on Win32 · **Outbound:** native input and state requirements
+
+## Selected authored mission — Entrance
+
+The reference path is `console map 3845` on Reconstruction `37357c5` with upstream Complete `ae92317`. The no-argument harness still exercises the synthetic default-world baseline below. Run `powershell -NoProfile -File tools/native-reference-scene.ps1 -Scene Entrance -SaveTrace` for the authored mission, named slot thumbnail, terrain export and before/idle/after samples. The same local resource layout works for both scenes. [Run report](../testcases/reports/2026-12-06_native_entrance_scene.md)
+
+| Part | Native resource or observed state |
+|---|---|
+| Entry | `Main/iMission.cpp:3050` sends variant 3845 to `CICBeginMission`; `CMission::Initialize` calls `CWorld::CreateRandom` with that variant. Complete table 5 maps variant 3845 to template 2292 (EntranceZone), script 60 (Entrance), default light 50, ambient/combat music 133/134 and exit border 4. |
+| Terrain | Table 4 gives template dimensions 56×120. The saved terrain contains tile IDs 74 and 76, 57×121 vertex samples and two hole polygons. [Terrain fields and hashes](../testcases/reports/2026-12-06_authored_terrain_export.md) |
+| Script and AI | The authored script initializes `PlatformPlace` and `ETStoreState` to string zero. The VM returned both values and resolved PLATFORM and SW with destroy stage 0. Native AI created an opposing player, checked encounters and emitted interrupt messages. Individual rolls vary. |
+| Actor and materials | The first player-unit tracker's saved unit is Fritz, persona 54. Its model references geometry 1793 (GerSoldier), skeleton 8 (BaseSkeleton) and four materials 1273, 4688, 1277, 1279. Table 9 maps these records to textures 1882, 6761, 1884, 1885 respectively. `DBFormat/DataFormat.cpp:546` defines the geometry/material/skeleton fields. |
+| Animation and action | At spawn and at idle, both `CUnitAnimator::pose` and the unit's grid pose read 2; the active clip was 687. After the crouch request both poses read 1 and the clip was 685. Follow the skeleton animator's sequence, pose memorizer, inner sequence and terrain animator to the `CAnimation` DB reference (field 4). The animation and world-space actor coordinates were read independently. |
+| Camera and input | At spawn and idle, player-camera XY was (32.5, 3.125). With camera record 26 applied, XY was (15.756587, 6.080007). Fritz remained at world coordinates (32.500, 2.500, 4.656). Both traces used `CameraSet`, then `UnitSetPose` and `WaitForUnit` on the first group member. The raw local slot retains all eight camera values. |
+
+SHA-256 of loose files under Complete: `Geometries/1793` = `28e7f86ec529f7b24afdfc5265e1fa507fef1d3d0f4a74a351ee89f54edb6608`; `Skeletons/8` = `af2367f919ddcd95c0fea5797bc9193cfdfe33f60eb08b6a23f908ee319b7fc0`; `Animations/687` = `b972378e05670f3fb910303f7dbdc2607bf1901ebcf441de66271686f19858c9`; `Animations/685` = `963e7bef1782baffc89ab4dab48eeedb9c5e5527989541f735691843b6c9260d`. The manifest names the dependencies; full game assets and save payloads reside in the local stand.
 
 ## Available native control
 

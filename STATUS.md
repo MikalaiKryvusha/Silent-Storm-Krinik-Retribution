@@ -65,7 +65,7 @@ Krinik собирает собственную оболочку и адапте�
 | 0 — Контрольная база | Ревизии и карта закреплены | [20](plans/20_DONE_epic10_2_compare_controls.md) |
 | 1–2 — PAL и WASM | Проверены FileIO и Lua | [13](plans/13_DONE_epic12_1_first_pal_module.md) · [21](plans/21_DONE_epic12_2_wasm_bringup.md) |
 | 3 — NGfx-WebGPU | Первый набор вызовов и состояний проверен | [22](plans/22_DONE_epic14_2_ngfx_modulate_probe.md) · [23](plans/23_DONE_epic14_3_ngfx_register_copy.md) · [24](plans/24_DONE_epic14_3_ngfx_depth_stencil.md) |
-| 4–5 — Срез и Reconstruction | Загрузчик прослежен. Нужен совместимый вход сцены с камерой, актёром и действием | [17](plans/17_epic16_1_reference_scene.md) · [Манифест](researches/13_native_scene_entry.md) |
+| 4–5 — Срез и Reconstruction | Entrance проверена в Win32. Chromium читает сетку высот из её сохранения | [17](plans/17_DONE_epic16_1_reference_scene.md) · [Манифест](researches/13_native_scene_entry.md) |
 | 6–7 — Ресурсы и платформы | После принятого среза | [19](plans/19_epic18_1_resources_baseline.md) |
 
 ---
@@ -95,7 +95,7 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. По [плану 17](plans/17_epic16_1_reference_scene.md) сверить запуск авторской миссии Entrance и её рельеф с Windows. Для карты по умолчанию уже измерены состояние Lua, координаты сохранённой камеры и смена стойки.
+3. По [плану 28](plans/28_epic16_2_browser_entrance.md) собрать в браузере поверхность и модель Фрица, сверить анимации 687 и 685 с нативной Entrance.
 4. Для следующей фазы UI выбрать раскладку по [измерениям](testcases/reports/2026-12-06_virtual_layout_comparison.md). Сравнение повторяется через `node tools/test-virtual-layout.mjs`.
 5. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1, 1,25 и 2, а также две проверки недоступной графики.

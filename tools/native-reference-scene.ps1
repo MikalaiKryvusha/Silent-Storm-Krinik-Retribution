@@ -1,5 +1,6 @@
 [CmdletBinding(DefaultParameterSetName='Launch')]
 param(
+    [ValidateSet('Default','Entrance')][string]$Scene = 'Default',
     [Parameter(ParameterSetName='Keyboard')][switch]$CaptureInput,
     [Parameter(ParameterSetName='SavedState')][switch]$SaveTrace
 )
@@ -49,6 +50,24 @@ public static class SceneWindow
         }
         return true;
     }
+
+    // The slot header stores the game's own 320x200 BGRA thumbnail after two integers.
+    public static void ExportSlotFrame(string slot, string output) {
+        const int width = 320, height = 200;
+        using (var file = new System.IO.BinaryReader(System.IO.File.OpenRead(slot))) {
+            if (file.ReadUInt32() != 0x828CA022) throw new System.IO.InvalidDataException("Unknown slot header");
+            file.ReadInt32();
+            var pixels = file.ReadBytes(width * height * 4);
+            if (pixels.Length != width * height * 4) throw new System.IO.EndOfStreamException();
+            using (var bitmap = new Bitmap(width, height, PixelFormat.Format32bppRgb)) {
+                var area = new Rectangle(0, 0, width, height);
+                var buffer = bitmap.LockBits(area, ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+                try { Marshal.Copy(pixels, 0, buffer.Scan0, pixels.Length); }
+                finally { bitmap.UnlockBits(buffer); }
+                bitmap.Save(output, ImageFormat.Png);
+            }
+        }
+    }
 }
 '@
 $root = Split-Path -Parent $PSScriptRoot
@@ -90,7 +109,12 @@ try {
         $game.Refresh()
     }
     if ($game.HasExited -or !$game.MainWindowHandle) { throw 'No game window at startup' }
-    [IO.File]::WriteAllText($command, "console map -1`n")
+    $variant = if ($Scene -eq 'Entrance') { 3845 } else { -1 }
+    function Send-HarnessCommand([string]$text) {
+        [IO.File]::WriteAllText("$command.tmp", $text)
+        [IO.File]::Move("$command.tmp", $command)
+    }
+    Send-HarnessCommand "console map $variant"
     if ($game.WaitForExit(6000)) { throw "Early exit $($game.ExitCode)" }
     function Save-Frame($name) {
         if (![SceneWindow]::CaptureForeground($game.Id, (Join-Path $run "$name.png"))) {
@@ -106,10 +130,6 @@ try {
     } while (!$size -and !$game.HasExited -and $timer.Elapsed.TotalSeconds -lt 12)
     if (!$size) { throw 'Mission snapshot missing' }
     Write-Output ("Mission snapshot {0} bytes" -f $size)
-    function Send-HarnessCommand([string]$text) {
-        [IO.File]::WriteAllText("$command.tmp", $text)
-        [IO.File]::Move("$command.tmp", $command)
-    }
     # Query the mission's Lua state. Each label is unique within this fresh run.
     function Read-MissionState($label) {
         $prefix = "KR_${label}_"
@@ -133,7 +153,7 @@ try {
         }
     }
     $states = @(Read-MissionState 'before')
-    if ($SaveTrace) {
+    if ($SaveTrace -or $Scene -eq 'Entrance') {
         $consoleLog = Join-Path $run '_console.log'
         function Wait-ForLine([string]$pattern) {
             $wait = [Diagnostics.Stopwatch]::StartNew()
@@ -162,6 +182,40 @@ try {
                 camera = ($result | ConvertFrom-Json).activePlayerCamera
             }
         }
+    }
+    if ($Scene -eq 'Entrance') {
+        # Script 60 defines these globals, resolves the two objects and initializes
+        # both values to "0". The sentinels detect a missing global-game variable.
+        $query = 'out("KR_ENTRANCE ",plpl," ",GetGlobalGameVar("PlatformPlace","ABSENT")," ",stname," ",GetGlobalGameVar("ETStoreState","ABSENT")); if IsValid(platform) then out("KR_PLATFORM ",ObjectGetName(platform)," ",ObjectGetDestroyStage(platform)) end; if IsValid(button) then out("KR_SWITCH ",ObjectGetName(button)," ",ObjectGetDestroyStage(button)) end'
+        Send-HarnessCommand ('console @' + $query)
+        Wait-ForLine '(?m)^KR_ENTRANCE PlatformPlace 0 ETStoreState 0\r?$'
+        Wait-ForLine '(?m)^KR_PLATFORM PLATFORM 0\r?$'
+        Wait-ForLine '(?m)^KR_SWITCH SW 0\r?$'
+        $actor = $states[0]
+        if ($actor.party -ne 3 -or $actor.actor -cne 'FRITZ' -or
+            $actor.position[0] -ne 32.5 -or $actor.position[1] -ne 2.5 -or
+            [Math]::Abs($actor.position[2] - 4.656) -gt 0.001) {
+            throw 'Unexpected Entrance party or spawn position'
+        }
+        $slot = Save-TraceSlot 'entrance'
+        $anchor = $slot.camera.anchor
+        # Terrain following adjusts Z between frames; retain the measured float in the slot.
+        if ($anchor[0] -ne 32.5 -or $anchor[1] -ne 3.125) {
+            throw 'Unexpected Entrance player-camera anchor XY'
+        }
+        $slotPath = Join-Path $run $slot.file
+        $terrainDir = Join-Path $run 'terrain'
+        & python -B (Join-Path $PSScriptRoot 'export-native-terrain.py') $slotPath $terrainDir
+        if ($LASTEXITCODE -ne 0) { throw 'Could not extract Entrance terrain' }
+        $terrain = Get-Content -Raw -LiteralPath (Join-Path $terrainDir 'terrain.json') | ConvertFrom-Json
+        if ($terrain.cells[0] -ne 56 -or $terrain.cells[1] -ne 120 -or
+            $terrain.tiles.sha256 -ne '3422212c8d77c6cfb9a01f5930464997ee6e15eaad6fb8ad3715909a0f8439a1') {
+            throw 'Unexpected Entrance terrain size or tile grid'
+        }
+        [SceneWindow]::ExportSlotFrame($slotPath, (Join-Path $run 'entrance.png'))
+        $slot | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $run 'entrance-slot.json') -Encoding utf8
+    }
+    if ($SaveTrace) {
         $samples = @(Save-TraceSlot 'before')
         $samples += Save-TraceSlot 'idle'
         # CameraSet waits for the UI action. WaitForUnit yields until the pose action ends.
@@ -179,12 +233,19 @@ try {
         foreach ($component in 'rod','pitch','yaw','roll','fov') {
             if ($before.$component -ne $idle.$component) { throw "Idle camera changed $component" }
         }
-        for ($i = 0; $i -lt 3; $i++) {
+        $fixedAxes = if ($Scene -eq 'Entrance') { 2 } else { 3 }
+        for ($i = 0; $i -lt $fixedAxes; $i++) {
             if ($before.anchor[$i] -ne $idle.anchor[$i]) { throw "Idle anchor changed on axis $i" }
         }
+        # Entrance has a real map rectangle: record 26 moves the anchor across the map.
+        # The default world's XY clamp varies; its same-run witness is the vertical shift.
+        $anchorMoved = if ($Scene -eq 'Entrance') {
+            [Math]::Abs($after.anchor[0] - $idle.anchor[0]) -gt 1
+        } else {
+            [Math]::Abs($after.anchor[2] - $idle.anchor[2]) -ge 0.1
+        }
         if ([Math]::Abs($after.rod - $idle.rod) -lt 1 -or
-            [Math]::Abs($after.pitch - $idle.pitch) -lt 0.1 -or
-            [Math]::Abs($after.anchor[2] - $idle.anchor[2]) -lt 0.1) {
+            [Math]::Abs($after.pitch - $idle.pitch) -lt 0.1 -or !$anchorMoved) {
             throw "Scripted camera transition missing; see $tracePath"
         }
         Write-Output "Saved camera trace $tracePath"
@@ -200,10 +261,10 @@ try {
         }
     }
     ConvertTo-Json -InputObject $states -Depth 3 | Set-Content -LiteralPath (Join-Path $run 'mission-state.json') -Encoding utf8
-    [IO.File]::WriteAllText($command, "quit`n")
+    Send-HarnessCommand "quit"
     if (!$game.WaitForExit(5000) -or $game.ExitCode -ne 0) { throw 'Game did not exit cleanly' }
     $receipt = Get-Content -Raw (Join-Path $run '_saveload.log')
-    if (!$receipt.Contains('[harness] cmd: console map -1') -or !$receipt.Contains('[harness] cmd: quit')) {
+    if (!$receipt.Contains("[harness] cmd: console map $variant") -or !$receipt.Contains('[harness] cmd: quit')) {
         throw 'Missing command receipt'
     }
     Write-Output $receipt

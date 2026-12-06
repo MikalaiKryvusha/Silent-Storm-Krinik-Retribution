@@ -1,0 +1,14 @@
+# Plan 28 — Entrance in Chromium
+
+Parent phase 2 of [epic 16](16_EPIC_engine_slice.md). Its acceptance line is “Через исходный загрузчик получить читаемую сцену, проверяемые кадры, управление и один игровой сценарий Lua/AI через новый backend.”
+
+Start from the [Win32 Entrance trace](../testcases/reports/2026-12-06_native_entrance_scene.md). Keep a local build that can be replayed from the pinned engine/data and a fresh mission save. Commit the source, identifiers and tests. Generated game assets stay local.
+
+- [x] Open the saved height, tile and average-color grids through the native object graph. Verify equal grid hashes for raw and named saves.
+- [x] Run the retained uncut terrain builder and world-coordinate conversion in Chromium. Verify height values from Entrance, a translated group, triangle order, inverse camera input and resized surfaces.
+- [ ] Render diffuse materials using the native IDs, atlas layout and mixing rules. Verify the pixel placement on homogeneous and mixed groups. Verify the two cutouts separately.
+- [ ] Draw Fritz at the measured world position using all four geometry parts, skeleton 8, bind 1793 and clips 687/685. Check that the selected pose changes and the camera and terrain hold still.
+- [ ] Drive the same stance change through ported simulation and Lua state. Compare the selected unit, clip, turn and action points with the matching native turn. Exercise an AI response and record it independently of the rendered frame.
+- [ ] Load the authored scenario through the ported mission entry. Verify script 60, named objects, variant 3845 and template 2292. Keep the saved-terrain reader available for comparison with the live loader.
+
+The terrain inspection camera and diagnostic lighting have their own tests. Comparing the complete mission requires matching native camera state, materials, animation and simulation.
