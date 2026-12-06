@@ -1,6 +1,6 @@
 # Krinik-Retribution — KAIF 2.10 update
 
-**Delivered upstream:** NOT YET — publication awaits authorization.
+**Delivered upstream:** https://github.com/MikalaiKryvusha/KAIF/issues/221
 
 ## Chronology
 

@@ -101,9 +101,9 @@ Krinik собирает собственную оболочку и адапте�
 - 👀 Вычитать `README.md`: 2026-12-06 12:22 +03:00 обновлён абзац «Текущее состояние» в обоих языках (Entrance в
   Win32, рельеф в Chromium, Фриц). Машинная проверка голоса — 0 находок; независимая проверка §7B не
   делалась (R4: субагент с полной преамбулой канона ради двух абзацев).
-- 📨 Отчёт об обновлении KAIF 2.10 `reports/KAIF_UPDATES/KRINIK_RETRIBUTION_KAIF_2.10_UPDATE_REPORT.md`
-  не доставлен: сессия 5 декабря пометила «publication awaits authorization». Отправить —
-  `node .kaif/kaif-core.mjs report reports/KAIF_UPDATES/KRINIK_RETRIBUTION_KAIF_2.10_UPDATE_REPORT.md`?
+- 🔁 Предложения агента 1 и 2 по циклам в KAIF [#220](https://github.com/MikalaiKryvusha/KAIF/issues/220)
+  (не больше одной незакоммиченной задачи; строка передачи после каждой задачи) объяснены заново
+  2026-12-06 12:31 +03:00 — ждут решения. Пункты 3 и 4 владелец утвердил.
 - 🧰 Установить нативный Superpowers в Kimi: `/plugins install D:/work/ai_sandbox/_tools/superpowers`,
   затем `/reload` или `/new`. Проверка — `using-superpowers` появляется в новой сессии.
 - 🧰 При запуске новой сессии доверить эту папку Kimi («Trust this folder»), чтобы включить четыре
