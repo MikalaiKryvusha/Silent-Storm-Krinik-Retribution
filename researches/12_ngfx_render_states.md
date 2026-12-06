@@ -1,0 +1,11 @@
+# Research 12 — First NGfx depth, stencil and color write states
+
+> **Created:** 2026-12-06 · **Parent:** `plans/24_DONE_epic14_3_ngfx_depth_stencil.md` · **Status:** Pinned state inputs traced and verified in Chromium 2026-12-06 03:15 +03:00 · **Outbound:** EmdawnWebGPU state fixtures
+
+| Reconstruction `37357c5` source | State contract | Authored WebGPU fixture |
+|---|---|---|
+| `Main/GfxRender.cpp:545–558` | `DEPTH_NONE` disables comparison and writing. `DEPTH_NORMAL` enables both and uses `LESSEQUAL`. | Use a `Depth24PlusStencil8` attachment with writing enabled and `LessEqual`. Draw near, far, then equal depth on one half. In the disabled control, use `Always` with writes off. Finish both cases with a small later depth-tested draw that can pass only if the earlier draws left the depth at its clear value. |
+| `Main/GfxRender.cpp:449–455,493–500`; `Main/GfxUtils.cpp:112–129` | `STENCIL_TEST` uses `EQUAL`, keeps stencil on pass and fail, and reads the selected mask/reference. `QRM_TEST_STENCIL` sets both to `0x80`. The initial writer follows `STENCIL_WRITE` with `Always`, `Replace` and a configured write mask. | Clear to `0x31`; replace bit `0x80` on the left to get `0xB1`. Compare `0xF0` with mask `0x80`. Leave that result in the upper half, then compare the exact `0xB1` and `0x31` values in separate lower quadrants. The disabled control compares `Always` for the first draw and repeats the exact checks. |
+| `Main/GfxRender.h:86–88`; `Main/GfxRender.cpp:605–613` | `COLORWRITE_COLOR` sets RGB but omits alpha. `COLORWRITE_ALL` sets all channels. | Draw one colored quad with source alpha 96 on target alpha 255. RGB-only writes keep 255, while `All` writes 96. |
+
+The installed EmdawnWebGPU C++ header exposes `DepthStencilState`, `StencilFaceState`, `RenderPassDepthStencilAttachment` and `SetStencilReference`. The probe uses `Depth24PlusStencil8` as the available combined attachment format. Its writer initializes an authored mask, so the state check covers the selected `Keep`/`Equal` comparison and masks for that known starting state. Other depth comparisons, stencil increments, depth bias and scene-specific attachments retain separate criteria. [WebGPU depth/stencil state](https://www.w3.org/TR/webgpu/#depth-stencil-state) · [Run report](../testcases/reports/2026-12-06_ngfx_render_states.md)

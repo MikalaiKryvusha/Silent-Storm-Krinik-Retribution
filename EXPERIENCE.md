@@ -57,7 +57,8 @@
 >      claim-before-evidence, owner-decision-not-applied, text-in-agents-world,
 >      etalon-from-dirty-tree, shell-lied, escaping-layer, twins-missed,
 >      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued,
->      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing -->
+>      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing,
+>      pass-overwritten-before-readback -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -78,6 +79,7 @@
 > | `graphics-command-without-readback` | the command is recorded without proving the target changed |
 > | `asynchronous-probe-completion` | a browser probe reads output before the asynchronous native operation has finished |
 > | `alpha-transfer-masked-by-compositing` | a composited screenshot hides a change in raw texture alpha or transparent RGB |
+> | `pass-overwritten-before-readback` | a later pass hides a fault in an earlier GPU state before the test samples it |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -86,6 +88,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0016 · 2026-12-06 · ❌→✅ · #ngfx #webgpu #stencil
+class: pass-overwritten-before-readback
+**Lesson:** Preserve a separate readback region per GPU state transition. A second stencil pass can overwrite evidence of the first compare. Disabled depth writes need a later enabled comparison to become observable.
+**Repro:** `node tools/test-ngfx-wasm.mjs` measures four stencil regions and a separate depth-write patch at both DPRs.
+**Trigger:** Adding dependent passes whose early results can disappear before readback.
+**Not for:** Claims about depths or stencil states beyond the selected modes.
+mechanized: tools/test-ngfx-wasm.mjs
 
 ### EXP-0015 · 2026-12-06 · ✅ · #ngfx #webgpu #texture
 class: alpha-transfer-masked-by-compositing

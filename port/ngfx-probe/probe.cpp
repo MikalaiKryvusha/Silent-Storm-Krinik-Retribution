@@ -1,5 +1,5 @@
 // Render the staged NGfx register operations through EmdawnWebGPU and read back their pixels.
-// [TESTED: 2026-12-06 · solid and sampled register readback at DPR 1 and 2 · testcases/reports/2026-12-06_ngfx_register_copy.md]
+// [TESTED: 2026-12-06 · register draws and depth/stencil/color state readback at DPR 1 and 2 · testcases/reports/2026-12-06_ngfx_render_states.md]
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -26,6 +26,7 @@ constexpr int kRegister = 1;
 constexpr int kCopyDestination = 2;
 constexpr int kAbsentSource = 3;
 constexpr auto kFormat = wgpu::TextureFormat::BGRA8Unorm;
+constexpr auto kDepthStencilFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 constexpr auto kCallback = wgpu::CallbackMode::AllowSpontaneous;
 
 // The probe preserves the selected input layout while writing its own positions for WebGPU.
@@ -47,9 +48,12 @@ constexpr std::array<Color, 4> kPattern = {{
 constexpr CVec4 kDiffuse = {102.0F / 256, 153.0F / 256, 85.0F / 256, 1};
 
 enum class Mode { Draw, OmitDraw, OmitIndex, MissingRegister, UnexpectedValidation, Copy, CopyOmitDraw, MissingSource, AliasSource };
+enum class StateFixture { None, Depth, Stencil, ColorMask };
 
 struct Probe {
     Mode mode = Mode::Draw;
+    StateFixture fixture = StateFixture::None;
+    bool stateEnabled = false;
     int registerId = -1;
     int sourceId = -1;
     bool registered = false;
@@ -65,6 +69,7 @@ struct Probe {
     wgpu::Device device;
     NGfx::CTexture target{-1, nullptr};
     NGfx::CTexture source{kRegister, nullptr};
+    wgpu::Texture depthStencil;
     wgpu::CommandEncoder encoder;
     wgpu::Buffer readback;
 };
@@ -117,8 +122,16 @@ void reportError(const char* stage, int code, wgpu::StringView message)
     complete(code);
 }
 
-wgpu::RenderPipeline makePipeline(bool textured)
+struct PipelineState {
+    const NGfx::CTexture* source = nullptr;
+    bool multiply = false;
+    wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All;
+    const wgpu::DepthStencilState* depthStencil = nullptr;
+};
+
+wgpu::RenderPipeline makePipeline(const PipelineState& state)
 {
+    const bool textured = state.source != nullptr;
     wgpu::ShaderSourceWGSL source{};
     source.code = textured ? kCopyShader : kSolidShader;
     wgpu::ShaderModuleDescriptor shaderDesc{};
@@ -140,7 +153,8 @@ wgpu::RenderPipeline makePipeline(bool textured)
     blend.alpha = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::SrcAlpha};
     wgpu::ColorTargetState target{};
     target.format = kFormat;
-    if (!textured) target.blend = &blend;
+    target.writeMask = state.writeMask;
+    if (state.multiply) target.blend = &blend;
     wgpu::FragmentState fragment{};
     fragment.module = shader;
     fragment.entryPoint = "fragmentMain";
@@ -154,10 +168,11 @@ wgpu::RenderPipeline makePipeline(bool textured)
     descriptor.vertex.buffers = &layout;
     descriptor.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
     descriptor.fragment = &fragment;
+    descriptor.depthStencil = state.depthStencil;
     return probe.device.CreateRenderPipeline(&descriptor);
 }
 
-wgpu::RenderPassEncoder beginPass(wgpu::LoadOp load)
+wgpu::RenderPassEncoder beginPass(wgpu::LoadOp load, const wgpu::RenderPassDepthStencilAttachment* depthStencil = nullptr)
 {
     wgpu::RenderPassColorAttachment attachment{};
     attachment.view = probe.target.handle.CreateView();
@@ -167,6 +182,7 @@ wgpu::RenderPassEncoder beginPass(wgpu::LoadOp load)
     wgpu::RenderPassDescriptor descriptor{};
     descriptor.colorAttachmentCount = 1;
     descriptor.colorAttachments = &attachment;
+    descriptor.depthStencilAttachment = depthStencil;
     return probe.encoder.BeginRenderPass(&descriptor);
 }
 
@@ -188,7 +204,8 @@ wgpu::BindGroup bindSource(const wgpu::RenderPipeline& pipeline, const wgpu::Tex
     return probe.device.CreateBindGroup(&descriptor);
 }
 
-void drawQuad(const NGfx::CTexture* texture)
+void drawQuad(const PipelineState& state, const wgpu::RenderPassDepthStencilAttachment* attachment = nullptr,
+              std::uint32_t stencilReference = 0)
 {
     wgpu::BufferDescriptor vertices{};
     vertices.size = kReserved * sizeof(Vertex);
@@ -202,15 +219,141 @@ void drawQuad(const NGfx::CTexture* texture)
     queue.WriteBuffer(vertexBuffer, 0, probe.vertices.data(), sizeof(probe.vertices));
     queue.WriteBuffer(indexBuffer, 0, probe.indices.data(), sizeof(probe.indices));
 
-    const auto pass = beginPass(wgpu::LoadOp::Load);
-    const auto pipeline = makePipeline(texture != nullptr);
+    const auto pass = beginPass(wgpu::LoadOp::Load, attachment);
+    const auto pipeline = makePipeline(state);
     pass.SetPipeline(pipeline);
     pass.SetVertexBuffer(0, vertexBuffer);
-    if (texture) pass.SetBindGroup(0, bindSource(pipeline, texture->handle));
+    if (state.source) pass.SetBindGroup(0, bindSource(pipeline, state.source->handle));
+    if (stencilReference) pass.SetStencilReference(stencilReference);
     if (probe.mode != Mode::OmitIndex) pass.SetIndexBuffer(indexBuffer, wgpu::IndexFormat::Uint32);
     pass.DrawIndexed(probe.indices.size());
     probe.draws++;
     pass.End();
+}
+
+bool assembleQuad(const CTRect<float>& rect, const CVec2& screen, const CTRect<float>& source, std::uint32_t color, float z = 0)
+{
+    probe.rect = rect;
+    probe.packed = color;
+    const auto vertex = [&](float x, float y, float u, float v) {
+        // WebGPU rasterizes integer pixel edges without the old Direct3D half-pixel bias.
+        return Vertex{2 * x / screen.x - 1, 1 - 2 * y / screen.y, z, 0, u / kExtent, v / kExtent, 0, color, 0};
+    };
+    probe.vertices = {vertex(rect.x1, rect.y1, source.x1, source.y1), vertex(rect.x1, rect.y2, source.x1, source.y2),
+                      vertex(rect.x2, rect.y2, source.x2, source.y2), vertex(rect.x2, rect.y1, source.x2, source.y1)};
+
+    NGfx::STriangleList list;
+    NGfx::MakeQuadTriList(1, &list);
+    if (list.count != 2 || list.base != 0) {
+        probe.badQuad = true;
+        return false;
+    }
+    for (int i = 0; i < list.count; i++) {
+        const auto& triangle = list.triangles[i];
+        probe.indices[i * 3] = triangle.a;
+        probe.indices[i * 3 + 1] = triangle.b;
+        probe.indices[i * 3 + 2] = triangle.c;
+    }
+    return true;
+}
+
+std::uint32_t packColor(const Color& color)
+{
+    return (color[3] << 24) | (color[0] << 16) | (color[1] << 8) | color[2];
+}
+
+wgpu::RenderPassDepthStencilAttachment prepareDepthStencil()
+{
+    wgpu::TextureDescriptor texture{};
+    texture.size = {kExtent, kExtent, 1};
+    texture.format = kDepthStencilFormat;
+    texture.usage = wgpu::TextureUsage::RenderAttachment;
+    probe.depthStencil = probe.device.CreateTexture(&texture);
+    wgpu::RenderPassDepthStencilAttachment attachment{};
+    attachment.view = probe.depthStencil.CreateView();
+    attachment.depthLoadOp = wgpu::LoadOp::Clear;
+    attachment.depthStoreOp = wgpu::StoreOp::Store;
+    attachment.depthClearValue = 1;
+    attachment.stencilLoadOp = wgpu::LoadOp::Clear;
+    attachment.stencilStoreOp = wgpu::StoreOp::Store;
+    attachment.stencilClearValue = 0x31;
+    beginPass(wgpu::LoadOp::Load, &attachment).End();
+    attachment.depthLoadOp = wgpu::LoadOp::Load;
+    attachment.stencilLoadOp = wgpu::LoadOp::Load;
+    return attachment;
+}
+
+wgpu::DepthStencilState depthStencilState(bool depthEnabled)
+{
+    wgpu::DepthStencilState state{};
+    state.format = kDepthStencilFormat;
+    state.depthWriteEnabled = depthEnabled ? wgpu::OptionalBool::True : wgpu::OptionalBool::False;
+    state.depthCompare = depthEnabled ? wgpu::CompareFunction::LessEqual : wgpu::CompareFunction::Always;
+    state.stencilFront.compare = wgpu::CompareFunction::Always;
+    state.stencilFront.failOp = wgpu::StencilOperation::Keep;
+    state.stencilFront.depthFailOp = wgpu::StencilOperation::Keep;
+    state.stencilFront.passOp = wgpu::StencilOperation::Keep;
+    state.stencilBack = state.stencilFront;
+    return state;
+}
+
+void drawStateRect(const CTRect<float>& rect, const Color& color, float depth, const PipelineState& state,
+                   const wgpu::RenderPassDepthStencilAttachment* attachment = nullptr, std::uint32_t reference = 0)
+{
+    if (assembleQuad(rect, CVec2(kExtent, kExtent), rect, packColor(color), depth)) {
+        drawQuad(state, attachment, reference);
+    }
+}
+
+void renderStateFixture()
+{
+    probe.registered = true;
+    probe.registerId = probe.target.registerId;
+    constexpr CTRect<float> full{0, 0, kExtent, kExtent};
+    constexpr CTRect<float> left{0, 0, kExtent / 2, kExtent};
+    constexpr CTRect<float> right{kExtent / 2, 0, kExtent, kExtent};
+    constexpr CTRect<float> bottomLeft{0, kExtent / 2, kExtent / 2, kExtent};
+    constexpr CTRect<float> bottomRight{kExtent / 2, kExtent / 2, kExtent, kExtent};
+
+    if (probe.fixture == StateFixture::ColorMask) {
+        const auto mask = probe.stateEnabled ? wgpu::ColorWriteMask::Red | wgpu::ColorWriteMask::Green | wgpu::ColorWriteMask::Blue
+            : wgpu::ColorWriteMask::All;
+        drawStateRect(full, {71, 29, 203, 96}, 0, {.writeMask = mask});
+        return;
+    }
+
+    const auto attachment = prepareDepthStencil();
+    if (probe.fixture == StateFixture::Depth) {
+        const auto depth = depthStencilState(probe.stateEnabled);
+        const PipelineState state{.depthStencil = &depth};
+        drawStateRect(full, {28, 104, 219, 255}, 0.25F, state, &attachment);
+        drawStateRect(full, {205, 97, 30, 255}, 0.75F, state, &attachment);
+        drawStateRect(right, {91, 31, 173, 255}, 0.25F, state, &attachment);
+        // A later enabled comparison in a separate patch exposes an accidental write while disabled.
+        const auto check = depthStencilState(true);
+        drawStateRect({0, 0, 8, 8}, {12, 200, 91, 255}, 0.875F, {.depthStencil = &check}, &attachment);
+        return;
+    }
+
+    // The writer plants bit 0x80 only on the left. Later exact comparisons check both
+    // halves for side effects while leaving the first test visible across the top.
+    auto writer = depthStencilState(false);
+    writer.stencilFront.passOp = wgpu::StencilOperation::Replace;
+    writer.stencilBack = writer.stencilFront;
+    writer.stencilWriteMask = 0x80;
+    drawStateRect(left, kClear, 0, {.writeMask = wgpu::ColorWriteMask::None, .depthStencil = &writer}, &attachment, 0x80);
+
+    auto stencil = depthStencilState(false);
+    stencil.stencilFront.compare = probe.stateEnabled ? wgpu::CompareFunction::Equal : wgpu::CompareFunction::Always;
+    stencil.stencilBack = stencil.stencilFront;
+    stencil.stencilReadMask = 0x80;
+    stencil.stencilWriteMask = 0xff;
+    drawStateRect(full, {194, 25, 55, 255}, 0, {.depthStencil = &stencil}, &attachment, 0xf0);
+    stencil.stencilFront.compare = wgpu::CompareFunction::Equal;
+    stencil.stencilBack = stencil.stencilFront;
+    stencil.stencilReadMask = 0xff;
+    drawStateRect(bottomLeft, {120, 73, 203, 255}, 0, {.depthStencil = &stencil}, &attachment, 0xb1);
+    drawStateRect(bottomRight, {73, 190, 103, 255}, 0, {.depthStencil = &stencil}, &attachment, 0x31);
 }
 
 Color loadPixel(const std::uint8_t* bytes, unsigned x, unsigned y)
@@ -256,7 +399,7 @@ void onMap(wgpu::MapAsyncStatus status, wgpu::StringView message)
         sizeof(probe.indices), probe.draws, probe.indices[0], probe.indices[1], probe.indices[2],
         probe.indices[3], probe.indices[4], probe.indices[5]);
     unsigned samples = kCenterSide * kCenterSide;
-    if (copying()) {
+    if (copying() || probe.fixture != StateFixture::None) {
         const std::array quadrants = {
             readBlock(bytes, kNearQuadrant, kNearQuadrant, kBlockSide, mismatches),
             readBlock(bytes, kFarQuadrant, kNearQuadrant, kBlockSide, mismatches),
@@ -264,7 +407,8 @@ void onMap(wgpu::MapAsyncStatus status, wgpu::StringView message)
             readBlock(bytes, kFarQuadrant, kFarQuadrant, kBlockSide, mismatches),
         };
         samples = quadrants.size() * kBlockSide * kBlockSide;
-        std::printf("\"source\":%d,\"quadrants\":[", probe.sourceId);
+        if (copying()) std::printf("\"source\":%d,", probe.sourceId);
+        std::fputs("\"quadrants\":[", stdout);
         for (std::size_t i = 0; i < quadrants.size(); i++) {
             if (i != 0) std::putchar(',');
             printColor(quadrants[i]);
@@ -273,6 +417,10 @@ void onMap(wgpu::MapAsyncStatus status, wgpu::StringView message)
     } else {
         std::fputs("\"rgba\":", stdout);
         printColor(readBlock(bytes, kCenter, kCenter, kCenterSide, mismatches));
+    }
+    if (probe.fixture == StateFixture::Depth) {
+        std::fputs(",\"depthWriteControl\":", stdout);
+        printColor(loadPixel(bytes, 4, 4));
     }
     std::printf(",\"samples\":%u,\"mismatches\":%u}\n", samples, mismatches);
     probe.readback.Unmap();
@@ -349,7 +497,9 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device device, wgpu::Strin
     probe.encoder = device.CreateCommandEncoder();
     beginPass(wgpu::LoadOp::Clear).End();
 
-    if (copying()) {
+    if (probe.fixture != StateFixture::None) {
+        renderStateFixture();
+    } else if (copying()) {
         uploadSourcePattern();
         const int source = probe.mode == Mode::AliasSource ? kCopyDestination
             : probe.mode == Mode::MissingSource ? kAbsentSource : kRegister;
@@ -412,7 +562,7 @@ std::uint32_t GetDWORDColor(const CVec4& color)
 {
     // Match the source packer's 256 scale and round-to-nearest-even before clamping.
     const auto channel = [](float value) { return static_cast<std::uint32_t>(std::clamp(std::nearbyint(value * 256), 0.0F, 255.0F)); };
-    return (channel(color.w) << 24) | (channel(color.x) << 16) | (channel(color.y) << 8) | channel(color.z);
+    return packColor({channel(color.x), channel(color.y), channel(color.z), channel(color.w)});
 }
 
 C2DQuadsRenderer::C2DQuadsRenderer(const CRenderContext& context, const CVec2& screen, int mode)
@@ -442,28 +592,10 @@ void C2DQuadsRenderer::AddRect(const CTRect<float>& rect, CTexture* texture, con
 C2DQuadsRenderer::~C2DQuadsRenderer()
 {
     if (!pending_) return;
-    probe.rect = rect_;
-    probe.packed = color_.color;
-    const auto vertex = [this](float x, float y, float u, float v) {
-        // WebGPU rasterizes integer pixel edges without the old Direct3D half-pixel bias.
-        return Vertex{2 * x / screen_.x - 1, 1 - 2 * y / screen_.y, 0, 0, u / kExtent, v / kExtent, 0, color_.color, 0};
-    };
-    probe.vertices = {vertex(rect_.x1, rect_.y1, source_.x1, source_.y1), vertex(rect_.x1, rect_.y2, source_.x1, source_.y2),
-                      vertex(rect_.x2, rect_.y2, source_.x2, source_.y2), vertex(rect_.x2, rect_.y1, source_.x2, source_.y1)};
-
-    STriangleList list;
-    MakeQuadTriList(1, &list);
-    if (list.count != 2 || list.base != 0) {
-        probe.badQuad = true;
-        return;
+    if (!assembleQuad(rect_, screen_, source_, color_.color)) return;
+    if (probe.mode != Mode::OmitDraw && probe.mode != Mode::CopyOmitDraw) {
+        drawQuad({.source = texture_, .multiply = texture_ == nullptr});
     }
-    for (int i = 0; i < list.count; i++) {
-        const auto& triangle = list.triangles[i];
-        probe.indices[i * 3] = triangle.a;
-        probe.indices[i * 3 + 1] = triangle.b;
-        probe.indices[i * 3 + 2] = triangle.c;
-    }
-    if (probe.mode != Mode::OmitDraw && probe.mode != Mode::CopyOmitDraw) drawQuad(texture_);
 }
 
 } // namespace NGfx
@@ -480,7 +612,16 @@ int main(int argc, char** argv)
     else if (mode == "copy-omit-draw") probe.mode = Mode::CopyOmitDraw;
     else if (mode == "missing-source") probe.mode = Mode::MissingSource;
     else if (mode == "alias-source") probe.mode = Mode::AliasSource;
-    else if (mode != "draw") return 1;
+    else if (mode == "depth-normal" || mode == "depth-disabled") {
+        probe.fixture = StateFixture::Depth;
+        probe.stateEnabled = mode == "depth-normal";
+    } else if (mode == "stencil-test" || mode == "stencil-disabled") {
+        probe.fixture = StateFixture::Stencil;
+        probe.stateEnabled = mode == "stencil-test";
+    } else if (mode == "rgb-mask" || mode == "rgba-mask") {
+        probe.fixture = StateFixture::ColorMask;
+        probe.stateEnabled = mode == "rgb-mask";
+    } else if (mode != "draw") return 1;
 
     instance.RequestAdapter(nullptr, kCallback, onAdapter);
 }

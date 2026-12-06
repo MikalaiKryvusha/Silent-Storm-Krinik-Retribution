@@ -16,7 +16,7 @@
 
 Владелец задал порядок работы по полному ТЗ переноса существующего кода в браузер. `MASTER_PLAN.md`
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
-В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU. Текущая работа — [план 24, проверки глубины и stencil](plans/24_epic14_3_ngfx_depth_stencil.md).
+В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. Текущая работа — [план 17, нативная контрольная сцена](plans/17_epic16_1_reference_scene.md).
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
 
 Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32 и Chromium с CRC32 `5506aeb4`.
@@ -33,6 +33,8 @@ Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32
 
 Исходный `CopyRegister` скопировал авторскую текстуру из регистра 1 в регистр 2. Прямое чтение подтвердило ориентацию четырёх квадрантов и сохранение RGBA, включая ненулевой RGB при альфа 0. [Отчёт](testcases/reports/2026-12-06_ngfx_register_copy.md)
 
+Проверки EmdawnWebGPU прошли 30 из 30 сценариев. `LessEqual` пропускает равную глубину и сохраняет ближний цвет, stencil использует маску и сохраняет значение при успехе и отказе, RGB-маска оставляет альфу назначения. [Отчёт](testcases/reports/2026-12-06_ngfx_render_states.md)
+
 Reconstruction `37357c5` собран в Win32. С подготовленными шрифтами и текстурами отрисовал `INTERMISSION`
 и завершился по `quit`. Обычное меню с доступными данными падает. Нативно прогнали отдельно установленную
 версию «Часовых — Redesigned». [Отчёт запуска](testcases/reports/2026-12-06_native_source_baseline.md)
@@ -44,8 +46,8 @@ Krinik собирает собственную оболочку и адапте�
 |---|---|---|
 | 0 — Контрольная база | Ревизии и карта закреплены | [20](plans/20_DONE_epic10_2_compare_controls.md) |
 | 1–2 — PAL и WASM | Проверены FileIO и Lua | [13](plans/13_DONE_epic12_1_first_pal_module.md) · [21](plans/21_DONE_epic12_2_wasm_bringup.md) |
-| 3 — NGfx-WebGPU | Модуляция и копирование проверены, открыты глубина и stencil | [22](plans/22_DONE_epic14_2_ngfx_modulate_probe.md) · [23](plans/23_DONE_epic14_3_ngfx_register_copy.md) · [24](plans/24_epic14_3_ngfx_depth_stencil.md) |
-| 4–5 — Срез и Reconstruction | После первого кадра NGfx | [17](plans/17_epic16_1_reference_scene.md) |
+| 3 — NGfx-WebGPU | Первый набор вызовов и состояний проверен | [22](plans/22_DONE_epic14_2_ngfx_modulate_probe.md) · [23](plans/23_DONE_epic14_3_ngfx_register_copy.md) · [24](plans/24_DONE_epic14_3_ngfx_depth_stencil.md) |
+| 4–5 — Срез и Reconstruction | Открыли проверку нативной контрольной сцены | [17](plans/17_epic16_1_reference_scene.md) |
 | 6–7 — Ресурсы и платформы | После принятого среза | [19](plans/19_epic18_1_resources_baseline.md) |
 
 ---
@@ -59,7 +61,8 @@ Krinik собирает собственную оболочку и адапте�
 - [x] [Фаза 3: проследить вызов NGfx и описать контроль геометрии](plans/15_DONE_epic14_1_ngfx_contract.md)
 - [x] [Фаза 3: выполнить `NGfx::ModulateRegister` через EmdawnWebGPU](plans/22_DONE_epic14_2_ngfx_modulate_probe.md)
 - [x] [Фаза 3: проверить `NGfx::CopyRegister` на авторской текстуре](plans/23_DONE_epic14_3_ngfx_register_copy.md)
-- [ ] [Фаза 3: проверить первичные режимы глубины, stencil и RGB-маски](plans/24_epic14_3_ngfx_depth_stencil.md)
+- [x] [Фаза 3: проверить первичные режимы глубины, stencil и RGB-маски](plans/24_DONE_epic14_3_ngfx_depth_stencil.md)
+- [ ] [Фаза 4: проверить доступный нативный сценарий для контрольной сцены](plans/17_epic16_1_reference_scene.md)
 - [ ] Эпик 03: [инвентаризация координат и сравнение раскладок](plans/04_epic03_1_coordinate_inventory.md)
 - [ ] `.clang-tidy` / `.clang-format` и команда `npm run lint` для проверяемых адаптеров
 
@@ -84,7 +87,7 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Открыть [план 24](plans/24_epic14_3_ngfx_depth_stencil.md). Повторить `node tools/test-ngfx-wasm.mjs` и сверить исходные режимы глубины, stencil и маски записи с проверкой на авторской геометрии.
+3. Открыть [план 17](plans/17_epic16_1_reference_scene.md) и проверить нативные точки входа, данные и пригодность контрольного кадра для сценария с камерой и действием. Графический эталон повторяется через `node tools/test-ngfx-wasm.mjs`.
 4. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1 и 2. Существующая проверка сохраняется как стенд для адаптеров.
 
@@ -95,6 +98,8 @@ KNOWLEDGE: FileIO читает через stdio из виртуальной фа
 KNOWLEDGE: браузерный раннер ждёт завершения GPU-операции после `main`. Проверка читает пиксели после `MapAsync` и отдельно ловит ошибки устройства вне draw scope. [Контракт NGfx](researches/11_ngfx_quad_contract.md) · [Отчёт](testcases/reports/2026-12-06_ngfx_wasm.md)
 
 KNOWLEDGE: `CopyRegister` выбирает `QRM_NOCOLOR` и сохраняет все четыре канала. Тест использует разные RGBA-квадранты и чтение буфера до композитинга. [Контракт](researches/11_ngfx_quad_contract.md#register-copy-seam) · [Отчёт](testcases/reports/2026-12-06_ngfx_register_copy.md)
+
+KNOWLEDGE: второй проход stencil может скрыть сбой первого. В стенде они читаются по отдельным квадрантам, а отключение записи глубины измеряется поздней проверкой. [Матрица состояний](researches/12_ngfx_render_states.md)
 
 KNOWLEDGE: в Chromium на Windows команда колеса Playwright и полученный страницей DOM deltaY могут
 различаться. Проверка сравнивает ядро с доставленным событием. Команда и наблюдения — в
