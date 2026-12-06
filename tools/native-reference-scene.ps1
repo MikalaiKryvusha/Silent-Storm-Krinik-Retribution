@@ -1,4 +1,8 @@
-param([switch]$CaptureInput)
+[CmdletBinding(DefaultParameterSetName='Launch')]
+param(
+    [Parameter(ParameterSetName='Keyboard')][switch]$CaptureInput,
+    [Parameter(ParameterSetName='SavedState')][switch]$SaveTrace
+)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -102,13 +106,16 @@ try {
     } while (!$size -and !$game.HasExited -and $timer.Elapsed.TotalSeconds -lt 12)
     if (!$size) { throw 'Mission snapshot missing' }
     Write-Output ("Mission snapshot {0} bytes" -f $size)
+    function Send-HarnessCommand([string]$text) {
+        [IO.File]::WriteAllText("$command.tmp", $text)
+        [IO.File]::Move("$command.tmp", $command)
+    }
     # Query the mission's Lua state. Each label is unique within this fresh run.
     function Read-MissionState($label) {
         $prefix = "KR_${label}_"
         $query = 'local g=PlayerGetUnits(0); out("PARTY ",GroupGetSize(g)); local u=GroupGetUnit(g,0); if IsValid(u) then out("ACTOR ",UnitGetName(u)); out("POS ",GetPos(u)) end; out("TURN ",GetTurn())'
         $query = $query.Replace('out("', ('out("' + $prefix))
-        [IO.File]::WriteAllText("$command.tmp", ('console @' + $query))
-        [IO.File]::Move("$command.tmp", $command)
+        Send-HarnessCommand ('console @' + $query)
         $wait = [Diagnostics.Stopwatch]::StartNew()
         do {
             Start-Sleep -Milliseconds 100
@@ -126,6 +133,62 @@ try {
         }
     }
     $states = @(Read-MissionState 'before')
+    if ($SaveTrace) {
+        $consoleLog = Join-Path $run '_console.log'
+        function Wait-ForLine([string]$pattern) {
+            $wait = [Diagnostics.Stopwatch]::StartNew()
+            do {
+                if ((Get-Content -Raw -LiteralPath $consoleLog) -match $pattern) { return }
+                if ($game.HasExited) { throw "Game exited while waiting for $pattern" }
+                Start-Sleep -Milliseconds 100
+            } while ($wait.Elapsed.TotalSeconds -lt 15)
+            throw "Timed out waiting for $pattern"
+        }
+        function Save-TraceSlot([string]$label) {
+            $slot = "kr_$label"
+            $file = "save/default/$slot/game.sav"
+            $path = Join-Path $run $file
+            if (Test-Path -LiteralPath $path) { throw "Slot already exists: $file" }
+            Send-HarnessCommand "console save $slot"
+            # CICSave emits 'Game saved...' only after serialization and file close.
+            # Match after this unique slot's announcement, never a previous save.
+            Wait-ForLine ("(?ms)^saving slot " + $slot + "\.\.\.\r?$.*?Game saved\.\.\.")
+            $result = & python (Join-Path $PSScriptRoot 'read-native-camera.py') $path
+            if ($LASTEXITCODE -ne 0) { throw "Invalid saved camera in $file" }
+            [pscustomobject]@{
+                step = $label
+                file = $file
+                sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+                camera = ($result | ConvertFrom-Json).activePlayerCamera
+            }
+        }
+        $samples = @(Save-TraceSlot 'before')
+        $samples += Save-TraceSlot 'idle'
+        # CameraSet waits for the UI action. WaitForUnit yields until the pose action ends.
+        $script = 'CameraSet(GetCamera(26)); out("KR_CAMERA_DONE"); local u=GroupGetUnit(PlayerGetUnits(0),0); UnitSetPose(u,POSE_CROUCH); WaitForUnit(u); out("KR_POSE_DONE")'
+        Send-HarnessCommand ('console @' + $script)
+        Wait-ForLine '(?m)^KR_CAMERA_DONE\r?$'
+        Wait-ForLine '(?m)^KR_POSE_DONE\r?$'
+        $samples += Save-TraceSlot 'script'
+        $states += Read-MissionState 'script'
+        $tracePath = Join-Path $run 'saved-state.json'
+        ConvertTo-Json -InputObject $samples -Depth 6 | Set-Content -LiteralPath $tracePath -Encoding utf8
+        $before = $samples[0].camera
+        $idle = $samples[1].camera
+        $after = $samples[2].camera
+        foreach ($component in 'rod','pitch','yaw','roll','fov') {
+            if ($before.$component -ne $idle.$component) { throw "Idle camera changed $component" }
+        }
+        for ($i = 0; $i -lt 3; $i++) {
+            if ($before.anchor[$i] -ne $idle.anchor[$i]) { throw "Idle anchor changed on axis $i" }
+        }
+        if ([Math]::Abs($after.rod - $idle.rod) -lt 1 -or
+            [Math]::Abs($after.pitch - $idle.pitch) -lt 0.1 -or
+            [Math]::Abs($after.anchor[2] - $idle.anchor[2]) -lt 0.1) {
+            throw "Scripted camera transition missing; see $tracePath"
+        }
+        Write-Output "Saved camera trace $tracePath"
+    }
     if ($CaptureInput) {
         Save-Frame 'before'
         # Right arrow strafes the camera. C selects the crouching pose in cfg/input.cfg.
