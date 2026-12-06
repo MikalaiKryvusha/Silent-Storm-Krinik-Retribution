@@ -1,0 +1,148 @@
+<!doctype html>
+<!-- Authored layout measurement fixture. [TESTED: 2026-12-06 · geometry, raster and input · testcases/reports/2026-12-06_virtual_layout_comparison.md] -->
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сравнение раскладок</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #10191e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; }
+  .stage { position: absolute; width: 100vw; height: 100vh; transform-origin: top left; overflow: hidden; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .controls {
+    position: relative; display: flex; flex-direction: column; justify-content: space-between;
+    height: 100%; padding: 16px; pointer-events: none;
+  }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  button, output {
+    border: 1px solid #57727b; border-radius: 6px; min-height: 48px; padding: 0 16px;
+    display: inline-flex; align-items: center; background: #192b32; color: #eef5f5; font: 600 15px system-ui, sans-serif;
+  }
+  button { height: 48px; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible { outline: 2px solid #dfece7; outline-offset: 3px; }
+  button:active { background: #35535a; }
+  #confirm { background: #a7d6bb; border-color: #a7d6bb; color: #1a2e25; }
+</style>
+<body>
+  <main class="stage">
+    <canvas aria-hidden="true"></canvas>
+    <div class="controls">
+      <div class="bar">
+        <button id="open" type="button">Меню</button>
+        <button id="focus" type="button">Фокус</button>
+      </div>
+      <div class="bar">
+        <output id="status" aria-live="polite">Готово</output>
+        <button id="confirm" type="button">Подтвердить</button>
+      </div>
+    </div>
+  </main>
+<script>
+  const stage = document.querySelector('.stage');
+  const canvas = stage.querySelector('canvas');
+  const status = document.querySelector('#status');
+  const buttons = [...stage.querySelectorAll('button')];
+  const fixed = new URLSearchParams(location.search).get('mode') === 'fixed';
+  const reference = { width: 960, height: 540 };
+  const actions = [];
+  let rasterScale = 1;
+  let rasterDpr = 0;
+
+  function drawRaster() {
+    const displayed = stage.getBoundingClientRect();
+    const width = stage.clientWidth;
+    const height = stage.clientHeight;
+    rasterDpr = devicePixelRatio;
+    canvas.width = Math.max(1, Math.round(displayed.width * rasterDpr * rasterScale));
+    canvas.height = Math.max(1, Math.round(displayed.height * rasterDpr * rasterScale));
+
+    // Canvas density can change independently of the layout and the grid's logical spacing.
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    ctx.fillStyle = '#1b3135';
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = '#304a4c';
+    ctx.beginPath();
+    const step = 32;
+    for (let x = width / 2 % step; x < width; x += step) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+    }
+    for (let y = height / 2 % step; y < height; y += step) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#a7d6bb';
+    ctx.fillRect(width / 2 - 3, height / 2 - 3, 6, 6);
+  }
+
+  function applyLayout() {
+    if (fixed) {
+      const scale = Math.min(innerWidth / reference.width, innerHeight / reference.height);
+      Object.assign(stage.style, {
+        width: `${reference.width}px`, height: `${reference.height}px`, transform: `scale(${scale})`,
+        left: `${(innerWidth - reference.width * scale) / 2}px`, top: `${(innerHeight - reference.height * scale) / 2}px`,
+      });
+    }
+    drawRaster();
+  }
+
+  function watchDensity() {
+    // Sample density on frame updates as the existing WebGPU stand does.
+    if (devicePixelRatio !== rasterDpr) drawRaster();
+    requestAnimationFrame(watchDensity);
+  }
+
+  function box(element) {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y, width, height };
+  }
+
+  function read() {
+    const controls = Object.fromEntries([...buttons, status].map(element => [element.id, box(element)]));
+    const frame = box(stage);
+    const tolerance = 0.0001;
+    const clipped = Object.values(controls).some(control => control.x < Math.max(0, frame.x) - tolerance ||
+      control.y < Math.max(0, frame.y) - tolerance || control.x + control.width > Math.min(innerWidth, frame.x + frame.width) + tolerance ||
+      control.y + control.height > Math.min(innerHeight, frame.y + frame.height) + tolerance);
+    const overlaps = [];
+    const entries = Object.entries(controls);
+    for (const [index, [name, a]] of entries.entries()) {
+      for (const [other, b] of entries.slice(index + 1)) {
+        if (a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height) {
+          overlaps.push([name, other]);
+        }
+      }
+    }
+    return { viewport: [innerWidth, innerHeight], dpr: devicePixelRatio, raster: [canvas.width, canvas.height],
+      stage: frame, controls, actions: [...actions], clipped, overlaps };
+  }
+
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      actions.push(button.id);
+      status.value = `Выбрано: ${button.textContent}`;
+    });
+  }
+
+  addEventListener('resize', applyLayout);
+  applyLayout();
+  requestAnimationFrame(watchDensity);
+  window.layoutFixture = {
+    read,
+    setRasterScale(scale) {
+      rasterScale = scale;
+      drawRaster();
+      return read();
+    },
+    resetActions() {
+      actions.length = 0;
+      status.value = 'Готово';
+      document.activeElement?.blur();
+    },
+  };
+</script>
+</body>
+</html>

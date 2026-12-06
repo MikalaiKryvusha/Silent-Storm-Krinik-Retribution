@@ -58,7 +58,7 @@
 >      etalon-from-dirty-tree, shell-lied, escaping-layer, twins-missed,
 >      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued,
 >      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing,
->      pass-overwritten-before-readback -->
+>      pass-overwritten-before-readback, density-change-without-css-resize -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -80,6 +80,7 @@
 > | `asynchronous-probe-completion` | a browser probe reads output before the asynchronous native operation has finished |
 > | `alpha-transfer-masked-by-compositing` | a composited screenshot hides a change in raw texture alpha or transparent RGB |
 > | `pass-overwritten-before-readback` | a later pass hides a fault in an earlier GPU state before the test samples it |
+> | `density-change-without-css-resize` | a backing buffer keeps its old density when viewport CSS bounds stay fixed |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -88,6 +89,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0017 · 2026-12-06 · ❌→✅ · #browser #dpr #layout
+class: density-change-without-css-resize
+**Lesson:** A fresh browser page at each DPR can miss stale backing pixels on a live density change. Change DPR in the active page and verify that backing dimensions change while CSS bounds stay fixed.
+**Repro:** `node tools/test-virtual-layout.mjs` measures the active viewport while changing DPR to 1.25 and 2, then compares it against independent raster reductions.
+**Trigger:** Changing canvas sizing, DPR observation or UI scale for both initial load and resizing.
+**Not for:** Claims about physical touch hardware or an accepted product layout.
+mechanized: tools/test-virtual-layout.mjs
 
 ### EXP-0016 · 2026-12-06 · ❌→✅ · #ngfx #webgpu #stencil
 class: pass-overwritten-before-readback

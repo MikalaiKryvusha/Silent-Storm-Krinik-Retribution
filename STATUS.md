@@ -16,7 +16,7 @@
 
 Владелец задал порядок работы по полному ТЗ переноса существующего кода в браузер. `MASTER_PLAN.md`
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
-В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. Для фазы 4 открыта нативная контрольная сцена. Пока доступен кадровый контроль `INTERMISSION`. Текущая автономная задача — [план 04, сравнение раскладок интерфейса](plans/04_epic03_1_coordinate_inventory.md).
+В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. Для фазы 4 доступен кадровый контроль `INTERMISSION`, а сценарий загрузки сцены открыт. Текущая автономная задача — [план 25, линтер C++-адаптеров](plans/25_cpp_adapter_lint.md).
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
 
 Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32 и Chromium с CRC32 `5506aeb4`.
@@ -42,6 +42,8 @@ Reconstruction `37357c5` собран в Win32. С подготовленным�
 Krinik собирает собственную оболочку и адаптеры вокруг выбранных технических частей движка. Заимствования
 закрепляем ревизиями и проверками. Виртуальные координаты остаются сквозной задачей. [Правило R3](HOUSE_RULES.md#r3-выбирай-отдельные-технические-решения-для-нашего-проекта) · [Эпик 03](plans/03_EPIC_virtual_ui_pixels.md)
 
+Сравнение раскладок подтвердило независимость CSS-геометрии от DPR и разрешения буфера. В портрете фиксированный вариант сжал кнопку до 19,5 CSS px, адаптивный сохранил 48 CSS px. Chromium перенаправил касания сразу за краем кнопки на неё. Эти наблюдения остаются входом для выбора раскладки и обработки нажатий. [Сравнение](testcases/reports/2026-12-06_virtual_layout_comparison.md)
+
 | Фаза ТЗ | Состояние | План |
 |---|---|---|
 | 0 — Контрольная база | Ревизии и карта закреплены | [20](plans/20_DONE_epic10_2_compare_controls.md) |
@@ -62,8 +64,8 @@ Krinik собирает собственную оболочку и адапте�
 - [x] [Фаза 3: выполнить `NGfx::ModulateRegister` через EmdawnWebGPU](plans/22_DONE_epic14_2_ngfx_modulate_probe.md)
 - [x] [Фаза 3: проверить `NGfx::CopyRegister` на авторской текстуре](plans/23_DONE_epic14_3_ngfx_register_copy.md)
 - [x] [Фаза 3: проверить первичные режимы глубины, stencil и RGB-маски](plans/24_DONE_epic14_3_ngfx_depth_stencil.md)
-- [ ] Эпик 03: [инвентаризация координат и сравнение раскладок](plans/04_epic03_1_coordinate_inventory.md)
-- [ ] `.clang-tidy` / `.clang-format` и команда `npm run lint` для проверяемых адаптеров
+- [x] Эпик 03: [инвентаризация координат и сравнение раскладок](plans/04_DONE_epic03_1_coordinate_inventory.md)
+- [ ] [`.clang-tidy` / `.clang-format` и `npm run lint` для проверяемых адаптеров](plans/25_cpp_adapter_lint.md)
 
 ---
 
@@ -86,7 +88,7 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Продолжить [план 04](plans/04_epic03_1_coordinate_inventory.md). Вернуться к [плану 17](plans/17_epic16_1_reference_scene.md) при появлении совместимой нативной сцены. Графический эталон повторяется через `node tools/test-ngfx-wasm.mjs`.
+3. Продолжить [план 25](plans/25_cpp_adapter_lint.md). Вернуться к [плану 17](plans/17_epic16_1_reference_scene.md) при появлении совместимой нативной сцены. Сравнение интерфейса повторяется через `node tools/test-virtual-layout.mjs`.
 4. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1 и 2. Существующая проверка сохраняется как стенд для адаптеров.
 

@@ -50,6 +50,10 @@
         "files": ["^port/ngfx-probe/.*\\.(?:cpp|h)$", "^tools/test-ngfx-wasm\\.mjs$"],
         "runs": ["^\\s*node\\s+(?:\\./)?tools/test-ngfx-wasm\\.mjs\\s*$"]
       },
+      "layout-comparison": {
+        "files": ["^design/layout-comparison/.*\\.html$", "^tools/test-virtual-layout\\.mjs$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-virtual-layout\\.mjs\\s*$"]
+      },
       "doctor-mcp": {
         "files": ["^tools/(?:doctor|mcp-probe)\\.mjs$", "^tests/doctor_mcp\\.mjs$"],
         "runs": ["^\\s*npm\\s+run\\s+doctor\\s*$", "^\\s*node\\s+--test\\s+(?:\\./)?tests/doctor_mcp\\.mjs\\s*$"]

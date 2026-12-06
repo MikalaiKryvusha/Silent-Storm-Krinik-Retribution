@@ -51,6 +51,7 @@ Krinik-Retribution/
 | `port/ngfx-probe/`, `tools/test-ngfx-wasm.mjs` | first staged NGfx caller exercised through EmdawnWebGPU | Reconstruction `Main/GfxUtils`, authored solid-quad adapter, headed Chromium |
 | `.kimi-code/mcp.json` | four Kimi MCP servers | KUIPS, REA, Context7, Serena; requires a trusted workspace |
 | `design/flow-map/` | KUIPS manifest of screens and transitions | KUIPS 1.3.1 |
+| `design/layout-comparison/`, `tools/test-virtual-layout.mjs` | authored fixed and responsive UI comparison with bounds and input measurements | headless Chromium and Canvas 2D fixture |
 | `AUTHOR_STYLOMETRY.md` | owner's voice portrait (public snapshot) — git-ignored | copied from sibling projects |
 
 ## Cross-references & dependency rules

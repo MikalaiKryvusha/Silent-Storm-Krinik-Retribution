@@ -1,6 +1,6 @@
 # Research 04 — Virtual UI pixels and render resolution
 
-> **Created:** 2026-12-06 · **Parent:** `MASTER_PLAN.md` · **Status:** Initial research recorded 2026-12-06 00:14 +03:00 · **Outbound:** `plans/03_EPIC_virtual_ui_pixels.md`
+> **Created:** 2026-12-06 · **Parent:** `MASTER_PLAN.md` · **Status:** Layout comparison verified 2026-12-06 03:33 +03:00 · **Outbound:** `plans/03_EPIC_virtual_ui_pixels.md`
 
 ## Owner requirement
 
@@ -30,3 +30,23 @@ This gives an implementation boundary to `GOAL.md`'s existing resolution, aspect
 - Track game coordinates, virtual UI coordinates, CSS viewport coordinates and raster sizes by their separate units. Draw and hit-test a control through the same transform and its inverse. Avoid applying DPR twice or using raster dimensions for layout.
 - Treat DPR, selected scene render resolution and available UI area as separate test axes. At fixed viewport and UI scale, changing raster resolution should preserve geometry and input. When viewport aspect changes, apply a layout policy while retaining a uniform scale for text, icons and target shapes.
 - Compare a reference UI with anchors and a responsive layout on wide and portrait fixtures before setting an application-wide policy. Keep chosen reference dimensions and portrait behavior open until the comparison is visible. Inspect existing virtual-coordinate call sites before choosing migration work.
+
+## Resize, draw and reverse-input inventory
+
+| Boundary | Unit and owner | Conversion or reverse path |
+|---|---|---|
+| `web/index.html:9–25` | CSS box from HTML/CSS | Canvas fills its viewport. The DOM HUD uses CSS lengths and safe-area insets. |
+| `platform/web/main.cpp:52–56,100–121,124–147` | CSS dimensions at the WebGPU adapter, physical raster at the surface | Read the CSS canvas size, feed rounded width/height to `kr::setViewport`, and set the backing extent to `round(css × DPR)`. The viewport and backing extent are read again in the browser loop. |
+| `platform/web/main.cpp:150–200`, `core/kr_core.cpp:15–25` | Canvas-relative CSS input | Emscripten mouse/touch `targetX` and `targetY` are used without multiplying by DPR. Core clamps them to rounded CSS bounds. The single-touch tap compares its saved CSS viewport against the release viewport. |
+| `platform/web/grid_renderer.cpp:69–95,160–192` | Cell coordinates and CSS projection | Rendering and hit testing use the same grid projection in CSS units. Emission normalizes the drawn positions to clip coordinates. Hit testing resolves projected geometry back to a map cell. |
+| Reconstruction `Main/Cursor.cpp:157–179`, `Main/UIInterface.cpp:521–546,604–618` | Desktop pixels, client pixels and integer 1024×768 virtual root | Win32 maps desktop position to client bounds. UI input computes `int(x / viewW × 1024)` and `int(y / viewH × 768)` before the click and hover tests. |
+| Reconstruction `Main/UIWindow.cpp:191–255,259–273` | Virtual-local, virtual-root and fractional raster | Layout-to-root translation walks the parents and applies clipping. `CWindow::ScreenToClient` subtracts the virtual window origin. `VirtualToScreen` multiplies each axis by its own viewport-to-reference ratio. |
+| Reconstruction `Main/iCommonUI.cpp:728–790` | Virtual portrait bounds and raster viewport | The unobscured virtual origin determines placement. Parent clipping defines the normalized viewport used for the 3D draw. |
+
+The native entries above are observations of the pinned source. The headed browser regression supplies live evidence for CSS canvas sizing and browser pointer handling. The Emscripten implementation in the installed SDK takes DOM client coordinates minus the target rectangle origin (`src/lib/libhtml5.js:498–500,1753–1754`). This is one layer earlier than the Krinik hit-test projection.
+
+## Authored comparison
+
+`node tools/test-virtual-layout.mjs` measures the same controls in a fitted 960×540 reference and a CSS-anchored layout. At 1260×540 the fitted layout leaves 150 CSS pixels on each side. At 390×844 the fixed frame is 390×219.375 and the confirm target is 19.5 CSS pixels high. Anchors use the full viewport and keep the target at 48 CSS pixels. Both have measured unobstructed control bounds in the three views. Changing backing scale or browser DPR preserves the control bounds.
+
+Headless Chromium sometimes adjusts a touch aimed immediately outside the visible button to that nearby target, while the tested mouse coordinate remains outside. The comparison records near-edge touches separately from empty-area misses. Phase 2 needs to decide how the product maps and verifies input near edges. The fixture samples `devicePixelRatio` before each frame's resize check and reallocates the backing buffer only when density or an explicit scale changes. [Comparison report](../testcases/reports/2026-12-06_virtual_layout_comparison.md)
