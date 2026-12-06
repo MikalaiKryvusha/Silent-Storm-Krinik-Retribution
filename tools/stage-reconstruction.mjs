@@ -27,6 +27,8 @@ const sourceSuites = {
   fileio: fileioSources,
   lua: luaSources,
   ngfx: ['Main/GfxUtils.cpp', 'Main/GfxUtils.h'],
+  terrain: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Main/GPixelFormat.h',
+    'Main/mmpFormat.h', 'Main/SWTexture.cpp', 'Misc/2Darray.h', 'Misc/Basic2.h'],
 };
 const ngfxAdaptations = [
   { adapter: 'port/ngfx-probe/ngfx-contract.h', behavior: 'Authored bindings for solid and sampled offscreen registers' },
@@ -128,6 +130,25 @@ function transform(name, original) {
       const limit = retain('NGfx::N_MAX_RECTANGLES', /^const int N_MAX_RECTANGLES = 16000;\n/gm);
       text = `#pragma once\nnamespace NGfx {\n${limit}}\n`;
       rules.push('retain-quad-index-limit');
+      break;
+    }
+    case 'Main/GPixelFormat.h': {
+      const format = retain('NGfx::EPixelFormat', /^enum EPixelFormat\n\{[\s\S]*?^\};\n/gm);
+      const pixel = retain('NGfx::SPixel8888', /^struct SPixel8888\n\{[\s\S]*?^\};\n/gm);
+      text = `#pragma once\nnamespace NGfx {\n${format}${pixel}}\n`;
+      rules.push('retain-texture-format-and-bgra-pixel');
+      break;
+    }
+    case 'Misc/2Darray.h': {
+      const array = retain('CBoundCheck and CArray2D', /^template < class T > *\nstruct CBoundCheck[\s\S]*?^class CArray2D\n\{[\s\S]*?^\};\n/gm);
+      text = `#pragma once\n${array}`;
+      rules.push('retain-two-dimensional-image-storage');
+      break;
+    }
+    case 'Main/SWTexture.cpp': {
+      const loader = retain('NGScene::LoadTextureData', /^template <class TPixel>\nvoid LoadTextureData\([^\n]*\n\{[\s\S]*?^\}\n/gm);
+      text = `#include "terrain-storage.h"\nnamespace KrTerrainStage {\n${loader}template void LoadTextureData<NGfx::SPixel8888>(CSWTextureData*, int, int, int, CDataStream*);\n}\n`;
+      rules.push('retain-mmp-mip-row-reader');
       break;
     }
     case 'Main/GfxUtils.cpp': {

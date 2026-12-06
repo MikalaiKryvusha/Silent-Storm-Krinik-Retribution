@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.24)
+project(KrinikTerrainTexture LANGUAGES CXX)
+
+if(NOT IS_DIRECTORY "${KR_TERRAIN_SOURCE}")
+  message(FATAL_ERROR "Prepare the pinned terrain sources with stageReconstruction('terrain', ...)")
+endif()
+add_library(kr_terrain_texture STATIC terrain-texture.cpp
+  "${KR_TERRAIN_SOURCE}/Main/SWTexture.cpp" "${KR_TERRAIN_SOURCE}/FileIO/Streams.cpp")
+target_include_directories(kr_terrain_texture PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
+  PRIVATE "${KR_TERRAIN_SOURCE}" "${CMAKE_CURRENT_SOURCE_DIR}/../fileio-probe")
+target_compile_features(kr_terrain_texture PUBLIC cxx_std_14)
+if(MSVC)
+  target_compile_definitions(kr_terrain_texture PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
+if(EMSCRIPTEN)
+  target_compile_options(kr_terrain_texture PRIVATE -fexceptions)
+  target_link_options(kr_terrain_texture INTERFACE -fexceptions)
+endif()
+
+if(PROJECT_IS_TOP_LEVEL)
+  add_executable(kr_terrain_probe probe.cpp)
+  target_link_libraries(kr_terrain_probe PRIVATE kr_terrain_texture)
+  if(EMSCRIPTEN)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../wasm-probe.cmake")
+    kr_enable_browser_probe(kr_terrain_probe)
+  endif()
+endif()
