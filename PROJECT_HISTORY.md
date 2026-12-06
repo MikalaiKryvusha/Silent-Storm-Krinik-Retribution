@@ -27,6 +27,34 @@
 
 ## Entries (newest first)
 
+### 2026-12-06 04:04 +03:00 — FileIO, Lua, NGfx и браузерные проверки
+
+`[OWNER]` 2026-12-06 02:04 +03:00 · текущий чат · «в этом чате работай автономно до переполнения контекста».
+Автономный пул доведён до проверенного состояния на рубеже 80% окна. Эстафета продолжает работу с входами нативной сцены и выбором раскладки. [Руководство хуков](.kaif/hooks/README.md#codex-installation-and-update)
+
+Исходный `ModulateRegister` дал тот же `[64,90,28,255]`, что авторский эталон: все 64 центральных пикселя при DPR 1 и 2. Отдельно проверены пропуск draw, отсутствующие буфер и регистр, а также ошибка вне области валидации. [Исходный вызов](testcases/reports/2026-12-06_ngfx_wasm.md) · [Эталон](testcases/reports/2026-12-06_ngfx_reference.md)
+
+Исходный `CopyRegister` скопировал авторскую текстуру из регистра 1 в регистр 2. Прямое чтение подтвердило ориентацию четырёх квадрантов и сохранение RGBA, включая ненулевой RGB при альфа 0. [Отчёт](testcases/reports/2026-12-06_ngfx_register_copy.md)
+
+Проверки EmdawnWebGPU прошли 30 из 30 сценариев. `LessEqual` пропускает равную глубину и сохраняет ближний цвет, stencil использует маску и сохраняет значение при успехе и отказе, RGB-маска оставляет альфу назначения. [Отчёт](testcases/reports/2026-12-06_ngfx_render_states.md)
+
+Закрытые пункты автономного пула
+
+- [x] [Фаза 0: закрепить ревизии и контрольные среды](plans/11_DONE_epic10_1_pin_sources.md)
+- [x] [Фаза 0: записать контрольные сборки и карту совместимости](plans/20_DONE_epic10_2_compare_controls.md)
+- [x] [Фаза 1: staging и первый существующий модуль за PAL](plans/13_DONE_epic12_1_first_pal_module.md)
+- [x] [Фаза 2: FileIO и Lua 4.0 в Chromium](plans/21_DONE_epic12_2_wasm_bringup.md)
+- [x] [Фаза 3: проследить вызов NGfx и описать контроль геометрии](plans/15_DONE_epic14_1_ngfx_contract.md)
+- [x] [Фаза 3: выполнить `NGfx::ModulateRegister` через EmdawnWebGPU](plans/22_DONE_epic14_2_ngfx_modulate_probe.md)
+- [x] [Фаза 3: проверить `NGfx::CopyRegister` на авторской текстуре](plans/23_DONE_epic14_3_ngfx_register_copy.md)
+- [x] [Фаза 3: проверить первичные режимы глубины, stencil и RGB-маски](plans/24_DONE_epic14_3_ngfx_depth_stencil.md)
+- [x] Эпик 03: [инвентаризация координат и сравнение раскладок](plans/04_DONE_epic03_1_coordinate_inventory.md)
+- [x] [`.clang-tidy` / `.clang-format` и `npm run lint` для проверяемых адаптеров](plans/25_DONE_cpp_adapter_lint.md)
+- [x] [Проверить недоступную графику и дробный DPR на основном стенде](plans/26_DONE_browser_capability_and_fractional_dpr.md)
+- [x] [Проверить недоступную графику в отдельной пробе NGfx](plans/27_DONE_webgpu_preflight_for_ngfx_probe.md)
+
+Подтверждённый кодовый коммит `ef0165d`. [Результаты WASM](testcases/reports/2026-12-06_port_wasm.md) · [Виртуальные раскладки](testcases/reports/2026-12-06_virtual_layout_comparison.md) · [Проверка C++](testcases/reports/2026-12-06_cpp_adapter_lint.md) · [Доступность WebGPU](testcases/reports/2026-12-06_webgpu_preflight.md)
+
 ### 2026-12-06 — ТЗ переноса, нативная база и первый upstream-код в браузере
 
 Текущий чат работает автономно до штатного порога контекста по распоряжению владельца в 01:07 +03:00.

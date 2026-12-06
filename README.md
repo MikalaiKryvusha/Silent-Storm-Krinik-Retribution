@@ -26,9 +26,10 @@ the primary target, with Android as an additional platform. [Master plan](MASTER
 
 ### Current state
 
-The verification harness builds for Win32 and WebAssembly and checks WebGPU and input at DPR 1 and 2.
-The first pinned upstream component, zlib 1.1.3 from Reconstruction, gives matching output in Win32 and
-Chromium. Work now focuses on the FileIO boundary before the engine and Lua bring-up. [Status](STATUS.md) · [Codec report](testcases/reports/2026-12-06_port_codec.md)
+The browser harness checks WebGPU startup and input at DPR 1, 1.25, and 2. Win32 and Chromium agree on the
+SHA-256 of FileIO record 67 and the Lua 4.0 script results for the authored fixtures.
+The staged `ModulateRegister` and `CopyRegister` calls run through EmdawnWebGPU. Native scene verification
+awaits compatible test data. [Status](STATUS.md) · [WASM results](testcases/reports/2026-12-06_port_wasm.md) · [NGfx results](testcases/reports/2026-12-06_ngfx_render_states.md)
 
 ### Build and run
 
@@ -54,9 +55,11 @@ Run the browser verification in Git Bash:
 KR_BROWSER_HEADED=1 npm run test:browser
 ```
 
-The headed run is used on Windows when headless Chromium cannot provide a WebGPU adapter. It checks the
-console, pointer, wheel and pinch input and writes screenshots under `build/`. With the pinned Reconstruction
-checkout in place, run `node tools/test-port-codec.mjs` to compare the upstream codec in Win32 and Chromium.
+Use the headed run on Windows when headless Chromium cannot provide a WebGPU adapter. It checks startup,
+mouse and wheel input, and browser-emulated touches and pinches. Screenshots go to `build/`. With
+`Silent-Storm-Reconstruction/` at `37357c5`, run `npm run lint` to check the adapters. Run
+`node tools/test-port-fileio.mjs --wasm`, `node tools/test-port-lua.mjs`, or `node tools/test-ngfx-wasm.mjs`
+to verify the individual modules.
 
 ### Project map
 
@@ -110,9 +113,10 @@ Krinik-Retribution переносит существующий код движк
 
 ### Текущее состояние
 
-Проверочный стенд собирается для Win32 и WebAssembly и проверяет WebGPU и ввод при DPR 1 и 2.
-Первый компонент из закреплённой ревизии Reconstruction, zlib 1.1.3, дал одинаковый результат в Win32
-и Chromium. Текущая работа — граница FileIO перед запуском движка и Lua. [Статус](STATUS.md) · [Прогон кодека](testcases/reports/2026-12-06_port_codec.md)
+Браузерный стенд проверяет запуск WebGPU и ввод при DPR 1, 1,25 и 2. В Win32 и Chromium совпали SHA-256
+записи 67 из тестового архива и результаты контрольных скриптов Lua 4.0.
+Вызовы `ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU. Для проверки нативной сцены
+нужны совместимые данные. [Статус](STATUS.md) · [Прогон WASM](testcases/reports/2026-12-06_port_wasm.md) · [Прогон NGfx](testcases/reports/2026-12-06_ngfx_render_states.md)
 
 ### Собрать и запустить
 
@@ -138,9 +142,11 @@ python -m http.server --directory build/web 8000
 KR_BROWSER_HEADED=1 npm run test:browser
 ```
 
-На Windows используется режим с окном браузера, когда Chromium без окна не предоставляет адаптер WebGPU.
-Тест проверяет консоль, мышь, касание, колесо и щипок и сохраняет снимки в `build/`. Для сравнения кодека
-из закреплённой копии Reconstruction запусти `node tools/test-port-codec.mjs`.
+На Windows запускайте проверку с окном браузера, если Chromium без окна не предоставляет адаптер WebGPU.
+Тест проверяет запуск, мышь, колесо, эмулированные касания и щипки. Снимки сохраняются в `build/`.
+С копией `Silent-Storm-Reconstruction/` на коммите `37357c5` запустите `npm run lint` для проверки адаптеров.
+Чтобы проверить отдельные модули, запустите `node tools/test-port-fileio.mjs --wasm`,
+`node tools/test-port-lua.mjs` или `node tools/test-ngfx-wasm.mjs`.
 
 ### Карта проекта
 
