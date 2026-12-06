@@ -1,4 +1,4 @@
-// Local, Win32-only neutral-pose conversion for the pinned FritzWagner head.
+// Win32-only neutral face and rigid head attachment conversion.
 #include "actor-native.h"
 #include "actor-geometry.h"
 #include "LifeStudioHeadAPIInit.h"
@@ -65,7 +65,7 @@ void bakeFace(const char* head, const char* treePath, const char* output)
         read.Add(6, &ends);
     }
     require(segments.size() == 1 && counts.size() == 1 && counts[0] == 419 && uv.size() == 447,
-            "unexpected FritzWagner head layout");
+            "unexpected single-segment neutral face layout");
     using namespace LifeStudioHeadAPI;
     Init();
     const auto releaseTree = [](IMMTree* t) { t->Destroy(); };
@@ -148,8 +148,16 @@ void bakeGlasses(const char* path, const char* output)
 
 int main(int argc, char** argv)
 {
-    if (argc != 8) return 2;
     try {
+        if (argc == 5 && std::string(argv[1]) == "face") {
+            bakeFace(argv[2], argv[3], argv[4]);
+            return 0;
+        }
+        if (argc == 4 && std::string(argv[1]) == "rigid") {
+            bakeGlasses(argv[2], argv[3]);
+            return 0;
+        }
+        if (argc != 8) return 2;
         bakeFace(argv[1], argv[2], argv[5]);
         bakeGlasses(argv[3], argv[6]);
         bakeGlasses(argv[4], argv[7]);
