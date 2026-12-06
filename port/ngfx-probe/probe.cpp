@@ -1,5 +1,5 @@
-// Bind one staged NGfx solid quad to an EmdawnWebGPU render target and read back its pixels.
-// [TESTED: 2026-12-06 · Emdawn register readback and controls at DPR 1 and 2 · testcases/reports/2026-12-06_ngfx_wasm.md]
+// Render the staged NGfx register operations through EmdawnWebGPU and read back their pixels.
+// [TESTED: 2026-12-06 · solid and sampled register readback at DPR 1 and 2 · testcases/reports/2026-12-06_ngfx_register_copy.md]
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -11,6 +11,10 @@
 
 #include "ngfx-contract.h"
 
+namespace NGfx {
+struct CTexture { int registerId; wgpu::Texture handle; };
+}
+
 namespace {
 
 constexpr std::uint32_t kExtent = 64;
@@ -19,7 +23,8 @@ constexpr std::uint32_t kBytesPerRow = kExtent * kBytesPerPixel;
 constexpr std::uint32_t kReadbackSize = kExtent * kBytesPerRow;
 constexpr std::size_t kReserved = 512;
 constexpr int kRegister = 1;
-constexpr int kAbsentRegister = 2;
+constexpr int kCopyDestination = 2;
+constexpr int kAbsentSource = 3;
 constexpr auto kFormat = wgpu::TextureFormat::BGRA8Unorm;
 constexpr auto kCallback = wgpu::CallbackMode::AllowSpontaneous;
 
@@ -36,14 +41,20 @@ static_assert(sizeof(Vertex) == 36 && offsetof(Vertex, diffuse) == 28);
 
 using Color = std::array<unsigned, 4>;
 constexpr Color kClear = {160, 150, 84, 255};
+constexpr std::array<Color, 4> kPattern = {{
+    {17, 53, 131, 64}, {201, 37, 5, 128}, {33, 160, 20, 0}, {44, 12, 175, 255},
+}};
 constexpr CVec4 kDiffuse = {102.0F / 256, 153.0F / 256, 85.0F / 256, 1};
 
-enum class Mode { Draw, OmitDraw, OmitIndex, MissingRegister, UnexpectedValidation };
+enum class Mode { Draw, OmitDraw, OmitIndex, MissingRegister, UnexpectedValidation, Copy, CopyOmitDraw, MissingSource, AliasSource };
 
 struct Probe {
     Mode mode = Mode::Draw;
     int registerId = -1;
+    int sourceId = -1;
     bool registered = false;
+    bool missingSource = false;
+    bool aliasSource = false;
     bool badQuad = false;
     bool uncapturedError = false;
     unsigned draws = 0;
@@ -52,7 +63,8 @@ struct Probe {
     std::array<Vertex, 4> vertices{};
     std::array<std::uint32_t, 6> indices{};
     wgpu::Device device;
-    wgpu::Texture texture;
+    NGfx::CTexture target{-1, nullptr};
+    NGfx::CTexture source{kRegister, nullptr};
     wgpu::CommandEncoder encoder;
     wgpu::Buffer readback;
 };
@@ -60,7 +72,13 @@ struct Probe {
 Probe probe;
 wgpu::Instance instance = wgpuCreateInstance(nullptr);
 
-constexpr char kShader[] = R"wgsl(
+bool copying()
+{
+    return probe.mode == Mode::Copy || probe.mode == Mode::CopyOmitDraw ||
+           probe.mode == Mode::MissingSource || probe.mode == Mode::AliasSource;
+}
+
+constexpr char kSolidShader[] = R"wgsl(
 struct VertexOutput {
   @builtin(position) position: vec4f,
   @location(0) diffuse: vec4f,
@@ -70,6 +88,21 @@ struct VertexOutput {
 }
 @fragment fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
   return input.diffuse;
+}
+)wgsl";
+
+constexpr char kCopyShader[] = R"wgsl(
+struct VertexOutput {
+  @builtin(position) position: vec4f,
+  @location(0) uv: vec2f,
+}
+@group(0) @binding(0) var sourceTexture: texture_2d<f32>;
+@group(0) @binding(1) var sourceSampler: sampler;
+@vertex fn vertexMain(@location(0) position: vec3f, @location(1) uv: vec2f) -> VertexOutput {
+  return VertexOutput(vec4f(position, 1.0), uv);
+}
+@fragment fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
+  return textureSample(sourceTexture, sourceSampler, input.uv);
 }
 )wgsl";
 
@@ -84,17 +117,18 @@ void reportError(const char* stage, int code, wgpu::StringView message)
     complete(code);
 }
 
-wgpu::RenderPipeline makePipeline()
+wgpu::RenderPipeline makePipeline(bool textured)
 {
     wgpu::ShaderSourceWGSL source{};
-    source.code = kShader;
+    source.code = textured ? kCopyShader : kSolidShader;
     wgpu::ShaderModuleDescriptor shaderDesc{};
     shaderDesc.nextInChain = &source;
     const auto shader = probe.device.CreateShaderModule(&shaderDesc);
 
     const wgpu::VertexAttribute attributes[] = {
         {.format = wgpu::VertexFormat::Float32x3},
-        {.format = wgpu::VertexFormat::Unorm8x4BGRA, .offset = offsetof(Vertex, diffuse), .shaderLocation = 1},
+        {.format = textured ? wgpu::VertexFormat::Float32x2 : wgpu::VertexFormat::Unorm8x4BGRA,
+         .offset = textured ? offsetof(Vertex, u) : offsetof(Vertex, diffuse), .shaderLocation = 1},
     };
     wgpu::VertexBufferLayout layout{};
     layout.arrayStride = sizeof(Vertex);
@@ -106,7 +140,7 @@ wgpu::RenderPipeline makePipeline()
     blend.alpha = {wgpu::BlendOperation::Add, wgpu::BlendFactor::Zero, wgpu::BlendFactor::SrcAlpha};
     wgpu::ColorTargetState target{};
     target.format = kFormat;
-    target.blend = &blend;
+    if (!textured) target.blend = &blend;
     wgpu::FragmentState fragment{};
     fragment.module = shader;
     fragment.entryPoint = "fragmentMain";
@@ -126,7 +160,7 @@ wgpu::RenderPipeline makePipeline()
 wgpu::RenderPassEncoder beginPass(wgpu::LoadOp load)
 {
     wgpu::RenderPassColorAttachment attachment{};
-    attachment.view = probe.texture.CreateView();
+    attachment.view = probe.target.handle.CreateView();
     attachment.loadOp = load;
     attachment.storeOp = wgpu::StoreOp::Store;
     attachment.clearValue = {kClear[0] / 255.0, kClear[1] / 255.0, kClear[2] / 255.0, kClear[3] / 255.0};
@@ -136,7 +170,25 @@ wgpu::RenderPassEncoder beginPass(wgpu::LoadOp load)
     return probe.encoder.BeginRenderPass(&descriptor);
 }
 
-void drawQuad()
+wgpu::BindGroup bindSource(const wgpu::RenderPipeline& pipeline, const wgpu::Texture& texture)
+{
+    wgpu::SamplerDescriptor sampling{};
+    sampling.addressModeU = wgpu::AddressMode::ClampToEdge;
+    sampling.addressModeV = wgpu::AddressMode::ClampToEdge;
+    sampling.magFilter = wgpu::FilterMode::Linear;
+    sampling.minFilter = wgpu::FilterMode::Linear;
+    const wgpu::BindGroupEntry entries[] = {
+        {.binding = 0, .textureView = texture.CreateView()},
+        {.binding = 1, .sampler = probe.device.CreateSampler(&sampling)},
+    };
+    wgpu::BindGroupDescriptor descriptor{};
+    descriptor.layout = pipeline.GetBindGroupLayout(0);
+    descriptor.entryCount = std::size(entries);
+    descriptor.entries = entries;
+    return probe.device.CreateBindGroup(&descriptor);
+}
+
+void drawQuad(const NGfx::CTexture* texture)
 {
     wgpu::BufferDescriptor vertices{};
     vertices.size = kReserved * sizeof(Vertex);
@@ -151,8 +203,10 @@ void drawQuad()
     queue.WriteBuffer(indexBuffer, 0, probe.indices.data(), sizeof(probe.indices));
 
     const auto pass = beginPass(wgpu::LoadOp::Load);
-    pass.SetPipeline(makePipeline());
+    const auto pipeline = makePipeline(texture != nullptr);
+    pass.SetPipeline(pipeline);
     pass.SetVertexBuffer(0, vertexBuffer);
+    if (texture) pass.SetBindGroup(0, bindSource(pipeline, texture->handle));
     if (probe.mode != Mode::OmitIndex) pass.SetIndexBuffer(indexBuffer, wgpu::IndexFormat::Uint32);
     pass.DrawIndexed(probe.indices.size());
     probe.draws++;
@@ -165,6 +219,22 @@ Color loadPixel(const std::uint8_t* bytes, unsigned x, unsigned y)
     return {bgra[2], bgra[1], bgra[0], bgra[3]};
 }
 
+Color readBlock(const std::uint8_t* bytes, unsigned left, unsigned top, unsigned side, unsigned& mismatches)
+{
+    const Color first = loadPixel(bytes, left, top);
+    for (unsigned y = top; y < top + side; y++) {
+        for (unsigned x = left; x < left + side; x++) {
+            if (loadPixel(bytes, x, y) != first) mismatches++;
+        }
+    }
+    return first;
+}
+
+void printColor(const Color& color)
+{
+    std::printf("[%u,%u,%u,%u]", color[0], color[1], color[2], color[3]);
+}
+
 void onMap(wgpu::MapAsyncStatus status, wgpu::StringView message)
 {
     if (status != wgpu::MapAsyncStatus::Success) {
@@ -172,25 +242,40 @@ void onMap(wgpu::MapAsyncStatus status, wgpu::StringView message)
         return;
     }
     const auto* bytes = static_cast<const std::uint8_t*>(probe.readback.GetConstMappedRange());
-    const Color color = loadPixel(bytes, 28, 28);
-    unsigned samples = 0;
+    constexpr unsigned kCenter = 28;
+    constexpr unsigned kCenterSide = 8;
+    constexpr unsigned kBlockSide = 4;
+    constexpr unsigned kNearQuadrant = 14;
+    constexpr unsigned kFarQuadrant = 46;
     unsigned mismatches = 0;
-    for (unsigned y = 28; y < 36; y++) {
-        for (unsigned x = 28; x < 36; x++) {
-            samples++;
-            if (loadPixel(bytes, x, y) != color) mismatches++;
-        }
-    }
-    probe.readback.Unmap();
-
     std::printf("{\"dpr\":%.12g,\"register\":%d,\"rect\":[%g,%g,%g,%g],\"packed\":\"%08x\","
         "\"geometry\":{\"reserved\":%zu,\"vertices\":%zu,\"vertexBytes\":%zu,\"indices\":%zu,\"indexBytes\":%zu,\"draws\":%u},"
-        "\"indexOrder\":[%u,%u,%u,%u,%u,%u],"
-        "\"rgba\":[%u,%u,%u,%u],\"samples\":%u,\"mismatches\":%u}\n",
+        "\"indexOrder\":[%u,%u,%u,%u,%u,%u],",
         emscripten_get_device_pixel_ratio(), probe.registerId, probe.rect.x1, probe.rect.y1, probe.rect.x2, probe.rect.y2,
         static_cast<unsigned>(probe.packed), kReserved, probe.vertices.size(), sizeof(probe.vertices), probe.indices.size(),
         sizeof(probe.indices), probe.draws, probe.indices[0], probe.indices[1], probe.indices[2],
-        probe.indices[3], probe.indices[4], probe.indices[5], color[0], color[1], color[2], color[3], samples, mismatches);
+        probe.indices[3], probe.indices[4], probe.indices[5]);
+    unsigned samples = kCenterSide * kCenterSide;
+    if (copying()) {
+        const std::array quadrants = {
+            readBlock(bytes, kNearQuadrant, kNearQuadrant, kBlockSide, mismatches),
+            readBlock(bytes, kFarQuadrant, kNearQuadrant, kBlockSide, mismatches),
+            readBlock(bytes, kNearQuadrant, kFarQuadrant, kBlockSide, mismatches),
+            readBlock(bytes, kFarQuadrant, kFarQuadrant, kBlockSide, mismatches),
+        };
+        samples = quadrants.size() * kBlockSide * kBlockSide;
+        std::printf("\"source\":%d,\"quadrants\":[", probe.sourceId);
+        for (std::size_t i = 0; i < quadrants.size(); i++) {
+            if (i != 0) std::putchar(',');
+            printColor(quadrants[i]);
+        }
+        std::putchar(']');
+    } else {
+        std::fputs("\"rgba\":", stdout);
+        printColor(readBlock(bytes, kCenter, kCenter, kCenterSide, mismatches));
+    }
+    std::printf(",\"samples\":%u,\"mismatches\":%u}\n", samples, mismatches);
+    probe.readback.Unmap();
     complete(0);
 }
 
@@ -201,12 +286,45 @@ void onValidation(wgpu::PopErrorScopeStatus status, wgpu::ErrorType type, wgpu::
     } else if (!probe.registered) {
         std::fprintf(stderr, "register %d unavailable\n", probe.registerId);
         complete(2);
+    } else if (probe.missingSource) {
+        std::fprintf(stderr, "source register %d unavailable\n", probe.sourceId);
+        complete(5);
+    } else if (probe.aliasSource) {
+        std::fprintf(stderr, "source and destination both register %d\n", probe.registerId);
+        complete(6);
     } else if (probe.badQuad) {
         std::fputs("unsupported quad contract\n", stderr);
         complete(1);
     } else {
         probe.readback.MapAsync(wgpu::MapMode::Read, 0, kReadbackSize, kCallback, onMap);
     }
+}
+
+void uploadSourcePattern()
+{
+    wgpu::TextureDescriptor descriptor{};
+    descriptor.size = {kExtent, kExtent, 1};
+    descriptor.format = kFormat;
+    descriptor.usage = wgpu::TextureUsage::CopyDst | wgpu::TextureUsage::TextureBinding;
+    probe.source.handle = probe.device.CreateTexture(&descriptor);
+
+    std::array<std::uint8_t, kReadbackSize> pixels;
+    for (unsigned y = 0; y < kExtent; y++) {
+        for (unsigned x = 0; x < kExtent; x++) {
+            const auto& color = kPattern[(y / (kExtent / 2)) * 2 + x / (kExtent / 2)];
+            auto* bgra = pixels.data() + y * kBytesPerRow + x * kBytesPerPixel;
+            bgra[0] = color[2];
+            bgra[1] = color[1];
+            bgra[2] = color[0];
+            bgra[3] = color[3];
+        }
+    }
+    wgpu::TexelCopyTextureInfo destination{};
+    destination.texture = probe.source.handle;
+    wgpu::TexelCopyBufferLayout layout{};
+    layout.bytesPerRow = kBytesPerRow;
+    layout.rowsPerImage = kExtent;
+    probe.device.GetQueue().WriteTexture(&destination, pixels.data(), pixels.size(), &layout, &descriptor.size);
 }
 
 void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device device, wgpu::StringView message)
@@ -227,19 +345,27 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device device, wgpu::Strin
     texture.size = {kExtent, kExtent, 1};
     texture.format = kFormat;
     texture.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::CopySrc;
-    probe.texture = device.CreateTexture(&texture);
+    probe.target = {copying() ? kCopyDestination : kRegister, device.CreateTexture(&texture)};
     probe.encoder = device.CreateCommandEncoder();
     beginPass(wgpu::LoadOp::Clear).End();
 
-    NGfx::CRenderContext context;
-    NGfx::ModulateRegister(&context, probe.mode == Mode::MissingRegister ? kAbsentRegister : kRegister, kDiffuse);
+    if (copying()) {
+        uploadSourcePattern();
+        const int source = probe.mode == Mode::AliasSource ? kCopyDestination
+            : probe.mode == Mode::MissingSource ? kAbsentSource : kRegister;
+        NGfx::CopyRegister(kCopyDestination, source);
+    } else {
+        NGfx::CRenderContext context;
+        context.SetVirtualRT();
+        NGfx::ModulateRegister(&context, probe.mode == Mode::MissingRegister ? kCopyDestination : kRegister, kDiffuse);
+    }
 
     wgpu::BufferDescriptor readback{};
     readback.size = kReadbackSize;
     readback.usage = wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead;
     probe.readback = device.CreateBuffer(&readback);
     wgpu::TexelCopyTextureInfo from{};
-    from.texture = probe.texture;
+    from.texture = probe.target.handle;
     wgpu::TexelCopyBufferInfo to{};
     to.buffer = probe.readback;
     to.layout.bytesPerRow = kBytesPerRow;
@@ -274,6 +400,14 @@ void GetRegisterSize(CTRect<float>* rect)
     *rect = {0, 0, kExtent, kExtent};
 }
 
+CTexture* GetRegisterTexture(int registerId)
+{
+    probe.sourceId = registerId;
+    if (registerId == probe.source.registerId && probe.source.handle) return &probe.source;
+    if (registerId == probe.target.registerId) return &probe.target;
+    return nullptr;
+}
+
 std::uint32_t GetDWORDColor(const CVec4& color)
 {
     // Match the source packer's 256 scale and round-to-nearest-even before clamping.
@@ -282,16 +416,27 @@ std::uint32_t GetDWORDColor(const CVec4& color)
 }
 
 C2DQuadsRenderer::C2DQuadsRenderer(const CRenderContext& context, const CVec2& screen, int mode)
-    : context_(context), screen_(screen), mode_(mode) {}
-
-void C2DQuadsRenderer::AddRect(const CTRect<float>& rect, const void* texture, const CTRect<float>&, SPixel8888 color)
+    : context_(context), screen_(screen), mode_(mode)
 {
+    if (mode_ == QRM_SOLID) context_.SetDepth(DEPTH_NONE);
+}
+
+void C2DQuadsRenderer::AddRect(const CTRect<float>& rect, CTexture* texture, const CTRect<float>& source, SPixel8888 color)
+{
+    const bool solid = mode_ == QRM_SOLID;
+    const bool sampled = mode_ == QRM_NOCOLOR;
     probe.registerId = context_.registerId;
-    probe.registered = context_.registerId == kRegister;
-    probe.badQuad = mode_ != QRM_SOLID || context_.blend != COMBINE_MUL || texture || pending_;
-    pending_ = probe.registered && !probe.badQuad;
+    probe.registered = context_.virtualTarget && context_.registerId == probe.target.registerId;
+    probe.missingSource = sampled && !texture;
+    probe.aliasSource = sampled && texture == &probe.target;
+    const bool supportedBlend = (solid && !texture && context_.blend == COMBINE_MUL) ||
+                                (sampled && context_.blend == COMBINE_NONE);
+    probe.badQuad = !supportedBlend || effect_ || pending_ || context_.depth != DEPTH_NONE;
+    pending_ = probe.registered && !probe.badQuad && !probe.missingSource && !probe.aliasSource;
     rect_ = rect;
+    source_ = source;
     color_ = color;
+    texture_ = texture;
 }
 
 C2DQuadsRenderer::~C2DQuadsRenderer()
@@ -299,12 +444,12 @@ C2DQuadsRenderer::~C2DQuadsRenderer()
     if (!pending_) return;
     probe.rect = rect_;
     probe.packed = color_.color;
-    const auto vertex = [this](float x, float y) {
+    const auto vertex = [this](float x, float y, float u, float v) {
         // WebGPU rasterizes integer pixel edges without the old Direct3D half-pixel bias.
-        return Vertex{2 * x / screen_.x - 1, 1 - 2 * y / screen_.y, 0, 0, 0, 0, 0, color_.color, 0};
+        return Vertex{2 * x / screen_.x - 1, 1 - 2 * y / screen_.y, 0, 0, u / kExtent, v / kExtent, 0, color_.color, 0};
     };
-    probe.vertices = {vertex(rect_.x1, rect_.y1), vertex(rect_.x1, rect_.y2),
-                      vertex(rect_.x2, rect_.y2), vertex(rect_.x2, rect_.y1)};
+    probe.vertices = {vertex(rect_.x1, rect_.y1, source_.x1, source_.y1), vertex(rect_.x1, rect_.y2, source_.x1, source_.y2),
+                      vertex(rect_.x2, rect_.y2, source_.x2, source_.y2), vertex(rect_.x2, rect_.y1, source_.x2, source_.y1)};
 
     STriangleList list;
     MakeQuadTriList(1, &list);
@@ -318,7 +463,7 @@ C2DQuadsRenderer::~C2DQuadsRenderer()
         probe.indices[i * 3 + 1] = triangle.b;
         probe.indices[i * 3 + 2] = triangle.c;
     }
-    if (probe.mode != Mode::OmitDraw) drawQuad();
+    if (probe.mode != Mode::OmitDraw && probe.mode != Mode::CopyOmitDraw) drawQuad(texture_);
 }
 
 } // namespace NGfx
@@ -331,6 +476,10 @@ int main(int argc, char** argv)
     else if (mode == "omit-index") probe.mode = Mode::OmitIndex;
     else if (mode == "missing-register") probe.mode = Mode::MissingRegister;
     else if (mode == "unexpected-validation") probe.mode = Mode::UnexpectedValidation;
+    else if (mode == "copy") probe.mode = Mode::Copy;
+    else if (mode == "copy-omit-draw") probe.mode = Mode::CopyOmitDraw;
+    else if (mode == "missing-source") probe.mode = Mode::MissingSource;
+    else if (mode == "alias-source") probe.mode = Mode::AliasSource;
     else if (mode != "draw") return 1;
 
     instance.RequestAdapter(nullptr, kCallback, onAdapter);

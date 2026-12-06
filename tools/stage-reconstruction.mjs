@@ -29,8 +29,8 @@ const sourceSuites = {
   ngfx: ['Main/GfxUtils.cpp', 'Main/GfxUtils.h'],
 };
 const ngfxAdaptations = [
-  { adapter: 'port/ngfx-probe/ngfx-contract.h', behavior: 'Authored types for one solid-quad register binding' },
-  { adapter: 'port/ngfx-probe/probe.cpp', behavior: 'Project integer quad edges into clip space and pack BGRA for EmdawnWebGPU' },
+  { adapter: 'port/ngfx-probe/ngfx-contract.h', behavior: 'Authored bindings for solid and sampled offscreen registers' },
+  { adapter: 'port/ngfx-probe/probe.cpp', behavior: 'Project integer quad edges, normalize texture coordinates and bind BGRA for EmdawnWebGPU' },
   { adapter: 'tools/wasm-probe.mjs', behavior: 'Wait for validation and mapped readback before publishing the asynchronous result' },
 ];
 
@@ -136,10 +136,12 @@ function transform(name, original) {
         retain('NGfx::universalRectsBuffer and RefreshUniversalRectTrisBuffer',
           /^static vector<STriangle> universalRectsBuffer;\n[\s\S]*?^static void RefreshUniversalRectTrisBuffer\(\)\n\{[\s\S]*?^\}\n/gm),
         retain('NGfx::MakeQuadTriList', /^void MakeQuadTriList\([^\n]*\n\{[\s\S]*?^\}\n/gm),
+        retain('NGfx::CopyTexture', /^void CopyTexture\([^\n]*\n[^\n]*\n\{[\s\S]*?^\}\n/gm),
+        retain('NGfx::CopyRegister', /^void CopyRegister\([^\n]*\n\{[\s\S]*?^\}\n/gm),
         retain('NGfx::ModulateRegister', /^void ModulateRegister\([^\n]*\n\{[\s\S]*?^\}\n/gm),
       ];
       text = `#include "ngfx-contract.h"\n#include "Main/GfxUtils.h"\nnamespace NGfx {\n${definitions.join('\n')}}\n`;
-      rules.push('retain-quad-index-helper-and-modulate-register');
+      rules.push('retain-quad-index-helper-and-register-operations');
       break;
     }
   }

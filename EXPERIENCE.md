@@ -57,7 +57,7 @@
 >      claim-before-evidence, owner-decision-not-applied, text-in-agents-world,
 >      etalon-from-dirty-tree, shell-lied, escaping-layer, twins-missed,
 >      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued,
->      graphics-command-without-readback, asynchronous-probe-completion -->
+>      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -77,6 +77,7 @@
 > | `vm-work-queued` | a host reads execution state after the VM has only scheduled the work |
 > | `graphics-command-without-readback` | the command is recorded without proving the target changed |
 > | `asynchronous-probe-completion` | a browser probe reads output before the asynchronous native operation has finished |
+> | `alpha-transfer-masked-by-compositing` | a composited screenshot hides a change in raw texture alpha or transparent RGB |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -85,6 +86,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0015 · 2026-12-06 · ✅ · #ngfx #webgpu #texture
+class: alpha-transfer-masked-by-compositing
+**Lesson:** Prove texture copy with raw RGBA readback and asymmetric quadrant data, including nonzero RGB at alpha zero. The same fixture exposes a flipped UV axis and unwanted premultiplication.
+**Repro:** `node tools/test-ngfx-wasm.mjs` reports the four copy quadrants and the omitted, missing-source and aliased-source controls at both DPRs.
+**Trigger:** Adding a texture sampling or render-target copy path whose alpha feeds a later operation.
+**Not for:** Claims about filtered scaling or the browser's final page compositing.
+mechanized: tools/test-ngfx-wasm.mjs
 
 ### EXP-0014 · 2026-12-06 · ✅ · #ngfx #wasm #webgpu
 class: asynchronous-probe-completion
