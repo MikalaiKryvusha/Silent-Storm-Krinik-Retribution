@@ -15,6 +15,14 @@ The saved startup witness uses Reconstruction `37357c5bdd414737d0b6f7825fb3d09d4
 
 At this checkpoint the probe directory contained zero `.sav`, `.save` or `_loadslot.txt` files. The distinct installed Sentinels run was a startup observation for another build and dataset. The earlier normal Reconstruction menu failure is still recorded in [bug 01](../bugs/01_reconstruction_native_runtime.md).
 
+### Local scene input inventory
+
+On 2026-12-06 at 10:25–10:26 +03:00, both registered Steam libraries were present. Neither had `appmanifest_254960.acf` or `common/Silent Storm`, the working data directory described in the pinned Reconstruction README. The installed Sentinels data use `sentinels.db` and have profile saves under their own installation. Compatibility with Reconstruction was not tested.
+
+The upstream checkout `ae9231708a0c5e375c67e3bd4615c59fe113cb11` contains one save file in the scanned `Complete`, `Versions/Current`, and `Data` trees: `Complete/temp/restart.sav`, 482,903 bytes, SHA-256 `876969f8e2ec2b0f2f204c6a9005fc818b6b6b79e559018a05e5a6b299e6fab1`. Its first eight bytes are `01 C9 2E 00 00 3F 3B 00`. Its database, `Complete/game.db`, matches the database already in the intermission stand by SHA-256.
+
+`-loadslot` and the harness `load` both queue `CICLoad` (`Game/Main.cpp:96–119,249–277,311–313`). It opens the profile slot's `game.sav` and requires header magic `0x828CA022` or `0x818B9F21` (`Main/iMain.cpp:197–226`, `Main/iSaveManager.h:18–26`). The upstream file begins with `0x002EC901` and fails that header comparison. The raw restart route reads `temp/restart.sav` through `CICLoadFile` from the in-game restart action (`Main/iInGameMenu.cpp:226–230`, `Main/iMain.cpp:380–411`). The world re-entry route reads a different `temp/<zone>_<template>.sav` file (`Main/iMission.cpp:222–254,2613–2635`). Neither raw path was exercised in this inventory.
+
 ## Requirements for a scene control
 
 | Part | Pinned entry | Evidence the scene must supply |

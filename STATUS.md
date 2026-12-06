@@ -77,8 +77,9 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Вернуться к [плану 17](plans/17_epic16_1_reference_scene.md) при появлении совместимой нативной сцены. Для следующей фазы UI выбрать раскладку по [измерениям](testcases/reports/2026-12-06_virtual_layout_comparison.md). Сравнение повторяется через `node tools/test-virtual-layout.mjs`.
-4. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
+3. Вернуться к [плану 17](plans/17_epic16_1_reference_scene.md) при появлении совместимой нативной сцены. В двух локальных библиотеках Steam установки Silent Storm нет. Найденный `upstream/Complete/temp/restart.sav` лежит по пути снимка перезапуска миссии. `-loadslot` требует профильный `game.sav` с другим заголовком. [Инвентаризация входов](researches/13_native_scene_entry.md#local-scene-input-inventory)
+4. Для следующей фазы UI выбрать раскладку по [измерениям](testcases/reports/2026-12-06_virtual_layout_comparison.md). Сравнение повторяется через `node tools/test-virtual-layout.mjs`.
+5. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1, 1,25 и 2, а также две проверки недоступной графики.
 
 Черновик `plans/silent-storm-wasm-port-plan.md` находится в локальной рабочей папке. Рабочий план переноса — восемь фаз `MASTER_PLAN.md` и связанные эпики по ТЗ.

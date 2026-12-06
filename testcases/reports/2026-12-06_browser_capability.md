@@ -18,6 +18,8 @@ Windows local stage, Emscripten 7.0.0 with installed EmdawnWebGPU, headed Chromi
 | 2026-12-06 03:52 +03:00 | `$env:KR_BROWSER_HEADED='1'; npm run test:browser` with the live DPR case after the ordinary DPR-1 cases | Exit 0. No unintended DPR change, and the same CSS point was observed from a real mouse move after each live transition. Independent run matched. |
 | 2026-12-06 03:46 +03:00 | `npm run test:native` | Core CTest target passed. |
 | 2026-12-06 03:48 +03:00 | `npm run lint` | Scoped adapter checks passed. |
+| 2026-12-06 10:26 +03:00 | `npm run build:web` and `$env:KR_BROWSER_HEADED='1'; npm run test:browser` on `a823f8f` | Both commands exited 0. Headed Chromium reproduced both startup controls, C1–C10 and K1 at all three DPRs, and the live DPR transition. |
+| 2026-12-06 10:27 +03:00 | `npm run build:web` and `$env:KR_BROWSER_HEADED='1'; npm run test:browser` on `a823f8f` | The verification rerun reproduced the same results. |
 
 ## 4. Checks
 
