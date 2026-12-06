@@ -25,6 +25,20 @@ def int_pairs(data):
     return result
 
 
+def has_perk(rpg, body, perk_id):
+    tree_id = uint32(field(rpg, 17))
+    taken = False
+    if tree_id:
+        refs = int_pairs(field(body(tree_id, PERK_TREE), 2))
+        if refs.get(perk_id):
+            entry = body(refs[perk_id], PERK)
+            flag = bytes(field(entry, 4))
+            if uint32(field(field(entry, 2), 1)) != perk_id or flag not in (b"\x00", b"\x01"):
+                raise ValueError("invalid saved perk")
+            taken = flag == b"\x01"
+    return taken
+
+
 def saved_stance(mission, rpg, body, raw_ap, cap, frozen, pose):
     world = body(uint32(field(mission, 10)), WORLD)
     owner = 0
@@ -34,23 +48,13 @@ def saved_stance(mission, rpg, body, raw_ap, cap, frozen, pose):
         owner = uint32(field(interrupt, 2))
     if owner:
         body(owner, WORLD_PLAYER)
-    tree_id = uint32(field(rpg, 17))
-    taken = False
-    if tree_id:
-        refs = int_pairs(field(body(tree_id, PERK_TREE), 2))
-        if refs.get(7):
-            entry = body(refs[7], PERK)
-            flag = bytes(field(entry, 4))
-            if uint32(field(field(entry, 2), 1)) != 7 or flag not in (b"\x00", b"\x01"):
-                raise ValueError("invalid cheap-pose perk")
-            taken = flag == b"\x01"
     return {
         "pose": pose, "currentAP": raw_ap, "maxAP": cap, "frozenToMax": frozen,
-        "realTime": owner == 0, "cheatFlags": uint32(field(rpg, 9)), "hasCheapPose": taken,
+        "realTime": owner == 0, "cheatFlags": uint32(field(rpg, 9)), "hasCheapPose": has_perk(rpg, body, 7),
     }
 
 
-def stance_costs(path):
+def stance_costs(path, ap_record=21):
     # This diagnostic is deliberately bound to the baseline. Hash first, since
     # an absent ID has a legitimate engine fallback only after a real table read.
     with path.open("rb") as stream:
@@ -82,7 +86,7 @@ def stance_costs(path):
             return dict(zip(names, values))
         return None
 
-    cost = named_row(tables[0x7e], 21)
+    cost = named_row(tables[0x7e], ap_record)
     cheap = named_row(tables[101], 7, True)
     if cheap is None or "Param1" not in cheap or (cost is not None and "AP" not in cost):
         raise ValueError("stance cost columns missing")
