@@ -102,6 +102,30 @@ try {
     } while (!$size -and !$game.HasExited -and $timer.Elapsed.TotalSeconds -lt 12)
     if (!$size) { throw 'Mission snapshot missing' }
     Write-Output ("Mission snapshot {0} bytes" -f $size)
+    # Query the mission's Lua state. Each label is unique within this fresh run.
+    function Read-MissionState($label) {
+        $prefix = "KR_${label}_"
+        $query = 'local g=PlayerGetUnits(0); out("PARTY ",GroupGetSize(g)); local u=GroupGetUnit(g,0); if IsValid(u) then out("ACTOR ",UnitGetName(u)); out("POS ",GetPos(u)) end; out("TURN ",GetTurn())'
+        $query = $query.Replace('out("', ('out("' + $prefix))
+        [IO.File]::WriteAllText("$command.tmp", ('console @' + $query))
+        [IO.File]::Move("$command.tmp", $command)
+        $wait = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            Start-Sleep -Milliseconds 100
+            $log = Get-Content -Raw -LiteralPath (Join-Path $run '_console.log')
+        } while ($log -notmatch "(?m)^${prefix}TURN \d+" -and !$game.HasExited -and $wait.Elapsed.TotalSeconds -lt 8)
+        $numbers = '([-\d.]+), ([-\d.]+), ([-\d.]+)'
+        $trace = "(?m)^${prefix}PARTY (\d+)\r?\n${prefix}ACTOR ([^\r\n]+)\r?\n${prefix}POS .*?Position \( $numbers \)\s+${prefix}TURN (\d+)"
+        if ($log -notmatch $trace) { throw "Missing mission state for $label" }
+        [pscustomobject]@{
+            step = $label
+            party = [int]$Matches[1]
+            actor = $Matches[2]
+            position = @([double]$Matches[3], [double]$Matches[4], [double]$Matches[5])
+            turn = [int]$Matches[6]
+        }
+    }
+    $states = @(Read-MissionState 'before')
     if ($CaptureInput) {
         Save-Frame 'before'
         # Right arrow strafes the camera. C selects the crouching pose in cfg/input.cfg.
@@ -109,8 +133,10 @@ try {
             if (![SceneWindow]::Key($game.Id,$step[1],$step[2],$step[3],$step[4])) { throw 'Game lost focus' }
             Start-Sleep -Milliseconds 900
             Save-Frame $step[0]
+            $states += Read-MissionState $step[0]
         }
     }
+    ConvertTo-Json -InputObject $states -Depth 3 | Set-Content -LiteralPath (Join-Path $run 'mission-state.json') -Encoding utf8
     [IO.File]::WriteAllText($command, "quit`n")
     if (!$game.WaitForExit(5000) -or $game.ExitCode -ne 0) { throw 'Game did not exit cleanly' }
     $receipt = Get-Content -Raw (Join-Path $run '_saveload.log')
