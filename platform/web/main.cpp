@@ -12,6 +12,7 @@
 
 #include "grid_renderer.h"
 #include "kr_core.h"
+#include "webgpu_capability.h"
 
 namespace {
 
@@ -62,9 +63,6 @@ void setStatus(const char* stateName, const char* message) {
     status.textContent = UTF8ToString($1);
   }, stateName, message);
 }
-
-// [TESTED: 2026-12-06 · terminal diagnostics without WebGPU API or adapter · testcases/reports/2026-12-06_browser_capability.md]
-EM_JS(int, hasWebGPU, (), { return navigator.gpu && typeof navigator.gpu.requestAdapter == 'function' ? 1 : 0; });
 
 void updateActionHud() {
   char message[80];
@@ -268,7 +266,7 @@ void onAdapter(wgpu::RequestAdapterStatus status, wgpu::Adapter value, wgpu::Str
 }  // namespace
 
 int main() {
-  if (!hasWebGPU()) {
+  if (!kr::web::hasWebGPU()) {
     setStatus("error", "WebGPU API is unavailable");
     return 0;
   }

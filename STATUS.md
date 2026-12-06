@@ -12,11 +12,11 @@
 ## Где мы сейчас
 
 `[OWNER]` 2026-12-06 02:04 +03:00 · текущий чат · «в этом чате работай автономно до переполнения контекста».
-Автономный цикл привязан к этому чату. Пороги сохранения эстафеты описаны в [руководстве хуков](.kaif/hooks/README.md#codex-installation-and-update).
+Автономный пул доведён до проверенного состояния на рубеже 80% окна. Эстафета продолжает работу с входами нативной сцены и выбором раскладки. [Руководство хуков](.kaif/hooks/README.md#codex-installation-and-update)
 
 Владелец задал порядок работы по полному ТЗ переноса существующего кода в браузер. `MASTER_PLAN.md`
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
-В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. Для фазы 4 доступен кадровый контроль `INTERMISSION`, а сценарий загрузки сцены открыт. Текущая автономная задача — [план 27, общая проверка наличия WebGPU для пробы NGfx](plans/27_webgpu_preflight_for_ngfx_probe.md).
+В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. Для фазы 4 доступен кадровый контроль `INTERMISSION`, а сценарий загрузки сцены открыт. Все пункты текущего автономного пула проверены.
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
 
 Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32 и Chromium с CRC32 `5506aeb4`.
@@ -25,9 +25,11 @@ Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32
 
 Проверка `doctor` теперь держит stdin открытым до ответа MCP-сервера. Все 17 проверок окружения прошли, Serena вернула 28 инструментов. [Отчёт](testcases/reports/2026-12-06_doctor_mcp.md)
 
-`npm run lint` проверяет формат девяти авторских C++-файлов и анализирует пять единиц трансляции. Отдельные контроли подтвердили ошибку формата и диагностику use-after-move. [Отчёт](testcases/reports/2026-12-06_cpp_adapter_lint.md)
+`npm run lint` проверяет формат 11 авторских C++-файлов и анализирует шесть единиц трансляции. Отдельные контроли подтвердили ошибку формата и диагностику use-after-move. [Отчёт](testcases/reports/2026-12-06_cpp_adapter_lint.md)
 
 Веб-стенд на `kr_core` проверяет WebGPU, ввод, DPR и тестовую сцену. C1–C10 и K1 прошли при DPR 1, 1,25 и 2. Основная страница различает отсутствие WebGPU API и отсутствие адаптера. [Отчёт](testcases/reports/2026-12-06_browser_capability.md)
+
+Основная страница и проба NGfx используют общую проверку перед запросом адаптера. Проба NGfx прошла 32 сценария, включая два контролируемых отказа запуска. [Отчёт](testcases/reports/2026-12-06_webgpu_preflight.md)
 Вызов FileIO и Lua из закреплённой ревизии проверен на отдельных модулях WASM с авторскими входами.
 [Прогон стенда](testcases/reports/2026-12-06_tactical_paths.md) · [Исходная база](researches/08_engine_port_phase_baseline.md)
 
@@ -69,7 +71,7 @@ Krinik собирает собственную оболочку и адапте�
 - [x] Эпик 03: [инвентаризация координат и сравнение раскладок](plans/04_DONE_epic03_1_coordinate_inventory.md)
 - [x] [`.clang-tidy` / `.clang-format` и `npm run lint` для проверяемых адаптеров](plans/25_DONE_cpp_adapter_lint.md)
 - [x] [Проверить недоступную графику и дробный DPR на основном стенде](plans/26_DONE_browser_capability_and_fractional_dpr.md)
-- [ ] [Проверить недоступную графику в отдельной пробе NGfx](plans/27_webgpu_preflight_for_ngfx_probe.md)
+- [x] [Проверить недоступную графику в отдельной пробе NGfx](plans/27_DONE_webgpu_preflight_for_ngfx_probe.md)
 
 ---
 
@@ -92,7 +94,7 @@ Krinik собирает собственную оболочку и адапте�
 1. Запустить `$resume` в Codex из `d:\work\ai_sandbox\Silent-Storm-Krinik-Retribution` или
    `/skill:resume` в Kimi Code. Хуки Codex одобрены для пути с `d:`.
 2. `npm run doctor` · `git status` · `git log --oneline -5`.
-3. Продолжить [план 27](plans/27_webgpu_preflight_for_ngfx_probe.md). Вернуться к [плану 17](plans/17_epic16_1_reference_scene.md) при появлении совместимой нативной сцены. Сравнение интерфейса повторяется через `node tools/test-virtual-layout.mjs`.
+3. Вернуться к [плану 17](plans/17_epic16_1_reference_scene.md) при появлении совместимой нативной сцены. Для следующей фазы UI выбрать раскладку по [измерениям](testcases/reports/2026-12-06_virtual_layout_comparison.md). Сравнение повторяется через `node tools/test-virtual-layout.mjs`.
 4. Для проверки оболочки выполнить `npm run build:web` и `$env:KR_BROWSER_HEADED='1'; npm run test:browser`.
    Эталон — C1–C10, K1 при DPR 1, 1,25 и 2, а также две проверки недоступной графики.
 

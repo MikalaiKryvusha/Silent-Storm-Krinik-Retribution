@@ -93,7 +93,7 @@
 | Emscripten SDK 7.0.0 | `D:\work\ai_sandbox\_tools\emsdk` (`upstream\emscripten\emcc.exe`, конфиг `.emscripten`) | C++ → WebAssembly |
 | EmdawnWebGPU (Dawn v20260423.175430) | флаг `--use-port=emdawnwebgpu` (порт кешируется в emsdk) | WebGPU из C++ (`webgpu.h` / `webgpu_cpp.h`) |
 | LLVM 23.1.6 | `D:\work\ai_sandbox\_tools\clang+llvm-23.1.6-x86_64-pc-windows-msvc\bin` | clang-cl, clang-tidy, clang-format, Static Analyzer, ASan, UBSan, libFuzzer |
-| Проверка C++-адаптеров | `npm run lint` | Девять авторских файлов. Формат проверяет clang-format, пять единиц трансляции разбирает clang-tidy с флагами установленного Emscripten. |
+| Проверка C++-адаптеров | `npm run lint` | 11 авторских файлов. Формат проверяет clang-format, шесть единиц трансляции разбирает clang-tidy с флагами установленного Emscripten. |
 | MSVC 14.44 + ASan | Visual Studio 2022 Community (`VC\Auxiliary\Build\vcvars64.bat`) | нативная сборка и тесты, `/fsanitize=address` |
 | CMake 3.31.6 · Ninja 1.12.1 | `C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\` | система сборки |
 | Catch2 v3.16.1 | CMake FetchContent (`tests/CMakeLists.txt`) | модульные тесты C++ |

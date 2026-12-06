@@ -11,7 +11,7 @@ const adapters = [
   { directory: 'platform/web', standard: 'c++20', includes: ['core'] },
   { directory: 'port/fileio-probe', standard: 'c++14', suite: 'fileio', exceptions: true },
   { directory: 'port/lua-probe', standard: 'c++14', suite: 'lua', includes: ['port/fileio-probe'], exceptions: true },
-  { directory: 'port/ngfx-probe', standard: 'c++20', exceptions: true },
+  { directory: 'port/ngfx-probe', standard: 'c++20', includes: ['platform/web'], exceptions: true },
 ].map(adapter => ({
   ...adapter,
   sources: readdirSync(join(root, adapter.directory)).filter(name => /\.(?:cpp|h)$/.test(name)).sort()

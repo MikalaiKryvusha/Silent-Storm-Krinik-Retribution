@@ -20,6 +20,7 @@ export async function* runWasmProbe(build, target, cases, { headed = false, asyn
       let wasmServed = false;
       page.on('pageerror', error => errors.push(error.message));
       try {
+        if (testCase.initScript) await page.addInitScript(testCase.initScript);
         // Fulfill only the generated program and its WASM. The fixture enters Emscripten's FS.
         await page.route(`${origin}/**`, async route => {
           const path = new URL(route.request().url()).pathname;

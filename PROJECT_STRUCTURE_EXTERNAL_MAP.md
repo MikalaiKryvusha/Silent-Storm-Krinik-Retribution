@@ -50,6 +50,7 @@ Krinik-Retribution/
 | `tools/stage-reconstruction.mjs`, `tools/wasm-probe.mjs`, `port/wasm-probe.cmake` | shared staging receipt and modular browser executable harness | pinned Git blobs, Emscripten, Playwright |
 | `port/ngfx-reference/`, `tools/test-ngfx-reference.mjs` | authored WebGPU reference for an indexed register draw | headed Chromium, fixed geometry, GPU readback, Playwright |
 | `port/ngfx-probe/`, `tools/test-ngfx-wasm.mjs` | first staged NGfx caller exercised through EmdawnWebGPU | Reconstruction `Main/GfxUtils`, authored solid-quad adapter, headed Chromium |
+| `platform/web/webgpu_capability.*` | shared availability guard before adapter acquisition in both WASM entry points | Emscripten macro and browser `navigator.gpu` |
 | `.kimi-code/mcp.json` | four Kimi MCP servers | KUIPS, REA, Context7, Serena; requires a trusted workspace |
 | `design/flow-map/` | KUIPS manifest of screens and transitions | KUIPS 1.3.1 |
 | `design/layout-comparison/`, `tools/test-virtual-layout.mjs` | authored fixed and responsive UI comparison with bounds and input measurements | headless Chromium and Canvas 2D fixture |

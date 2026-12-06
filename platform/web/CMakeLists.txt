@@ -1,4 +1,4 @@
-add_executable(kr main.cpp grid_renderer.cpp)
+add_executable(kr main.cpp grid_renderer.cpp webgpu_capability.cpp)
 target_link_libraries(kr PRIVATE kr_core)
 target_compile_options(kr PRIVATE --use-port=emdawnwebgpu)
 target_link_options(kr PRIVATE

@@ -10,6 +10,7 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "ngfx-contract.h"
+#include "webgpu_capability.h"
 
 namespace NGfx {
 struct CTexture {
@@ -651,5 +652,9 @@ int main(int argc, char** argv)
     } else if (mode != "draw")
         return 1;
 
+    if (!kr::web::hasWebGPU()) {
+        std::fputs("WebGPU API is unavailable\n", stderr);
+        return 4;
+    }
     instance.RequestAdapter(nullptr, kCallback, onAdapter);
 }

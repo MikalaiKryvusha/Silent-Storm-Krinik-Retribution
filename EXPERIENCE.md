@@ -59,7 +59,7 @@
 >      field-dropped-in-rebuild, source-pin-drift, premature-process-input-close, vm-work-queued,
 >      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing,
 >      pass-overwritten-before-readback, density-change-without-css-resize, cross-target-lint-flags,
->      emulated-density-drift, inline-javascript-tokenization -->
+>      emulated-density-drift, inline-javascript-tokenization, missing-browser-capability-before-bridge -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -85,6 +85,7 @@
 > | `cross-target-lint-flags` | static analysis silently parses an adapter with host rather than target headers |
 > | `emulated-density-drift` | a browser test infers raster size from requested DPR or silently resets a CDP override |
 > | `inline-javascript-tokenization` | C++ formatting can split JavaScript-only tokens inside a macro |
+> | `missing-browser-capability-before-bridge` | a browser API is absent and the native bridge throws before its callback |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -93,6 +94,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0021 · 2026-12-06 · ❌→✅ · #browser #webgpu #wasm
+class: missing-browser-capability-before-bridge
+**Lesson:** Guard the request method before entering Emdawn, then use the adapter callback for the supported-API/no-adapter path. Link the same predicate into each generated entry point and exercise both fault conditions separately.
+**Repro:** `npm run test:browser` in headed mode and `node tools/test-ngfx-wasm.mjs` each measure missing API and null-adapter behavior.
+**Trigger:** Adding a native-to-browser graphics acquisition entry point.
+**Not for:** Full browser or physical GPU compatibility claims.
+mechanized: platform/web/webgpu_capability.cpp
 
 ### EXP-0019 · 2026-12-06 · ❌→✅ · #browser #dpr #playwright
 class: emulated-density-drift

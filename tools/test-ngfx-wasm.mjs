@@ -1,5 +1,5 @@
 // Compare the staged NGfx caller's EmdawnWebGPU output with the authored reference.
-// [TESTED: 2026-12-06 · 30 headed Chromium cases · testcases/reports/2026-12-06_ngfx_render_states.md]
+// [TESTED: 2026-12-06 · 32 headed Chromium cases · testcases/reports/2026-12-06_webgpu_preflight.md]
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -10,6 +10,7 @@ import { runWasmProbe } from './wasm-probe.mjs';
 assert.equal(process.argv.length, 2, 'Usage: node tools/test-ngfx-wasm.mjs');
 const root = resolve(import.meta.dirname, '..');
 const { runDir, staged } = stageReconstruction('ngfx', [
+  'platform/web/webgpu_capability.cpp', 'platform/web/webgpu_capability.h',
   'port/ngfx-probe/CMakeLists.txt', 'port/ngfx-probe/ngfx-contract.h', 'port/ngfx-probe/probe.cpp',
   'tools/test-ngfx-wasm.mjs',
 ]);
@@ -25,6 +26,8 @@ const failures = {
   'unexpected-validation': { status: 4, diagnostic: /uncaptured WebGPU error.*buffer usages/i },
   'missing-source': { status: 5, diagnostic: /source register 3 unavailable/ },
   'alias-source': { status: 6, diagnostic: /source and destination both register 2/ },
+  'missing-api': { status: 4, diagnostic: /WebGPU API is unavailable/ },
+  'missing-adapter': { status: 4, diagnostic: /WebGPU adapter:/ },
 };
 const clear = [160, 150, 84, 255];
 const pattern = [[17, 53, 131, 64], [201, 37, 5, 128], [33, 160, 20, 0], [44, 12, 175, 255]];
@@ -45,8 +48,17 @@ const states = {
   'rgb-mask': { draws: 1, colors: [color, color, color, color] },
   'rgba-mask': { draws: 1, colors: [alpha, alpha, alpha, alpha] },
 };
-const cases = [1, 2].flatMap(dpr => ['draw', 'omit-draw', 'copy', 'copy-omit-draw', ...Object.keys(failures), ...Object.keys(states)]
-  .map(name => ({ name, args: [name], dpr })));
+const cases = [
+  { name: 'missing-api', args: ['draw'], dpr: 1, initScript: () => {
+    Object.defineProperty(navigator, 'gpu', { configurable: true, value: undefined });
+  } },
+  { name: 'missing-adapter', args: ['draw'], dpr: 1, initScript: () => {
+    Object.defineProperty(navigator, 'gpu', { configurable: true, value: { requestAdapter: () => Promise.resolve(null) } });
+  } },
+  ...[1, 2].flatMap(dpr => ['draw', 'omit-draw', 'copy', 'copy-omit-draw',
+    'omit-index', 'missing-register', 'unexpected-validation', 'missing-source', 'alias-source', ...Object.keys(states)]
+    .map(name => ({ name, args: [name], dpr }))),
+];
 for await (const { testCase, result } of runWasmProbe(wasm, 'kr_ngfx_probe', cases, { headed: true, asynchronous: true })) {
   const { name, dpr } = testCase;
   const failure = failures[name];

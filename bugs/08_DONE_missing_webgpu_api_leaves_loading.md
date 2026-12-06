@@ -19,7 +19,7 @@ Run the `missing-api` case of `npm run test:browser` against the generated page 
 
 TWINS-MECH: a native-to-browser graphics request can enter a bridge whose browser object is absent before the success or failure callback can execute.
 
-TWINS: searched `RequestAdapter|requestAdapter|navigator.gpu` across `platform/`, `port/`, `web/` and `tests/`. The standalone C++ NGfx probe is the other unguarded bridge call. Its follow-up is [plan 27](../plans/27_webgpu_preflight_for_ngfx_probe.md). The authored JS reference checks the optional browser API before invoking it.
+TWINS: searched `RequestAdapter|requestAdapter|navigator.gpu` across `platform/`, `port/`, `web/` and `tests/`. The standalone NGfx probe had the same unguarded call and now uses the shared capability check. The authored JS reference checks the optional browser API directly. [Plan 27](../plans/27_DONE_webgpu_preflight_for_ngfx_probe.md)
 
 ## Decisions made without the owner
 
