@@ -12,10 +12,11 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(tools.playwright);
 const root = resolve(import.meta.dirname, '..');
 const material = process.argv[2] === '--material';
-const terrainView = process.argv[2] === '--terrain';
+const actorView = process.argv[2] === '--entrance';
+const terrainView = actorView || process.argv[2] === '--terrain';
 assert.ok(process.argv.length === 2 || ((material || terrainView) && process.argv.length === 3));
 const dist = join(root, 'build', material ? 'web-material' : terrainView ? 'web-terrain' : 'web');
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 
 for (const file of ['index.html', 'kr.js', 'kr.wasm']) {
   if (!existsSync(join(dist, file))) throw new Error(`missing web artifact: ${file}`);
@@ -67,14 +68,18 @@ try {
 async function checkTerrain(browser) {
   const page = await browser.newPage({ viewport: { width: 800, height: 600 }, deviceScaleFactor: 1, hasTouch: true });
   const errors = [];
+  const missionReceipts = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.text().includes('[KR] WebGPU error')) errors.push(message.text());
+    if (message.text().startsWith('[KR] Entrance OnEnterZone:')) missionReceipts.push(message.text());
   });
   try {
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.locator('#status[data-state=ready]').waitFor();
-    assert.match(await page.locator('#status').textContent(), /height field/);
+    assert.match(await page.locator('#status').textContent(), /Entrance|height field/);
+    const overview = page.getByRole('button', { name: 'Overview', exact: true });
+    if (await overview.isVisible()) await overview.click();
     const read = () => page.locator('#canvas').evaluate(canvas => new Promise(resolve => requestAnimationFrame(() => {
       requestAnimationFrame(async () => {
         const context = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d');
@@ -94,6 +99,35 @@ async function checkTerrain(browser) {
     assert.notDeepEqual(turned.hash, initial.hash, 'orbit must change the displayed ground');
     await page.keyboard.press('ArrowLeft');
     assert.deepEqual((await read()).hash, initial.hash, 'inverse orbit restores the same surface');
+    if (actorView) {
+      assert.deepEqual(missionReceipts, ['[KR] Entrance OnEnterZone: PlatformPlace=0 ETStoreState=0 object stage calls=2']);
+      await page.getByRole('button', { name: 'Focus Fritz' }).click();
+      const standing = await read();
+      const state = page.locator('#actor-state');
+      const startAP = Number(await state.getAttribute('data-ap'));
+      const cost = await state.getAttribute('data-mode') === 'turn' ? 1 : 0;
+      assert.equal(startAP, 53, 'Entrance reference starts Fritz at 53 AP');
+      assert.notDeepEqual(standing.hash, initial.hash);
+      await page.screenshot({ path: join(root, 'build', 'entrance-fritz-standing.png') });
+      await page.getByRole('button', { name: 'Crouch' }).click();
+      assert.equal(Number(await state.getAttribute('data-ap')), startAP - cost);
+      await page.keyboard.press('c');
+      assert.equal(Number(await state.getAttribute('data-ap')), startAP - cost, 'repeat crouch is free');
+      // The crouch clip has 35 intervals at 30 Hz.
+      await page.waitForTimeout(1250);
+      assert.notDeepEqual((await read()).hash, standing.hash, 'changing the pose must affect the canvas');
+      await page.screenshot({ path: join(root, 'build', 'entrance-fritz-crouching.png') });
+      await page.keyboard.press('x');
+      assert.equal(Number(await state.getAttribute('data-ap')), startAP - 2 * cost);
+      assert.deepEqual((await read()).hash, standing.hash, 'return to standing restores the skinned mesh');
+      await page.getByRole('button', { name: 'Show map' }).click();
+      await page.getByRole('button', { name: 'Mission camera' }).click();
+      const nativeView = await read();
+      assert.notDeepEqual(nativeView.hash, initial.hash);
+      assert.notDeepEqual(nativeView.hash, standing.hash);
+      await page.screenshot({ path: join(root, 'build', 'entrance-native-perspective.png') });
+      await page.getByRole('button', { name: 'Overview' }).click();
+    }
     await page.mouse.move(400, 300);
     await page.mouse.wheel(120, 0);
     assert.deepEqual((await read()).hash, initial.hash, 'horizontal scroll preserves zoom');

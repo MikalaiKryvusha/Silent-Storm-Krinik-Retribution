@@ -34,6 +34,21 @@ GridRenderer grid;
 kr::web::TerrainMaterial material;
 #elif defined(KR_REFERENCE_TERRAIN)
 kr::web::TerrainView terrain;
+#ifdef KR_REFERENCE_ACTOR
+void updateActorControls() {
+  EM_ASM({
+    document.getElementById('scene-controls').hidden = false;
+    document.getElementById('focus-actor').textContent = $0 ? 'Show map' : 'Focus Fritz';
+    document.getElementById('change-stance').textContent = $1 ? 'Stand' : 'Crouch';
+    document.getElementById('change-stance').disabled = !$3;
+    const state = document.getElementById('actor-state');
+    document.getElementById('mission-camera').textContent = $5 ? 'Overview' : 'Mission camera';
+    state.dataset.ap = String($2);
+    state.dataset.mode = $4 ? 'realtime' : 'turn';
+    state.textContent = 'Fritz · ' + $2 + ' AP · ' + ($4 ? 'Real time' : 'Player’s turn');
+  }, terrain.focused(), terrain.crouching(), terrain.actionPoints(), terrain.canChangeStance(), terrain.realTime(), terrain.missionCamera());
+}
+#endif
 std::optional<double> lastTerrainTouchX;
 double lastTerrainPinch = 0;
 
@@ -308,6 +323,12 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
                                       terrain.rotate(-0.15F);
                                     else if (std::string_view(key->key) == "ArrowRight")
                                       terrain.rotate(0.15F);
+#ifdef KR_REFERENCE_ACTOR
+                                    else if (std::string_view(key->code) == "KeyC" || std::string_view(key->code) == "KeyX") {
+                                      terrain.setCrouched(std::string_view(key->code) == "KeyC");
+                                      updateActorControls();
+                                    }
+#endif
                                     else
                                       return EM_FALSE;
                                     return EM_TRUE;
@@ -329,6 +350,25 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   emscripten_set_touchend_callback("#canvas", nullptr, false, onTerrainTouch);
   emscripten_set_touchcancel_callback("#canvas", nullptr, false, onTerrainTouch);
   setStatus("ready", "Mission height field · drag to rotate · pinch or scroll to zoom");
+#ifdef KR_REFERENCE_ACTOR
+  setStatus("ready", "Entrance · drag to rotate · pinch or scroll to zoom");
+  emscripten_set_click_callback("#focus-actor", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
+    terrain.focusActor();
+    updateActorControls();
+    return EM_TRUE;
+  });
+  emscripten_set_click_callback("#change-stance", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
+    terrain.setCrouched(!terrain.crouching());
+    updateActorControls();
+    return EM_TRUE;
+  });
+  emscripten_set_click_callback("#mission-camera", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
+    terrain.toggleMissionCamera();
+    updateActorControls();
+    return EM_TRUE;
+  });
+  updateActorControls();
+#endif
 #else
   grid.initialize(device, surfaceFormat);
   movementRange.emplace(grid.map(), unit, kBlockedCells);

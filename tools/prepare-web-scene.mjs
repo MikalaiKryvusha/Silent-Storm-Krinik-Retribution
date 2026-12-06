@@ -1,0 +1,97 @@
+// Local Entrance build inputs. The published source tree contains no baked game data.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { stageReconstruction } from './stage-reconstruction.mjs';
+import { readSceneAsset, terrainTextures } from './scene-data.mjs';
+import { stageActorGeometry } from './stage-actor-geometry.mjs';
+import { bakeNativeHead } from './bake-native-head.mjs';
+import { stageActorPose } from './stage-actor-pose.mjs';
+import { stageStance } from './stage-stance.mjs';
+import { stageTerrainHoles } from './stage-terrain-holes.mjs';
+import { stageNativeProjection } from './stage-native-projection.mjs';
+import { stageSceneScript } from './stage-scene-script.mjs';
+import { stageSavedScene } from './stage-saved-scene.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+
+export function prepareWebScene(command, save) {
+  const options = [];
+  if (command !== 'web') {
+    const { runDir, staged } = stageReconstruction('terrain', ['platform/web/terrain_material.cpp',
+      'port/terrain-texture/terrain-texture.cpp', 'port/terrain-texture/terrain-storage.h']);
+    const ids = command === 'web-material' ? [1971] : Object.keys(terrainTextures);
+    for (const id of ids) writeFileSync(join(runDir, String(id)), readSceneAsset('Textures/' + id, terrainTextures[id]));
+    options.push(`-DKR_TERRAIN_SOURCE:PATH=${staged}`, `-DKR_TERRAIN_ASSETS:PATH=${runDir}`);
+  }
+  if (command === 'web-terrain') {
+    const holesStage = stageTerrainHoles();
+    const { runDir, meshStaged: staged } = holesStage;
+    const layout = stageReconstruction('terrainLayout', ['port/terrain-layout/terrain-layout.cpp',
+      'port/terrain-layout/layout-native.h']);
+    const grids = join(runDir, 'terrain');
+    execFileSync('python', ['tools/export-native-terrain.py', save, grids], { cwd: root, stdio: 'inherit' });
+    copyFileSync(save, join(grids, 'mission.sav'));
+    options.push(`-DKR_SCENE_SAVE_SOURCE:PATH=${stageSavedScene()}`);
+    const projection = spawnSync('python', ['-B', 'tools/export-native-projection.py', save],
+      { cwd: root, encoding: 'utf8' });
+    if (projection.error) throw projection.error;
+    if (projection.status !== 0) throw new Error(projection.stderr);
+    writeFileSync(join(grids, 'camera.txt'), projection.stdout);
+    const { vertices, averageColor, tiles } = JSON.parse(readFileSync(join(grids, 'terrain.json'), 'utf8'));
+    if (averageColor.dimensions.some((value, i) => value !== vertices[i])) {
+      throw new Error('This viewer expects one native average color per height sample');
+    }
+    const entrance = tiles.sha256 === '3422212c8d77c6cfb9a01f5930464997ee6e15eaad6fb8ad3715909a0f8439a1';
+    let actorAssets = '';
+    let sceneScript = '';
+    if (entrance) {
+      sceneScript = join(runDir, 'script');
+      execFileSync('python', ['-B', 'tools/export-scene-script.py', save, sceneScript], { cwd: root, stdio: 'inherit' });
+      const script = JSON.parse(readFileSync(join(sceneScript, 'script.json'), 'utf8'));
+      const code = readFileSync(join(sceneScript, 'entrance.lua'));
+      if (createHash('sha256').update(code).digest('hex') !== '47d4e7e151f4be18a5518d4e6f61d93de67e05bc7ecdfaad5e1b1c5192c49877') {
+        throw new Error('Unexpected Entrance startup script');
+      }
+      writeFileSync(join(sceneScript, 'objects.txt'), script.objects.map(o =>
+        [o.name, o.classId, o.stage, o.maxStage, o.hp, o.maxHp].join(' ')).join('\n') + '\n');
+      const vm = stageSceneScript();
+      options.push(`-DKR_SCENE_SCRIPT_SOURCE:PATH=${vm.staged}`, `-DKR_LUA_SOURCE:PATH=${vm.luaStaged}`);
+      const observed = spawnSync('python', ['-B', 'tools/export-native-actor.py', save,
+        '--complete', join(root, 'upstream/Complete')], { cwd: root, encoding: 'utf8' });
+      if (observed.error) throw observed.error;
+      if (observed.status === 0) {
+        const actor = JSON.parse(observed.stdout);
+        actorAssets = join(runDir, 'actor');
+        for (const [folder, ids] of Object.entries({ Geometries: [1793, 67329, 132865, 198401], Binds: [1793],
+          Skeletons: [8], Animations: [687, 685], Textures: [1882, 6761, 1884, 1885, 2176, 2198, 2197] })) {
+          for (const id of ids) {
+            const path = folder + '/' + id;
+            const dest = join(actorAssets, path);
+            mkdirSync(dirname(dest), { recursive: true });
+            writeFileSync(dest, readSceneAsset(path));
+          }
+        }
+        writeFileSync(join(actorAssets, 'placement.txt'), [...actor.position, actor.yawRadians, actor.clip, actor.progress].join(' ') + '\n');
+        const s = actor.stance;
+        writeFileSync(join(actorAssets, 'stance.txt'), [s.pose, s.currentAP, s.maxAP, +s.frozenToMax, +s.realTime,
+          s.cheatFlags, +s.hasCheapPose, s.cheapPoseParameter, +s.baseCostPresent, s.baseCostAP].join(' ') + '\n');
+      } else {
+        console.warn('Terrain-only build:', observed.stderr.trim());
+      }
+    }
+    if (actorAssets) {
+      const prepared = stageActorGeometry();
+      bakeNativeHead(join(actorAssets, 'Fritz'), prepared);
+      options.push(`-DKR_ACTOR_SOURCE:PATH=${prepared.staged}`, `-DKR_ACTOR_POSE_SOURCE:PATH=${stageActorPose().staged}`,
+        `-DKR_STANCE_SOURCE:PATH=${stageStance().staged}`);
+    }
+    options.push(`-DKR_ACTOR_ASSETS:PATH=${actorAssets}`);
+    options.push(`-DKR_ENTRANCE_SCRIPT:PATH=${sceneScript}`);
+    options.push(`-DKR_TERRAIN_MESH_SOURCE:PATH=${staged}`, `-DKR_TERRAIN_GRIDS:PATH=${grids}`,
+      `-DKR_TERRAIN_LAYOUT_SOURCE:PATH=${layout.staged}`, `-DKR_TERRAIN_HOLES_SOURCE:PATH=${holesStage.staged}`,
+      `-DKR_PROJECTION_SOURCE:PATH=${stageNativeProjection().staged}`);
+  }
+  return options;
+}

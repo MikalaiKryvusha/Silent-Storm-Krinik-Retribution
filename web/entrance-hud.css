@@ -1,0 +1,141 @@
+/* The HUD uses CSS pixels independently of the WebGPU surface's backing scale. */
+#scene-controls {
+  --hud-type: 15px;
+  --hud-name: 21px;
+  --hud-number: 30px;
+  --hud-hit: 44px;
+  --hud-icon: 40px;
+  --hud-gap: 6px;
+  --hud-pad: 8px;
+  --hud-inset: 10px;
+  position: fixed;
+  z-index: 1;
+  inset-inline: max(var(--hud-inset), env(safe-area-inset-left)) max(var(--hud-inset), env(safe-area-inset-right));
+  bottom: max(var(--hud-inset), env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--hud-gap);
+  color: #fff2d6;
+  font: 600 var(--hud-type)/1.2 system-ui, sans-serif;
+  pointer-events: none;
+}
+
+#scene-controls[hidden] { display: none; }
+
+#scene-controls[data-size="large"] {
+  --hud-type: 21px;
+  --hud-name: 29px;
+  --hud-number: 39px;
+  --hud-hit: 60px;
+  --hud-icon: 54px;
+  --hud-gap: 8px;
+  --hud-pad: 10px;
+  --hud-inset: 14px;
+}
+
+.hud-actor, .hud-commands {
+  pointer-events: auto;
+  padding: var(--hud-pad);
+  border: 1px solid #6f6654;
+  border-top: 2px solid #998c73;
+  border-radius: 3px;
+  background: linear-gradient(160deg, #39372c, #24231f 44%, #1a1917);
+  box-shadow: inset 0 0 0 1px #17160f, 0 2px 6px #000b;
+}
+
+.hud-actor { min-width: 13em; }
+
+#actor-state {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "actor ap" "turn ap";
+  align-items: center;
+  gap: 2px 1em;
+  padding: .3em .6em;
+  border: 1px solid #514c39;
+  border-inline-start: 4px solid #9fa565;
+  background: linear-gradient(105deg, #383e28, #22251c);
+}
+
+#hud-actor-name {
+  grid-area: actor;
+  color: #fff3da;
+  font-size: var(--hud-name);
+  line-height: 1.08;
+}
+
+#hud-turn-mode { grid-area: turn; color: #d6dac1; font-weight: 500; }
+.hud-ap { grid-area: ap; color: #f5ce84; white-space: nowrap; }
+.hud-ap abbr { font-size: .85em; text-decoration: none; }
+#hud-actor-ap { font: 700 var(--hud-number)/1.08 ui-monospace, monospace; }
+
+.hud-commands, .hud-camera { display: flex; align-items: stretch; gap: var(--hud-gap); }
+.hud-camera {
+  padding-inline-end: var(--hud-gap);
+  border-inline-end: 1px solid #5f5949;
+}
+
+.hud-commands button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: var(--hud-hit);
+  min-width: var(--hud-hit);
+  padding: .42em .72em;
+  border: 1px solid #82755d;
+  border-radius: 2px;
+  background: linear-gradient(#48453a, #323027);
+  box-shadow: inset 0 1px #635e4f, inset 0 -2px #25231e;
+  color: #fff3da;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) {
+  .hud-commands button:hover:enabled { color: #fff; border-color: #e3c88a; }
+}
+.hud-commands button:active:enabled { background: #524d38; box-shadow: inset 0 2px 3px #201e17; }
+.hud-commands button:focus-visible { outline: 3px solid #ffe2a5; outline-offset: 2px; }
+.hud-commands button:disabled { cursor: default; color: #c2b9a2; background: #2c2b26; border-color: #5d594d; }
+
+#change-stance { gap: .45em; background: linear-gradient(#50583a, #343a27); padding-block: 0; }
+#change-stance::before {
+  content: "";
+  width: var(--hud-icon);
+  height: var(--hud-icon);
+  flex: none;
+  background: url("ui/crouch.png") center / contain no-repeat;
+}
+#change-stance[data-target-pose="stand"]::before { background-image: url("ui/stand.png"); }
+#change-stance[data-target-pose="crouch"]:disabled::before { background-image: url("ui/crouch-disabled.png"); }
+#change-stance[data-target-pose="stand"]:disabled::before { filter: grayscale(1); opacity: .7; }
+#hud-large-toggle[aria-pressed="true"] { border-color: #d4cb97; background: #414932; }
+
+/* Preserve the entire command labels on a narrow TV viewport, mobile or zoomed page. */
+@media (max-width: 1020px) {
+  #scene-controls[data-size="large"] { flex-wrap: wrap; }
+}
+@media (max-width: 740px) {
+  #scene-controls { flex-direction: column; align-items: stretch; }
+  .hud-actor { min-width: 0; align-self: flex-start; }
+  #actor-state { min-width: 12em; }
+  .hud-commands > *, .hud-camera button { flex: 1 1 auto; }
+}
+@media (max-width: 570px) {
+  .hud-commands { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hud-camera { display: contents; }
+  #change-stance { grid-row: 1; grid-column: 1; }
+  #focus-actor { grid-row: 1; grid-column: 2; }
+  #mission-camera { grid-row: 2; grid-column: 1; }
+  #hud-large-toggle { grid-row: 2; grid-column: 2; }
+  .hud-actor { align-self: stretch; }
+  #actor-state { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "actor turn ap"; }
+  #hud-turn-mode { justify-self: start; }
+  #scene-controls[data-size="large"] { --hud-type: 18px; --hud-name: 24px; --hud-icon: 44px; --hud-hit: 52px; }
+}
+@media (max-height: 420px) and (min-width: 571px) {
+  #scene-controls, #scene-controls[data-size="large"] { --hud-gap: 4px; --hud-pad: 5px; --hud-inset: 5px; }
+}

@@ -1,14 +1,14 @@
 // Native and web builds for the vertical slice; all machine paths come from toolchain.mjs.
 // [TESTED: 2026-11-21 · native/web build commands · testcases/reports/2026-11-21_browser_mvp.md]
-import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { emscriptenEnv, tools } from './toolchain.mjs';
-import { stageReconstruction } from './stage-reconstruction.mjs';
+
 
 const root = resolve(import.meta.dirname, '..');
-const command = process.argv[2] || 'check';
+const captureEntrance = process.argv[2] === 'web-entrance';
+const command = captureEntrance ? 'web-terrain' : process.argv[2] || 'check';
 
 function run(tool, args, options = {}) {
   const result = spawnSync(tool, args, { cwd: root, stdio: 'inherit', ...options });
@@ -39,35 +39,33 @@ if (command === 'check') {
 } else if (['web', 'web-material', 'web-terrain'].includes(command)) {
   checkCoreBoundary();
   const output = join(root, 'build', command);
-  const options = [];
-  if (command === 'web-terrain') {
-    if (process.argv.length !== 4) throw new Error('Usage: npm run build:web:terrain -- <native game.sav>');
-    const { runDir, staged } = stageReconstruction('terrainMesh', ['port/terrain-mesh/terrain-mesh.cpp',
-      'platform/web/terrain_view.cpp', 'tools/export-native-terrain.py']);
-    const grids = join(runDir, 'terrain');
-    run('python', ['tools/export-native-terrain.py', resolve(process.argv[3]), grids]);
-    const { cells, vertices, averageColor } = JSON.parse(readFileSync(join(grids, 'terrain.json'), 'utf8'));
-    if (averageColor.dimensions.some((value, i) => value !== vertices[i])) {
-      throw new Error('This viewer expects one native average color per height sample');
-    }
-    writeFileSync(join(grids, 'cells.txt'), cells.join(' ') + '\n');
-    options.push(`-DKR_TERRAIN_MESH_SOURCE:PATH=${staged}`, `-DKR_TERRAIN_GRIDS:PATH=${grids}`);
+  const save = process.argv[3] ? resolve(process.argv[3]) : undefined;
+  if (command === 'web-terrain' && !save && !captureEntrance) {
+    throw new Error('Usage: npm run build:web:terrain -- <native game.sav>');
   }
-  if (command === 'web-material') {
-    const { runDir, staged } = stageReconstruction('terrain', ['platform/web/terrain_material.cpp',
-      'port/terrain-texture/terrain-texture.cpp', 'port/terrain-texture/terrain-storage.h']);
-    const asset = join(runDir, '1971');
-    const bytes = execFileSync('git', ['--no-replace-objects', '-C', join(root, 'upstream'), 'show',
-      'ae9231708a0c5e375c67e3bd4615c59fe113cb11:Complete/Textures/1971']);
-    if (createHash('sha256').update(bytes).digest('hex') !== 'b5a9d8217732b64cb059724bb9e700e1960c8ac9cf9d3897bd52e200e2b70466') {
-      throw new Error('Unexpected bytes for native terrain texture 1971');
+  let sourceSave = save;
+  if (captureEntrance && !sourceSave) {
+    const checkout = join(root, 'Silent-Storm-Reconstruction');
+    const native = join(checkout, 'build');
+    if (!existsSync(join(native, 'CMakeCache.txt'))) {
+      run(tools.cmake, ['-S', checkout, '-B', native, '-G', 'Visual Studio 17 2022', '-A', 'Win32']);
     }
-    writeFileSync(asset, bytes);
-    options.push(`-DKR_TERRAIN_SOURCE:PATH=${staged}`, `-DKR_TERRAIN_ASSET:FILEPATH=${asset}`);
+    run(tools.cmake, ['--build', native, '--target', 'Game', '--config', 'RelWithDebInfo']);
+    const capture = spawnSync('powershell', ['-NoProfile', '-File', 'tools/native-reference-scene.ps1',
+      '-Scene', 'Entrance', '-TurnBased'], { cwd: root, encoding: 'utf8' });
+    if (capture.stdout) process.stdout.write(capture.stdout);
+    if (capture.stderr) process.stderr.write(capture.stderr);
+    if (capture.error) throw capture.error;
+    if (capture.status !== 0) throw new Error('The native Entrance capture failed');
+    const directory = /^Run directory (.+)\r?$/m.exec(capture.stdout)?.[1]?.trim();
+    if (!directory) throw new Error('The native Entrance capture did not report its run directory');
+    sourceSave = join(directory, 'save/default/kr_entrance/game.sav');
   }
+  const options = command === 'web' ? [] : (await import('./prepare-web-scene.mjs')).prepareWebScene(command, sourceSave);
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });
-  copyFileSync(join(root, 'web', 'index.html'), join(output, 'index.html'));
+  // The page and the combat HUD stylesheet it links (web/entrance-hud.css) ship together.
+  for (const file of ['index.html', 'entrance-hud.css']) copyFileSync(join(root, 'web', file), join(output, file));
 } else {
   console.error('usage: node tools/build.mjs check|native|web|web-material|web-terrain <native game.sav>');
   process.exit(2);

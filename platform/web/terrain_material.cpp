@@ -2,10 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
-#include <vector>
-
-#include "terrain-texture.h"
+#include "terrain_asset.h"
 
 namespace kr::web {
 namespace {
@@ -27,14 +24,8 @@ struct Vertex {
 }
 
 bool TerrainMaterial::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat) {
-  std::ifstream file("/Textures/1971", std::ios::binary | std::ios::ate);
-  const auto size = file.tellg();
-  if (size <= 0 || size > 16 * 1024 * 1024) return false;
-  std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
-  file.seekg(0);
-  if (!file.read(reinterpret_cast<char*>(bytes.data()), size)) return false;
   TerrainTexture image;
-  if (!decodeTerrainTexture(bytes.data(), bytes.size(), image)) return false;
+  if (!loadTerrainTexture(1971, 0, image)) return false;
   width_ = static_cast<unsigned>(image.width);
   height_ = static_cast<unsigned>(image.height);
 

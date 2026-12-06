@@ -6,32 +6,63 @@
 #include <cstdint>
 #include <fstream>
 #include <vector>
+#include <emscripten/emscripten.h>
 
 #include "terrain-mesh.h"
+#include "terrain-holes.h"
+#include "saved-scene.h"
+#include "terrain-layout.h"
+#include "terrain_asset.h"
+#ifdef KR_ENTRANCE_SCRIPT
+#include "scene-script.h"
+#endif
 
 namespace kr::web {
 namespace {
+#ifdef KR_ENTRANCE_SCRIPT
+bool startEntrance(EntranceScriptState& scene) {
+  std::ifstream script("/script/entrance.lua", std::ios::binary);
+  std::ifstream objects("/script/objects.txt");
+  if (!script || !objects) return false;
+  const std::string source((std::istreambuf_iterator<char>(script)), {});
+  SceneScriptObject obj;
+  while (objects >> obj.name >> obj.classId >> obj.stage >> obj.maxStage >> obj.hp >> obj.maxHp) scene.objects.push_back(obj);
+  std::string error;
+  if (!objects.eof() || scene.objects.empty() || !runEntranceStartup(source, scene, error)) {
+    std::fprintf(stderr, "Entrance script: %s\n", error.c_str());
+    return false;
+  }
+  const auto platform = scene.variables.find("PlatformPlace");
+  const auto store = scene.variables.find("ETStoreState");
+  if (platform == scene.variables.end() || store == scene.variables.end()) return false;
+  std::printf("[KR] Entrance OnEnterZone: PlatformPlace=%s ETStoreState=%s object stage calls=%d\n",
+              platform->second.c_str(), store->second.c_str(), scene.stageCalls);
+  return true;
+}
+#endif
 struct Vertex {
   float x, y, z;
   std::array<std::uint8_t, 4> color;
+  float u, v;
+  std::uint32_t layer;
 };
 
 constexpr char source[] = R"wgsl(
-struct Camera { centerScale: vec4f, direction: vec4f }
-@group(0) @binding(0) var<uniform> camera: Camera;
-struct V { @builtin(position) clip: vec4f, @location(0) world: vec3f, @location(1) color: vec3f }
-@vertex fn vertexMain(@location(0) position: vec3f, @location(1) color: vec4f) -> V {
-  let local = (position - camera.centerScale.xyz) * camera.centerScale.w;
-  let side = dot(local.xy, camera.direction.xy);
-  let away = dot(local.xy, vec2f(-camera.direction.y, camera.direction.x));
-  // Orthographic inspection camera, 45 degrees above the horizontal plane.
-  return V(vec4f(side * camera.direction.z, (away + local.z) * 0.7071068 * camera.direction.w,
-                 0.5 + (away - local.z) * 0.125, 1), position, color.rgb);
+@group(0) @binding(0) var<uniform> camera: mat4x4f;
+@group(0) @binding(1) var diffuseAtlas: texture_2d_array<f32>;
+@group(0) @binding(2) var linearSampler: sampler;
+struct V { @builtin(position) clip: vec4f, @location(0) world: vec3f, @location(1) color: vec3f,
+           @location(2) uv: vec2f, @location(3) @interpolate(flat) layer: u32 }
+@vertex fn vertexMain(@location(0) position: vec3f, @location(1) color: vec4f,
+                      @location(2) uv: vec2f, @location(3) layer: u32) -> V {
+  return V(camera * vec4f(position, 1), position, color.rgb, uv, layer);
 }
 @fragment fn fragmentMain(input: V) -> @location(0) vec4f {
   let normal = normalize(cross(dpdx(input.world), dpdy(input.world)));
   let diffuse = 0.40 + 0.60 * abs(dot(normal, normalize(vec3f(-0.4, -0.5, 1))));
-  return vec4f(input.color * diffuse, 1);
+  let hasMaterial = input.layer != 0xffffffffu;
+  let albedo = textureSample(diffuseAtlas, linearSampler, input.uv, select(0u, input.layer, hasMaterial));
+  return vec4f(select(input.color, albedo.rgb, hasMaterial) * diffuse, 1);
 }
 )wgsl";
 
@@ -46,43 +77,87 @@ wgpu::Buffer upload(const wgpu::Device& device, wgpu::BufferUsage usage, const v
 }
 
 bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat) {
-  int width = 0, height = 0;
-  std::ifstream dimensions("/terrain/cells.txt");
-  if (!(dimensions >> width >> height) || width <= 0 || height <= 0 || width > 512 || height > 512 ||
-      width % terrainGroupCells || height % terrainGroupCells) return false;
-  const std::size_t count = (width + 1) * (height + 1);
-  std::vector<std::uint16_t> heights(count);
-  std::vector<std::array<std::uint8_t, 4>> colors(count);
-  std::ifstream heightsFile("/terrain/height.u16le", std::ios::binary);
-  std::ifstream colorsFile("/terrain/average.rgba8", std::ios::binary);
-  if (!heightsFile.read(reinterpret_cast<char*>(heights.data()), count * 2) ||
-      !colorsFile.read(reinterpret_cast<char*>(colors.data()), count * 4)) return false;
+#ifdef KR_ENTRANCE_SCRIPT
+  if (!startEntrance(scriptState_)) return false;
+#endif
+  std::ifstream slot("/terrain/mission.sav", std::ios::binary | std::ios::ate);
+  const auto length = slot.tellg();
+  if (length <= 0 || length > 64 * 1024 * 1024) return false;
+  std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
+  slot.seekg(0);
+  SavedTerrain saved;
+  if (!slot.read(reinterpret_cast<char*>(bytes.data()), length) || !readSavedTerrain(bytes.data(), bytes.size(), saved)) return false;
+  const int width = saved.width, height = saved.height;
+  if (width % terrainGroupCells || height % terrainGroupCells) return false;
+  const auto& heights = saved.heights;
+  const auto& tiles = saved.tiles;
+  const auto& colors = saved.average;
+  const auto count = heights.size();
+  // Only the two rectangular invisible Entrance holes have a verified clipping contract.
+  const std::vector<TerrainHole> empty;
+  const auto& holes = saved.variant == 3845 ? saved.holes : empty;
+  std::printf("[KR] Native save variant %u: %dx%d cells, %zu heights, %zu holes\n", saved.variant, width, height, count, holes.size());
+  const unsigned layers = (width / terrainGroupCells) * (height / terrainGroupCells);
+  const bool supported = layers <= 256 && std::all_of(tiles.begin(), tiles.end(), [](auto tile) {
+                           return tile == 74 || tile == 76 || tile == 79;
+                         });
+  const std::array<int, 3> ids{1913, 1971, 1716};
+  std::array<TerrainTexture, 3> images;
+  std::array<TerrainAtlasView, 3> atlases;
+  if (supported) {
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+      if (!loadTerrainTexture(ids[i], ids[i] == 1716 ? 1 : 0, images[i])) return false;
+      atlases[i] = {ids[i], images[i].width, images[i].height, images[i].rgba.data(), images[i].rgba.size()};
+    }
+  }
+  // WebGPU guarantees at least 256 array layers. Other maps retain their stored average colors.
+  wgpu::TextureDescriptor texture{};
+  texture.format = wgpu::TextureFormat::RGBA8Unorm;
+  texture.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
+  texture.size = supported ? wgpu::Extent3D{256, 256, layers} : wgpu::Extent3D{1, 1, 1};
+  auto ground = device.CreateTexture(&texture);
+  wgpu::TexelCopyTextureInfo destination{};
+  destination.texture = ground;
+  wgpu::TexelCopyBufferLayout row{};
+  row.bytesPerRow = 256 * 4;
+  const wgpu::Extent3D oneGroup{256, 256, 1};
 
   std::vector<Vertex> vertices;
   std::vector<std::uint32_t> indices;
   for (int gy = 0; gy < height / terrainGroupCells; ++gy) {
     for (int gx = 0; gx < width / terrainGroupCells; ++gx) {
       TerrainMesh group;
-      if (!buildTerrainGroup(heights.data(), count, width, height, gx, gy, group)) return false;
+      if (!buildTerrainTopGroup(heights.data(), count, width, height, gx, gy, holes.data(), holes.size(), group)) return false;
+      if (group.indices.empty()) continue;
       const auto base = static_cast<std::uint32_t>(vertices.size());
+      const auto layer = supported ? static_cast<unsigned>(gy * (width / terrainGroupCells) + gx) : UINT32_MAX;
+      if (supported) {
+        std::vector<std::uint8_t> baked;
+        if (!bakeTerrainGroup(tiles.data(), count, width, height, gx, gy, atlases.data(), atlases.size(), baked)) return false;
+        destination.origin.z = layer;
+        device.GetQueue().WriteTexture(&destination, baked.data(), baked.size(), &row, &oneGroup);
+      }
       for (const auto& v : group.vertices) {
         const auto x = gx * terrainGroupCells + static_cast<int>(std::lround(v.u * terrainGroupCells));
         const auto y = gy * terrainGroupCells + static_cast<int>(std::lround(v.v * terrainGroupCells));
-        vertices.push_back({v.x, v.y, v.z, colors[y * (width + 1) + x]});
+        vertices.push_back({v.x, v.y, v.z, colors[y * (width + 1) + x], v.u, v.v, layer});
       }
       for (const auto index : group.indices) indices.push_back(base + index);
     }
   }
+  if (indices.empty()) return false;
   const auto [low, high] = std::minmax_element(vertices.begin(), vertices.end(), [](const auto& a, const auto& b) { return a.z < b.z; });
-  centerX_ = vertices.back().x / 2;
-  centerY_ = vertices.back().y / 2;
+  const auto [left, right] = std::minmax_element(vertices.begin(), vertices.end(), [](const auto& a, const auto& b) { return a.x < b.x; });
+  const auto [near, far] = std::minmax_element(vertices.begin(), vertices.end(), [](const auto& a, const auto& b) { return a.y < b.y; });
+  centerX_ = (left->x + right->x) / 2;
+  centerY_ = (near->y + far->y) / 2;
   centerZ_ = (high->z + low->z) / 2;
   radius_ = std::hypot(std::hypot(centerX_, centerY_), (high->z - low->z) / 2);
   vertices_ = upload(device, wgpu::BufferUsage::Vertex, vertices.data(), vertices.size() * sizeof(Vertex));
   indices_ = upload(device, wgpu::BufferUsage::Index, indices.data(), indices.size() * sizeof(indices[0]));
   indexCount_ = static_cast<unsigned>(indices.size());
   wgpu::BufferDescriptor uniform{};
-  uniform.size = 8 * sizeof(float);
+  uniform.size = 16 * sizeof(float);
   uniform.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
   camera_ = device.CreateBuffer(&uniform);
 
@@ -91,15 +166,21 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   wgpu::ShaderModuleDescriptor module{};
   module.nextInChain = &code;
   auto shader = device.CreateShaderModule(&module);
-  wgpu::VertexAttribute attributes[2]{};
+  wgpu::VertexAttribute attributes[4]{};
   attributes[0].format = wgpu::VertexFormat::Float32x3;
   attributes[1].format = wgpu::VertexFormat::Unorm8x4;
   attributes[1].shaderLocation = 1;
   attributes[1].offset = offsetof(Vertex, color);
+  attributes[2].format = wgpu::VertexFormat::Float32x2;
+  attributes[2].shaderLocation = 2;
+  attributes[2].offset = offsetof(Vertex, u);
+  attributes[3].format = wgpu::VertexFormat::Uint32;
+  attributes[3].shaderLocation = 3;
+  attributes[3].offset = offsetof(Vertex, layer);
   wgpu::VertexBufferLayout layout{};
   layout.arrayStride = sizeof(Vertex);
   layout.attributes = attributes;
-  layout.attributeCount = 2;
+  layout.attributeCount = 4;
   wgpu::ColorTargetState target{};
   target.format = surfaceFormat;
   wgpu::FragmentState fragment{};
@@ -119,14 +200,48 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   descriptor.fragment = &fragment;
   descriptor.depthStencil = &depth;
   pipeline_ = device.CreateRenderPipeline(&descriptor);
-  wgpu::BindGroupEntry entry{};
-  entry.buffer = camera_;
-  entry.size = uniform.size;
+  wgpu::BindGroupEntry entries[3]{};
+  entries[0].buffer = camera_;
+  entries[0].size = uniform.size;
+  wgpu::TextureViewDescriptor view{};
+  view.dimension = wgpu::TextureViewDimension::e2DArray;
+  entries[1].binding = 1;
+  entries[1].textureView = ground.CreateView(&view);
+  wgpu::SamplerDescriptor sampling{};
+  sampling.magFilter = wgpu::FilterMode::Linear;
+  sampling.minFilter = wgpu::FilterMode::Linear;
+  entries[2].binding = 2;
+  entries[2].sampler = device.CreateSampler(&sampling);
   wgpu::BindGroupDescriptor bind{};
   bind.layout = pipeline_.GetBindGroupLayout(0);
-  bind.entryCount = 1;
-  bind.entries = &entry;
+  bind.entryCount = 3;
+  bind.entries = entries;
   binding_ = device.CreateBindGroup(&bind);
+  std::ifstream cameraFile("/terrain/camera.txt");
+  auto& c = savedCamera_;
+  if (!(cameraFile >> c.anchor[0] >> c.anchor[1] >> c.anchor[2] >> c.rod >> c.pitch >> c.yaw >> c.roll >>
+        c.fov >> c.nearClip >> c.farClip)) return false;
+  for (auto& value : c.screenRect)
+    if (!(cameraFile >> value)) return false;
+  for (auto& value : c.shake)
+    if (!(cameraFile >> value)) return false;
+#ifdef KR_REFERENCE_ACTOR
+  float yaw, progress;
+  int clip;
+  std::ifstream placement("/placement.txt");
+  if (!(placement >> spawn_[0] >> spawn_[1] >> spawn_[2] >> yaw >> clip >> progress)) return false;
+  std::ifstream rpg("/stance.txt");
+  int pose;
+  if (!(rpg >> pose >> stance_.currentAP >> stance_.maxAP >> stance_.frozenToMax >> stance_.realTime >>
+        stance_.cheatFlags >> stance_.hasCheapPose >> stance_.cheapPoseParameter >> stance_.baseCostPresent >> stance_.baseCostAP)) return false;
+  stance_.pose = static_cast<Stance>(pose);
+  const auto initial = kr::changeStance(stance_, stance_.pose);
+  if (initial.status != StanceStatus::unchanged || (crouching() ? 685 : 687) != clip) return false;
+  displayedAP_ = initial.displayedAP;
+  clipStart_ = emscripten_get_now() - (crouching() ? progress * (35000.0 / 30.0) : 0);
+  if (!actor_.initialize(device, surfaceFormat, camera_, spawn_, yaw)) return false;
+  missionCamera_ = true;
+#endif
   return true;
 }
 
@@ -138,19 +253,63 @@ void TerrainView::resize(const wgpu::Device& device, unsigned width, unsigned he
   depth_ = device.CreateTexture(&texture).CreateView();
 }
 
-void TerrainView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, unsigned width, unsigned height) const {
+void TerrainView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, unsigned width, unsigned height) {
   const float aspect = static_cast<float>(width) / height;
-  const float fit = 0.94F * zoom_;
-  const std::array<float, 8> view{centerX_, centerY_, centerZ_, 1 / radius_, std::cos(angle_), std::sin(angle_),
-                                  fit / std::max(aspect, 1.0F), fit * std::min(aspect, 1.0F)};
+  float fit = 0.94F * zoom_;
+  std::array<float, 3> center{centerX_, centerY_, centerZ_};
+#ifdef KR_REFERENCE_ACTOR
+  if (focused_) {
+    center = spawn_;
+    center[2] += 0.85F;
+    fit = radius_ * zoom_ / 1.8F;
+  }
+#endif
+  const float cs = std::cos(angle_), sn = std::sin(angle_);
+  const float sx = fit / (radius_ * std::max(aspect, 1.0F));
+  const float sy = 0.7071068F * fit * std::min(aspect, 1.0F) / radius_;
+  const float dz = 0.125F / radius_;
+  std::array<float, 16> view{cs * sx, -sn * sy, -sn * dz, 0,
+                             sn * sx, cs * sy, cs * dz, 0,
+                             0, sy, -dz, 0,
+                             0, 0, 0.5F, 1};
+  for (int i = 0; i < 3; ++i) view[12 + i] -= view[i] * center[0] + view[4 + i] * center[1] + view[8 + i] * center[2];
+  if (missionCamera_ && !missionViewProjection(savedCamera_, width, height, view)) return;
   queue.WriteBuffer(camera_, 0, view.data(), sizeof(view));
   pass.SetPipeline(pipeline_);
   pass.SetBindGroup(0, binding_);
   pass.SetVertexBuffer(0, vertices_);
   pass.SetIndexBuffer(indices_, wgpu::IndexFormat::Uint32);
   pass.DrawIndexed(indexCount_);
+#ifdef KR_REFERENCE_ACTOR
+  actor_.draw(queue, pass, crouching(), static_cast<float>((emscripten_get_now() - clipStart_) / 1000));
+#endif
 }
 
-void TerrainView::rotate(float radians) { angle_ += radians; }
-void TerrainView::zoom(float delta) { zoom_ = std::clamp(zoom_ * std::exp(delta), 0.5F, 4.0F); }
+#ifdef KR_REFERENCE_ACTOR
+void TerrainView::setCrouched(bool crouch) {
+  const auto next = crouch ? Stance::crouch : Stance::stand;
+  const auto action = kr::changeStance(stance_, next);
+  if (action.status != StanceStatus::changed) return;
+  displayedAP_ = action.displayedAP;
+  clipStart_ = emscripten_get_now();
+}
+
+bool TerrainView::canChangeStance() const {
+  auto probe = stance_;
+  return kr::changeStance(probe, crouching() ? Stance::stand : Stance::crouch).status == StanceStatus::changed;
+}
+#endif
+
+void TerrainView::rotate(float radians) {
+  if (missionCamera_)
+    savedCamera_.yaw += radians;
+  else
+    angle_ += radians;
+}
+void TerrainView::zoom(float delta) {
+  if (missionCamera_)
+    savedCamera_.rod = std::clamp(savedCamera_.rod * std::exp(-delta), 2.0F, 90.0F);
+  else
+    zoom_ = std::clamp(zoom_ * std::exp(delta), 0.5F, 4.0F);
+}
 }  // namespace kr::web
