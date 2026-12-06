@@ -16,6 +16,7 @@ MODEL, MISSION_UNIT, RPG_UNIT, SKILL = 0x02511000, 0x02511016, 0x24051150, 0x240
 SKELETON, SEQUENCE, MEMORY = 0x01321150, 0x01321154, 0x11941151
 TERRAIN, ANIMATION, STAND, LINEAR = 0x11651140, 0x01321155, 0x12041189, 0x01321151
 CLIP_DIGESTS = {
+    290: "664d9b3831dd93c287accb1b317392920e33e23be8cae0454eb92007acd9f5fe",
     687: "b972378e05670f3fb910303f7dbdc2607bf1901ebcf441de66271686f19858c9",
     685: "963e7bef1782baffc89ab4dab48eeedb9c5e5527989541f735691843b6c9260d",
 }
@@ -34,7 +35,7 @@ def dbref(obj, tag):
     return uint32(field(field(obj, tag), 1))
 
 
-def actor_graph(data):
+def actor_graph(data, slot=0):
     classes = {PLAYER, TRACKER, UNIT, MODEL, MISSION_UNIT, RPG_UNIT, SKILL,
                SKELETON, SEQUENCE, MEMORY, TERRAIN, ANIMATION, STAND, LINEAR, WORLD, WORLD_PLAYER,
                PERK_TREE, PERK}
@@ -45,9 +46,9 @@ def actor_graph(data):
 
     player = follow(mission, 11, PLAYER)
     units = list(chunks(field(player, 7)))
-    if not units or units[0][0] != 1:
-        raise ValueError("first player-unit tracker absent")
-    tracker = body(uint32(units[0][1]), TRACKER)
+    if not 0 <= slot < len(units) or units[slot][0] != 1:
+        raise ValueError("player-unit tracker absent")
+    tracker = body(uint32(units[slot][1]), TRACKER)
     base = field(follow(tracker, 3, UNIT), 2)
     position = uint32(field(field(field(base, 5), 2), 1))
     model = follow(base, 13, MODEL)
@@ -69,12 +70,17 @@ def actor_graph(data):
         "actionPoints": cap if frozen == b"\x01" else min(current, cap),
         "stance": saved_stance(mission, rpg, body, current, cap, frozen == b"\x01", position >> 30),
     }
-    if (result["name"], result["persona"], result["geometry"], result["skeleton"]) != ("Fritz", 54, 1793, 8):
-        raise ValueError("unsupported first actor or model")
+    identities = [("Fritz",54,1793,8), ("Rocco",53,1857,8), ("Klaus",14,1792,8)]
+    if slot >= len(identities) or (result["name"], result["persona"], result["geometry"], result["skeleton"]) != identities[slot]:
+        raise ValueError("unsupported player tracker identity or model")
     return result, field(base, 19), body, follow
 
-def inspect_actor(data):
-    result, animator, body, follow = actor_graph(data)
+class MissingPoseCache(ValueError):
+    """The native slot has no terrain-adjusted pose from which to locate this actor."""
+
+
+def inspect_actor(data, slot=0):
+    result, animator, body, follow = actor_graph(data, slot)
 
     def active_input(sequence):
         segments = list(chunks(field(sequence, 2)))
@@ -107,6 +113,8 @@ def inspect_actor(data):
     progress = v0 + fraction * (v1 - v0)
     cached = field(memorizer, 4)
     count = uint32(field(cached, 1))
+    if count == 0:
+        raise MissingPoseCache("empty native terrain-adjusted pose cache")
     records = field(cached, 2)
     if count != 63 or len(records) != count * 44:
         raise ValueError("unexpected cached skeleton pose")
@@ -120,8 +128,8 @@ def inspect_actor(data):
     return result, bones, floats(field(stand, 2), 3)
 
 
-def export_actor(data, complete):
-    result, bones, stand = inspect_actor(data)
+def export_actor(data, complete, slot=0):
+    result, bones, stand = inspect_actor(data, slot)
     path = complete / "Animations" / str(result["clip"])
     animation = path.read_bytes()
     if hashlib.sha256(animation).hexdigest() != CLIP_DIGESTS[result["clip"]]:

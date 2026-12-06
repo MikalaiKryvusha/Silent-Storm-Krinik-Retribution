@@ -40,7 +40,7 @@ function generate(directory) {
 
 export function stageActorGeometry() {
   const { runDir, staged } = stageReconstruction('fileio', [
-    'port/fileio-probe/compat.h', 'port/actor-geometry/actor-geometry.h', 'port/actor-geometry/actor-geometry.cpp',
+    'port/fileio-probe/compat.h', 'port/geometry-record/native-geometry.h', 'port/actor-geometry/actor-geometry.h', 'port/actor-geometry/actor-geometry.cpp',
     'port/actor-geometry/probe.cpp', 'port/actor-geometry/CMakeLists.txt', 'tools/stage-actor-geometry.mjs',
     'tools/test-actor-geometry.mjs',
   ]);
