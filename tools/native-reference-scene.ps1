@@ -2,8 +2,12 @@
 param(
     [ValidateSet('Default','Entrance')][string]$Scene = 'Default',
     [Parameter(ParameterSetName='Keyboard')][switch]$CaptureInput,
-    [Parameter(ParameterSetName='SavedState')][switch]$SaveTrace
+    [Parameter(ParameterSetName='SavedState')][switch]$SaveTrace,
+    [switch]$TurnBased,
+    [switch]$StaticProps
 )
+if ($TurnBased -and $Scene -ne 'Entrance') { throw 'TurnBased requires the authored Entrance scene' }
+if ($StaticProps -and $Scene -ne 'Entrance') { throw 'StaticProps requires the authored Entrance scene' }
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -75,6 +79,10 @@ $complete = Join-Path $root 'upstream/Complete'
 $run = Join-Path $root ('build/native-reference-' + [Guid]::NewGuid().ToString('N'))
 $res = New-Item -ItemType Directory -Path (Join-Path $run 'res') -Force
 Write-Output "Run directory $run"
+if ($StaticProps) {
+    & python -B (Join-Path $PSScriptRoot 'package-static-geometry.py') (Join-Path $res.FullName 'Geometries.res')
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to package native scenery geometry' }
+}
 Copy-Item -LiteralPath (Join-Path $complete 'cfg') -Destination $run -Recurse
 Add-Content -LiteralPath (Join-Path $run 'cfg/config.cfg') -Value 'setvar gfx_fullscreen = 0'
 foreach ($file in 'game.db', 'tree.mma') {
@@ -184,6 +192,11 @@ try {
         }
     }
     if ($Scene -eq 'Entrance') {
+        if ($TurnBased) {
+            Send-HarnessCommand 'console @WantTurnBased(1); while IsRealTime() do Sleep(100) end; out("KR_TURN_BASED_READY")'
+            Wait-ForLine '(?m)^KR_TURN_BASED_READY\r?$'
+            $states = @(Read-MissionState 'playerturn')
+        }
         # Script 60 defines these globals, resolves the two objects and initializes
         # both values to "0". The sentinels detect a missing global-game variable.
         $query = 'out("KR_ENTRANCE ",plpl," ",GetGlobalGameVar("PlatformPlace","ABSENT")," ",stname," ",GetGlobalGameVar("ETStoreState","ABSENT")); if IsValid(platform) then out("KR_PLATFORM ",ObjectGetName(platform)," ",ObjectGetDestroyStage(platform)) end; if IsValid(button) then out("KR_SWITCH ",ObjectGetName(button)," ",ObjectGetDestroyStage(button)) end'
@@ -204,6 +217,14 @@ try {
             throw 'Unexpected Entrance player-camera anchor XY'
         }
         $slotPath = Join-Path $run $slot.file
+        if ($StaticProps) {
+            $props = Join-Path $run 'props.json'
+            & python -B (Join-Path $PSScriptRoot 'export-native-props.py') $slotPath $props --instances (Join-Path $run 'props.bin')
+            if ($LASTEXITCODE -ne 0) { throw 'Could not extract native scenery registrations' }
+            $drawList = Get-Content -Raw -LiteralPath $props | ConvertFrom-Json
+            if (!$drawList.materials.'457'.alphaTest -or $drawList.materials.'457'.texture -ne 698 -or
+                $drawList.materials.'110'.texture -ne 2464) { throw 'Expected native tree and stone materials' }
+        }
         $terrainDir = Join-Path $run 'terrain'
         & python -B (Join-Path $PSScriptRoot 'export-native-terrain.py') $slotPath $terrainDir
         if ($LASTEXITCODE -ne 0) { throw 'Could not extract Entrance terrain' }
