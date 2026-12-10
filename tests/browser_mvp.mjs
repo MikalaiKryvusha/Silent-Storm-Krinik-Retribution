@@ -646,7 +646,9 @@ async function checkIntroTerrains(browser) {
     try {
       const lookups = [];
       page.on('console', message => {
-        if (message.text().startsWith('[KR] Intro world')) lookups.push(message.text());
+        if (message.text().startsWith('[KR] Intro world') || message.text().startsWith('[KR] Intro Lua')) {
+          lookups.push(message.text());
+        }
       });
       await page.addInitScript(() => {
         const sceneryPasses = new WeakSet();
@@ -680,7 +682,10 @@ async function checkIntroTerrains(browser) {
       await heroes.getByRole('button', { name: 'NEXT' }).click();
       await page.getByRole('main', { name: 'Character appearance' }).getByRole('button', { name: 'NEXT' }).click();
       await page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`).waitFor();
-      assert.deepEqual(lookups, [`[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`]);
+      assert.deepEqual(lookups, [
+        `[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`,
+        `[KR] Intro Lua ${variant}: GetGroup, GroupGetSize and GetUnit resolved 3 members`,
+      ]);
       await page.waitForFunction(() => window.introSceneryInstances > 0);
       assert.equal(await page.evaluate(() => window.introSceneryInstances), expectedScenery);
       const canvas = page.locator('#canvas');

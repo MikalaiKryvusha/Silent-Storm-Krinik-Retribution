@@ -1,7 +1,6 @@
 #include "saved-scene.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <span>
@@ -242,16 +241,6 @@ SavedTerrain read(Bytes file, SavedWorldIndex* worldIndex) {
     }
     return out;
 }
-}
-
-std::uint32_t SavedWorldIndex::unit(std::string_view name) const {
-    const auto first = name.find_first_not_of(" \t\r\n");
-    if (first == std::string_view::npos) return 0;
-    const auto last = name.find_last_not_of(" \t\r\n");
-    std::string key(name.substr(first, last - first + 1));
-    for (char& character : key) character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
-    const auto found = namedUnits.find(key);
-    return found == namedUnits.end() ? 0 : found->second;
 }
 
 bool readSavedTerrain(const std::uint8_t* file, std::size_t length, SavedTerrain& output, SavedWorldIndex* worldIndex) {

@@ -6,6 +6,7 @@
 #include <vector>
 
 namespace kr {
+struct SavedWorldIndex;
 struct SceneScriptObject {
     std::string name;
     std::uint32_t classId;
@@ -23,4 +24,7 @@ bool runEntranceStartup(const std::string& code, EntranceScriptState& state, std
 
 // Parse the stock intro chunk before the world and its Lua bindings are ready.
 bool parseCampaignIntro(int scriptId, std::string& error);
+
+// Run the intro's read-only lookup calls with original world references.
+bool runIntroLookups(const SavedWorldIndex& world, int variant, int& memberCount);
 }

@@ -1,4 +1,5 @@
 #include "scene-script.h"
+#include "../saved-scene/saved-world-index.h"
 
 #include "lua-compat.h"
 #include "Script/lua.h"
@@ -99,6 +100,62 @@ int setStage(lua_State* lua)
 int sound(lua_State* lua) { return fail(lua, "PlaySound requires native audio"); }
 int fade(lua_State* lua) { return fail(lua, "FadeIn requires the mission interface"); }
 int deploy(lua_State* lua) { return fail(lua, "DividedDeploy requires the native world"); }
+
+class IntroHandle final : public CObjectBase {
+    OBJECT_NOCOPY_METHODS(IntroHandle)
+public:
+    const std::vector<std::uint32_t>* members = nullptr;
+};
+
+struct IntroLookups {
+    const SavedWorldIndex& world;
+    std::unordered_map<std::uint32_t, CObj<IntroHandle>> units;
+    std::unordered_map<int, CObj<IntroHandle>> groups;
+    int resolved = 0;
+};
+IntroLookups* introLookups = nullptr;
+
+struct IntroLookupScope {
+    explicit IntroLookupScope(IntroLookups& value) { introLookups = &value; }
+    ~IntroLookupScope() { introLookups = nullptr; }
+};
+
+int getIntroUnit(lua_State* lua) {
+    const auto reference = lua_type(lua, 1) == LUA_TSTRING ? introLookups->world.unit(lua_tostring(lua, 1)) : 0;
+    if (!reference) {
+        lua_pushnil(lua);
+        return 1;
+    }
+    auto& unit = introLookups->units[reference];
+    if (!unit) unit = new IntroHandle;
+    lua_pushusertag(lua, unit.GetPtr(), tagLuaCPtr);
+    ++introLookups->resolved;
+    return 1;
+}
+
+int getIntroGroup(lua_State* lua) {
+    const double requested = lua_tonumber(lua, 1);
+    if (lua_type(lua, 1) != LUA_TNUMBER || !(requested >= 0 && requested <= std::numeric_limits<int>::max())) {
+        lua_pushnil(lua);
+        return 1;
+    }
+    const auto found = introLookups->world.unitGroups.find(static_cast<int>(requested));
+    if (found == introLookups->world.unitGroups.end()) {
+        lua_pushnil(lua);
+        return 1;
+    }
+    auto& group = introLookups->groups[found->first];
+    if (!group) group = new IntroHandle;
+    group->members = &found->second;
+    lua_pushusertag(lua, group.GetPtr(), tagLuaCPtr);
+    return 1;
+}
+
+int getIntroGroupSize(lua_State* lua) {
+    auto* group = lua_tag(lua, 1) == tagLuaCPtr ? dynamic_cast<IntroHandle*>(lua_touserdata(lua, 1)) : nullptr;
+    lua_pushnumber(lua, group && group->members ? group->members->size() : 0);
+    return 1;
+}
 }
 
 bool runEntranceStartup(const std::string& code, EntranceScriptState& state, std::string& error)
@@ -172,6 +229,7 @@ bool runEntranceStartup(const std::string& code, EntranceScriptState& state, std
 
 bool parseCampaignIntro(int scriptId, std::string& error) {
     // [TESTED: 2026-12-10 · both original intro scripts and syntax failure through the browser menu · testcases/reports/2026-12-10_browser_main_menu.md]
+    const std::lock_guard<std::mutex> lock(entryMutex);
     const std::string path = "/campaign-intro/" + std::to_string(scriptId) + ".lua";
     std::ifstream file(path, std::ios::binary);
     if (!file) {
@@ -195,6 +253,30 @@ bool parseCampaignIntro(int scriptId, std::string& error) {
         if (error.empty()) error = "Cannot parse the first mission script";
         return false;
     }
+    return true;
+}
+
+bool runIntroLookups(const SavedWorldIndex& world, int variant, int& memberCount) {
+    // [TESTED: 2026-12-10 · intro group and unit commands in Chromium · testcases/reports/2026-12-10_browser_main_menu.md]
+    const std::lock_guard<std::mutex> lock(entryMutex);
+    if (variant != 6102 && variant != 6213) return false;
+    IntroLookups bindings{world, {}, {}, 0};
+    IntroLookupScope scope(bindings);
+    std::unique_ptr<lua_State, decltype(&lua_close)> vm(lua_open(0), lua_close);
+    if (!vm || lua_newtag(vm.get()) != tagLuaCPtr) return false;
+    lua_register(vm.get(), "GetUnit", getIntroUnit);
+    lua_register(vm.get(), "GetGroup", getIntroGroup);
+    lua_register(vm.get(), "GroupGetSize", getIntroGroupSize);
+    const char* queries = variant == 6102 ?
+        "IntroGroupSize=GroupGetSize(GetGroup(123)); GetUnit('en1'); GetUnit('en2'); GetUnit('en3')" :
+        "IntroGroupSize=GroupGetSize(GetGroup(125)); GetUnit('rf1'); GetUnit('rf2'); GetUnit('rf3')";
+    NScript::luaLastError.szError.clear();
+    if (lua_dostring(vm.get(), queries) != 0) return false;
+    lua_executeThreads(vm.get());
+    if (!NScript::luaLastError.szError.empty() || bindings.resolved != 3) return false;
+    lua_getglobal(vm.get(), "IntroGroupSize");
+    if (!lua_isnumber(vm.get(), -1)) return false;
+    memberCount = static_cast<int>(lua_tonumber(vm.get(), -1));
     return true;
 }
 }
