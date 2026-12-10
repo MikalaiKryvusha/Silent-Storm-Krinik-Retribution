@@ -62,6 +62,8 @@ The Win32 movement stand reached the player turn and saved cell (53, 5) with 53 
 
 The local projection run did not observe a move. Windows declined the foreground request. A follow-up run played the owner call, waited up to 55 seconds for the native window and exited after the focus timeout. The next repeat uses `build/native-movement-control.ps1`. Its target and cleanup are guarded by the launched game's PID.
 
+On 2026-12-10 at 16:50 the probe reached the focused client and sent input. The before/after saves in `build/native-reference-2864e2f97bbe4b23b68ec588e9e0996d` both have cell (53, 5), 53 AP, and the first player tracker selected. The updated probe saves a separate hover observation and reads `CMission` field 21 before clicking. Its tile latch and `SPathPlace` distinguish the engine's resolved tile from the screen projection.
+
 ## Default mission on the Complete dataset
 
 Reconstruction `37357c5` and upstream `ae92317` use the default world for `console map -1`. On the old intermission fixture the main thread reached the hidden first frame inside CMission::Initialize (iMission.cpp:469). Samples repeatedly found CHeadMeshLoader::Recalc (LSHead.cpp:74) opening the missing Heads resource. The console had already emitted the OnEnterZone warning. The same warning is present in working runs.
