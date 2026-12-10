@@ -50,9 +50,24 @@ body.engine-main-menu-visible {
   white-space: nowrap;
 }
 
-.engine-menu-row button:enabled {
+.engine-menu-row button:enabled,
+.engine-hero-preset {
   color: #935712;
   cursor: pointer;
+}
+
+.engine-hero-preset {
+  position: absolute;
+  border: 1px solid currentColor;
+  padding: 0.4em;
+  background: none;
+  font: normal 1.8cqw system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.engine-hero-preset:hover,
+.engine-hero-preset[aria-pressed="true"] {
+  color: #db821b;
 }
 
 .engine-menu-row button:enabled:hover,

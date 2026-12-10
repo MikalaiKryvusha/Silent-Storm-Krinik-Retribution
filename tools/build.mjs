@@ -72,13 +72,15 @@ if (command === 'check') {
     const { runDir, staged } = stageReconstruction('startup', [
       'port/startup-config/CMakeLists.txt', 'port/startup-config/startup-config.cpp',
       'port/startup-config/startup-config.h', 'port/startup-config/console-compat.h',
-      'port/startup-config/campaign-selection.h', 'port/fileio-probe/compat.h',
+      'port/startup-config/campaign-selection.h', 'port/startup-config/hero-selection.h', 'port/fileio-probe/compat.h',
     ]);
     options.push(`-DKR_STARTUP_SOURCE:PATH=${staged}`, `-DKR_STARTUP_CONFIG:FILEPATH=${config}`);
     mainMenu = join(runDir, 'main-menu');
     run('python', ['-B', 'tools/prepare-main-menu.py', join(root, 'upstream/Complete'),
       join(staged, 'Main/iMainMenu.cpp'), mainMenu,
-      '--side-source', join(staged, 'Main/iSideMenu-original.cpp')]);
+      '--side-source', join(staged, 'Main/iSideMenu-original.cpp'),
+      '--hero-source', join(staged, 'Main/iHeroMenu-original.cpp')]);
+    options.push('-DKR_HERO_PRESETS:FILEPATH=' + join(mainMenu, 'hero-presets.txt'));
   }
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });

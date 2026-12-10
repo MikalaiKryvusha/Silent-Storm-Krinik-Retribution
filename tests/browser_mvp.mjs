@@ -574,16 +574,29 @@ async function checkEngineMainMenu(browser) {
     await menu.getByRole('button', { name: 'CAMPAIGN' }).click();
     const campaign = page.getByRole('main', { name: 'Campaign options' });
     await campaign.waitFor();
+    assert.ok(await campaign.getByRole('button', { name: 'NEXT' }).isDisabled());
     await campaign.getByRole('button', { name: 'ALLIES' }).click();
     assert.equal(await campaign.getByRole('button', { name: 'ALLIES' }).getAttribute('aria-pressed'), 'true');
     assert.equal(await campaign.getByRole('button', { name: 'NORMAL' }).getAttribute('aria-pressed'), 'true');
     await campaign.getByRole('button', { name: 'IMPOSSIBLE' }).click();
     assert.equal(await campaign.getByRole('button', { name: 'IMPOSSIBLE' }).getAttribute('aria-pressed'), 'true');
+    await campaign.getByRole('button', { name: 'NEXT' }).click();
+    const heroes = page.getByRole('main', { name: 'Character selection' });
+    await heroes.waitFor();
+    assert.equal(await heroes.getAttribute('data-side'), '2');
+    assert.equal(await heroes.getAttribute('data-difficulty'), '3');
+    assert.equal(await heroes.locator('.engine-hero-preset').count(), 6);
+    await heroes.locator('[data-command="n1male"]').click();
+    assert.equal(await heroes.getAttribute('data-personage'), '178');
+    assert.equal(await heroes.getAttribute('data-nationality'), '14');
+    await page.screenshot({ path: join(root, 'build', 'browser-engine-hero-selection.png') });
+    await heroes.getByRole('button', { name: 'BACK' }).click();
+    assert.equal(await campaign.getByRole('button', { name: 'ALLIES' }).getAttribute('aria-pressed'), 'true');
     await campaign.getByRole('button', { name: 'BACK' }).click();
     await menu.getByRole('button', { name: 'CAMPAIGN' }).click();
     assert.equal(await campaign.getByRole('button', { name: 'ALLIES' }).getAttribute('aria-pressed'), 'false');
     assert.equal(await campaign.getByRole('button', { name: 'NORMAL' }).getAttribute('aria-pressed'), 'true');
-    console.log('Engine campaign menu: source commands select side and difficulty, and a new entry restores defaults.');
+    console.log('Engine campaign menu: original side and difficulty reach the hero screen, and a preset selects nation and personage.');
   } finally {
     await page.close();
   }

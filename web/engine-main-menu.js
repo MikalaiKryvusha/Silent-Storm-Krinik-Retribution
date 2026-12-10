@@ -10,11 +10,21 @@ function place(element, rect, screen) {
   element.style.height = `${100 * height / screen[1]}%`;
 }
 
+function commandButton(item, disabled) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.command = item.command;
+  button.textContent = item.caption;
+  button.disabled = disabled;
+  button.addEventListener('click', () => Module.ccall('kr_engine_menu_command', null, ['string'], [item.command]));
+  return button;
+}
+
 async function showMainMenu() {
   try {
     const response = await fetch('./main-menu/layout.json');
     if (!response.ok) throw new Error(`Menu data request failed (${response.status})`);
-    const { screen, logo, rows, sideRows } = await response.json();
+    const { screen, logo, rows, sideRows, heroRows, presets } = await response.json();
     const menu = document.createElement('main');
     menu.id = 'engine-main-menu';
     menu.style.aspectRatio = `${screen[0]} / ${screen[1]}`;
@@ -31,23 +41,33 @@ async function showMainMenu() {
       logoImages.push(image);
     }
     function render(state) {
-      menu.setAttribute('aria-label', state.campaign ? 'Campaign options' : 'Silent Storm main menu');
+      menu.setAttribute('aria-label', state.hero ? 'Character selection' : state.campaign ? 'Campaign options' : 'Silent Storm main menu');
+      menu.dataset.side = state.sideRecord ?? 0;
+      menu.dataset.difficulty = state.difficultyRecord ?? 0;
+      menu.dataset.personage = state.personage ?? 0;
+      menu.dataset.nationality = state.nationality ?? 0;
       const focused = document.activeElement?.dataset.command;
       menu.replaceChildren(...(state.campaign ? [] : logoImages));
-      for (const row of state.campaign ? sideRows : rows) {
+      if (state.hero) {
+        for (const item of presets[state.sideRecord]) {
+          const button = commandButton(item, false);
+          button.className = 'engine-hero-preset';
+          button.setAttribute('aria-pressed', String(item.personage === state.personage && item.nationality === state.nationality));
+          place(button, item.rect, screen);
+          menu.append(button);
+        }
+      }
+      for (const row of state.hero ? heroRows : state.campaign ? sideRows : rows) {
         const buttons = document.createElement('div');
         buttons.className = 'engine-menu-row';
         place(buttons, row.rect, screen);
         for (const item of row.items) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.dataset.command = item.command;
-          button.textContent = item.caption;
-          button.disabled = state.campaign ? item.command === 'next' : item.command !== 'campaign';
-          if (state.campaign && !['next', 'cancel'].includes(item.command)) {
+          const disabled = state.hero ? item.command !== 'cancel' :
+            state.campaign ? item.command === 'next' && !state.side : item.command !== 'campaign';
+          const button = commandButton(item, disabled);
+          if (state.campaign && !state.hero && !['next', 'cancel'].includes(item.command)) {
             button.setAttribute('aria-pressed', String(item.command === state.side || item.command === state.difficulty));
           }
-          button.addEventListener('click', () => Module.ccall('kr_engine_menu_command', null, ['string'], [item.command]));
           buttons.append(button);
         }
         menu.append(buttons);

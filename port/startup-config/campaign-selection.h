@@ -10,6 +10,7 @@ struct CampaignSelection {
   enum Difficulty { DIF_EASY, DIF_HARD, DIF_NORMAL };
 
   bool select(const std::string& command);
+  int difficultyRecord() const;
 
   Side eSide = SIDE_NONE;
   Difficulty eDifficulty = DIF_EASY;

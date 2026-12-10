@@ -11,9 +11,10 @@ from pathlib import Path
 
 ROOT_CONTAINER = 347  # CMainMenuInterface::Initialize
 SIDE_CONTAINER = 353  # CSideMenuInterface::Initialize
+HERO_CONTAINER = 354  # CHeroMenuInterface::Initialize
 NUMBER = r"(?:0x[0-9a-f]+|\d+)"
 MENU_BUTTON = re.compile(
-    rf'pButtonsLine([12])->AddHoverButton\(\s*"([^"]+)",\s*{NUMBER},\s*'
+    rf'pButtonsLine([12]?)->AddHoverButton\(\s*"([^"]+)",\s*{NUMBER},\s*'
     rf'GetDBString\(\s*{NUMBER}\s*\)\s*\+\s*GetDBString\(\s*({NUMBER})\s*\)',
     re.IGNORECASE,
 )
@@ -27,18 +28,44 @@ def rect(row, origin=(0, 0)):
     return [left + origin[0], top + origin[1], right - left, bottom - top]
 
 
-def menu_rows(source, controls, labels, container, patterns):
+def menu_rows(source, controls, labels, container, patterns, names=("line_1", "line_2"), sizes=(4, 3)):
     rows = [
-        {"rect": rect(controls[container, f"line_{line}"]), "items": []}
-        for line in (1, 2)
+        {"rect": rect(controls[container, name]), "items": []}
+        for name in names
     ]
     source_text = source.read_text(encoding="latin-1")
     matches = sorted((match.start(), match.groups()) for pattern in patterns for match in pattern.finditer(source_text))
     for _, (line, command, caption) in matches:
-        rows[int(line) - 1]["items"].append({"command": command, "caption": labels[int(caption, 0)]})
-    if [len(row["items"]) for row in rows] != [4, 3]:
+        rows[int(line or "1") - 1]["items"].append({"command": command, "caption": labels[int(caption, 0)]})
+    if tuple(len(row["items"]) for row in rows) != sizes:
         raise ValueError(f"unexpected menu command rows for container {container}")
     return rows
+
+
+def hero_presets(database, raster, controls, labels):
+    sides = {row["ID"]: row for row, _ in raster["table_rows"](database, 95)}
+    people = {row["ID"]: row for row, _ in raster["table_rows"](database, 0xE0000004)}
+    views = {}
+    records = []
+    for side_id in (1, 2):
+        side = sides[side_id]
+        views[side_id] = []
+        nationalities = [side[f"Nationality{number}"] for number in (1, 2, 3)]
+        personages = []
+        for number in (1, 2, 3):
+            for gender in ("Male", "Female"):
+                command = f"n{number}{gender.lower()}"
+                personage = side[f"Nationality{number}{gender}"]
+                personages.append(personage)
+                views[side_id].append({
+                    "command": command,
+                    "caption": labels[people[personage]["DisplayName"]],
+                    "personage": personage,
+                    "nationality": nationalities[number - 1],
+                    "rect": rect(controls[HERO_CONTAINER, command]),
+                })
+        records.append(" ".join(map(str, [side_id, *nationalities, *personages])))
+    return views, "\n".join(records) + "\n"
 
 
 def main():
@@ -47,6 +74,7 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--side-source", type=Path, required=True)
+    parser.add_argument("--hero-source", type=Path, required=True)
     args = parser.parse_args()
     raster = runpy.run_path(str(Path(__file__).with_name("extract-raster-assets.py")))
     database = str(args.complete / "game.db")
@@ -60,6 +88,8 @@ def main():
     files = {row["ID"]: row["R_1024x768"] for row, _ in raster["table_rows"](database, 49)}
     rows = menu_rows(args.source, controls, labels, ROOT_CONTAINER, (MENU_BUTTON,))
     side_rows = menu_rows(args.side_source, controls, labels, SIDE_CONTAINER, (MENU_BUTTON, SCRIPT_BUTTON))
+    hero_rows = menu_rows(args.hero_source, controls, labels, HERO_CONTAINER, (MENU_BUTTON,), ("line",), (3,))
+    preset_views, preset_records = hero_presets(database, raster, controls, labels)
 
     args.output.mkdir(parents=True, exist_ok=True)
     logo = controls[ROOT_CONTAINER, "logo"]
@@ -73,9 +103,11 @@ def main():
         (args.output / filename).write_bytes(raster["png_bytes"](width, height, pixels))
         layers.append({"src": filename, "rect": rect(layer, rect(logo)[:2])})
 
-    config = {"screen": [container["Width"], container["Height"]], "logo": layers, "rows": rows, "sideRows": side_rows}
+    config = {"screen": [container["Width"], container["Height"]], "logo": layers, "rows": rows, "sideRows": side_rows,
+              "heroRows": hero_rows, "presets": preset_views}
     (args.output / "layout.json").write_text(json.dumps(config, ensure_ascii=False) + "\n", encoding="utf-8")
-    print("Engine menu: containers 347 and 353, two logo layers, seven commands per screen")
+    (args.output / "hero-presets.txt").write_text(preset_records, encoding="ascii")
+    print("Engine menu: containers 347, 353 and 354, two logo layers and six presets per side")
 
 
 if __name__ == "__main__":

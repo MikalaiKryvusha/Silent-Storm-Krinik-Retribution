@@ -28,7 +28,7 @@ const sourceSuites = {
   startup: ['FileIO/BasicChunk1.h', 'FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h',
     'Misc/Basic2.cpp', 'Misc/Basic2.h', 'Misc/BasicFactory.h', 'Misc/StdAfx.h',
     'Misc/StrProc.cpp', 'Misc/StrProc.h', 'MiscDll/Commands.cpp', 'MiscDll/Commands.h',
-    'Main/iMainMenu.cpp', 'Main/iSideMenu.cpp'],
+    'Main/iMainMenu.cpp', 'Main/iSideMenu.cpp', 'Main/iHeroMenu.cpp'],
   lua: luaSources,
   ngfx: ['Main/GfxUtils.cpp', 'Main/GfxUtils.h'],
   terrain: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Main/GPixelFormat.h',
@@ -76,10 +76,22 @@ function transform(name, original) {
   switch (name) {
     case 'Main/iSideMenu.cpp': {
       const choices = retain('CSideMenuUI::ProcessMessage selection', /^\t{4}if \( sEvent\.szID == "axis" \)[^\n]*\n(?:^\t{4}else if [^\n]*\n){4}/gm);
+      const difficulty = retain('CSideMenuInterface::ProcessEvent difficulty records', /^\t\tswitch \( pSideMenuUI->GetDifficulty\(\) \)\n\t\t\{\n(?:\t\tcase [^\n]*\n){3}\t\t\}\n/gm);
       text = '#include "campaign-selection.h"\n\n' +
         'bool kr::startup::CampaignSelection::select(const std::string& command) {\n' +
         '  const struct { const std::string& szID; } sEvent{command};\n' +
-        choices + '  return false;\n}\n';
+        choices + '  return false;\n}\n\n' +
+        'int kr::startup::CampaignSelection::difficultyRecord() const {\n  int record = 0;\n' +
+        difficulty.replace('pSideMenuUI->GetDifficulty()', 'eDifficulty')
+          .replaceAll('NUI::CSideMenuUI::', '').replace(/pDBDifficulty = NDb::GetDBDifficulty\( (\d+) \)/g, 'record = $1') +
+        '  return record;\n}\n';
+      break;
+    }
+    case 'Main/iHeroMenu.cpp': {
+      const presets = retain('CHeroMenuUI::ProcessMessage preset selection', /^\t{3}if \( sEvent\.szID == "n1male" \)\n[\s\S]*?^\t{3}else if \( sEvent\.szID == "n3female" \)\n[\s\S]*?^\t{3}\}\n/gm);
+      text = '#include "hero-selection.h"\n\n' +
+        'void kr::startup::HeroSelection::select(const std::string& command, const HeroPresets* pSide) {\n' +
+        '  const struct { const std::string& szID; } sEvent{command};\n' + presets + '}\n';
       break;
     }
     case 'MiscDll/Commands.cpp': {
@@ -279,8 +291,8 @@ function stage(dir, suite, adapterNames) {
     writeFileSync(destination, bytes);
     const source = { name, upstreamSha256: sha256(original), stagedSha256: sha256(readFileSync(destination)), rules };
     if (retained.length) source.retained = retained;
-    if (name === 'Main/iSideMenu.cpp') {
-      source.originalCopy = 'Main/iSideMenu-original.cpp';
+    if (name === 'Main/iSideMenu.cpp' || name === 'Main/iHeroMenu.cpp') {
+      source.originalCopy = name.replace('.cpp', '-original.cpp');
       writeFileSync(join(dir, source.originalCopy), original);
     }
     return source;
