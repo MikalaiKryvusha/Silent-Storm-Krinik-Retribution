@@ -76,10 +76,10 @@ wgpu::Buffer upload(const wgpu::Device& device, wgpu::BufferUsage usage, const v
 }
 }
 
-bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, int introVariant, int introScript) {
+bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, const CampaignLaunch* launch) {
   // [TESTED: 2026-12-10 · both intro terrains and Entrance in Chromium · testcases/reports/2026-12-10_browser_main_menu.md]
-  introTerrain_ = introVariant > 0;
-  const std::string scene = introTerrain_ ? "/campaign-intro/" + std::to_string(introVariant) : "/terrain";
+  introTerrain_ = launch != nullptr;
+  const std::string scene = launch ? "/campaign-intro/" + std::to_string(launch->variant) : "/terrain";
 #ifdef KR_ENTRANCE_SCRIPT
   if (!introTerrain_ && !startEntrance(scriptState_)) return false;
 #endif
@@ -92,8 +92,12 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   SavedWorldIndex world;
   if (!slot.read(reinterpret_cast<char*>(bytes.data()), length) ||
       !readSavedTerrain(bytes.data(), bytes.size(), saved, introTerrain_ ? &world : nullptr)) return false;
-  if (introTerrain_ && saved.variant != static_cast<unsigned>(introVariant)) return false;
-  if (introTerrain_) {
+  if (launch) {
+    const auto introVariant = launch->variant;
+    if (saved.variant != static_cast<unsigned>(introVariant)) return false;
+    std::printf("[KR] Intro world %d: side=%d difficulty=%d hero=%d nationality=%d map=%d scenario=%d zone=%d mission=%d script=%d\n",
+                introVariant, launch->side, launch->difficulty, launch->hero, launch->nationality,
+                launch->globalMap, launch->scenario, launch->zone, launch->mission, launch->script);
     const bool allied = introVariant == 6102;
     const int groupId = allied ? 123 : 125;
     const auto group = world.unitGroups.find(groupId);
@@ -111,7 +115,7 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
     const auto player = world.playerUnits.find(2);
     if (!allied && player == world.playerUnits.end()) return false;
     const auto playerCount = allied ? 0 : player->second.size();
-    introScript_ = startIntroScript(std::move(world), introVariant, introScript, prelude);
+    introScript_ = startIntroScript(std::move(world), introVariant, launch->script, prelude);
     if (!pendingIntroSequence() || prelude.memberCount < 0 ||
         static_cast<std::size_t>(prelude.memberCount) != memberCount) return false;
     std::printf("[KR] Intro Lua %d: authored prelude resolved %d group members\n", introVariant, prelude.memberCount);

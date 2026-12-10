@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -45,8 +46,7 @@ GridRenderer grid;
 kr::web::TerrainMaterial material;
 #elif defined(KR_REFERENCE_TERRAIN)
 kr::web::TerrainView terrain;
-int activeIntroVariant = 0;
-int activeIntroScript = 0;
+std::optional<kr::web::CampaignLaunch> activeCampaign;
 #ifdef KR_REFERENCE_ACTOR
 kr::web::PortraitView portrait;
 void updateActorControls() {
@@ -258,7 +258,7 @@ void renderFrame() {
 #endif
   pass.End();
 #ifdef KR_REFERENCE_ACTOR
-  if (!activeIntroVariant) portrait.draw(device, queue, encoder);
+  if (!activeCampaign) portrait.draw(device, queue, encoder);
 #endif
   const wgpu::CommandBuffer commands = encoder.Finish();
   queue.Submit(1, &commands);
@@ -367,7 +367,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   configureSurface(canvasCssSize());
   setStatus("ready", "Terrain tile 79 · diffuse texture 1971");
 #elif defined(KR_REFERENCE_TERRAIN)
-  if (!terrain.initialize(device, surfaceFormat, activeIntroVariant, activeIntroScript)) {
+  if (!terrain.initialize(device, surfaceFormat, activeCampaign ? &*activeCampaign : nullptr)) {
     setStatus("error", "Could not read the mission height field");
     return;
   }
@@ -379,7 +379,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
                                     else if (std::string_view(key->key) == "ArrowRight")
                                       terrain.rotate(0.15F);
 #ifdef KR_REFERENCE_ACTOR
-                                    else if (!activeIntroVariant && (std::string_view(key->code) == "KeyC" || std::string_view(key->code) == "KeyX")) {
+                                    else if (!activeCampaign && (std::string_view(key->code) == "KeyC" || std::string_view(key->code) == "KeyX")) {
                                       terrain.setCrouched(std::string_view(key->code) == "KeyC");
                                       updateActorControls();
                                     }
@@ -405,16 +405,16 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   emscripten_set_touchend_callback("#canvas", nullptr, false, onTerrainTouch);
   emscripten_set_touchcancel_callback("#canvas", nullptr, false, onTerrainTouch);
   setStatus("ready", "Mission height field · drag to rotate · pinch or scroll to zoom");
-  if (activeIntroVariant) {
+  if (activeCampaign) {
     setStatus("ready", terrain.pendingIntroSequence() ? "Campaign intro terrain · sequence pending" : "Campaign intro terrain");
-    EM_ASM({ document.getElementById('status').dataset.introVariant = String($0); }, activeIntroVariant);
+    EM_ASM({ document.getElementById('status').dataset.introVariant = String($0); }, activeCampaign->variant);
     if (terrain.pendingIntroSequence()) {
       EM_ASM({ window.dispatchEvent(new CustomEvent('kr-engine-sequence-ready', { detail: $0 })); },
              terrain.introSequenceRequest());
     }
   }
 #ifdef KR_REFERENCE_ACTOR
-  if (!activeIntroVariant) {
+  if (!activeCampaign) {
   setStatus("ready", "Entrance · drag to rotate · pinch or scroll to zoom");
   emscripten_set_click_callback("#focus-actor", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
     terrain.focusActor();
@@ -483,14 +483,22 @@ extern "C" EMSCRIPTEN_KEEPALIVE int kr_post_intro_interface_event(int request) {
 
 extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command) {
 #ifdef KR_REFERENCE_TERRAIN
-  if (activeIntroVariant) return;
+  if (activeCampaign) return;
 #endif
   const auto state = kr::startup::dispatchMenuCommand(command);
+#ifdef KR_REFERENCE_TERRAIN
+  const kr::web::CampaignLaunch launch{state.sideRecord, state.difficultyRecord, state.personage, state.nationality,
+                                      state.globalMap, state.scenario, state.zone, state.mission, state.variant, state.script};
+#endif
   std::string introError;
   bool introParsed = false;
   if (state.prepareIntro) {
 #ifdef KR_ENTRANCE_SCRIPT
-    introParsed = kr::parseCampaignIntro(state.script, introError);
+    if (launch.complete()) {
+      introParsed = kr::parseCampaignIntro(launch.script, introError);
+    } else {
+      introError = "Campaign start is incomplete";
+    }
 #else
     introError = "Campaign Lua VM is unavailable";
 #endif
@@ -513,9 +521,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command)
     }, introParsed, introError.c_str());
   }
 #ifdef KR_REFERENCE_TERRAIN
-  if (introParsed && std::ifstream("/campaign-intro/" + std::to_string(state.variant) + "/mission.sav")) {
-    activeIntroVariant = state.variant;
-    activeIntroScript = state.script;
+  if (introParsed && std::ifstream("/campaign-intro/" + std::to_string(launch.variant) + "/mission.sav")) {
+    activeCampaign = launch;
     EM_ASM({ window.dispatchEvent(new Event('kr-engine-enter-world')); });
     setStatus("loading", "Loading campaign intro terrain…");
     instance.RequestAdapter(nullptr, wgpu::CallbackMode::AllowSpontaneous, onAdapter);

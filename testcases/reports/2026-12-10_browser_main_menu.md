@@ -38,6 +38,7 @@ Windows 11 and headed Chromium. The menu uses the commands from pinned `Main/iMa
 | 2026-12-10 20:04 | `cmake --build build/web-terrain` with the project Emscripten environment, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` | Both full source chunks waited in the retained Lua VM while their terrain rendered. |
 | 2026-12-10 20:06–20:08 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav`, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` | Chromium rendered the two rectangles from container 344 for both intro frames. Entrance remains accessible on its existing scene route. |
 | 2026-12-10 20:13 | `cmake --build build/web-terrain` with the Emscripten environment, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` with `KR_BROWSER_HEADED=1` | The visible letterbox queued matching event 1. Both intros rejected a prior unrelated event and a subsequent duplicate. |
+| 2026-12-10 21:07 | Rebuilt `web-entrance` with both `KR_INTRO_*_SAVE` inputs, then ran `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` with `KR_BROWSER_HEADED=1` | Before the fix a campaign record with zone 0 produced `parsed`. With the fix it reports `error` and leaves the appearance screen usable. Chromium also verified the confirmed records at the start of both terrain loads. |
 
 ## 4. Checks
 
@@ -53,6 +54,7 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 | Hero entry | pass | Next required a side and opened six presets. The first Allied preset selected personage 178 and nationality 14. |
 | Appearance entry | pass | Next brought the selected hero and original campaign start records to the appearance screen. Back preserved the hero. |
 | Intro script after confirmation | pass | Next parsed Allied script 94 and Axis script 95. Retrying Allied with invalid Lua produced a parser error. |
+| Campaign launch data | pass | The terrain loader received side, difficulty, hero, nationality, global map, scenario, zone, mission, variant and script. The Allied run selected Impossible (difficulty record 3). The Axis run kept Normal (record 1). The missing-zone control stayed in the appearance screen with an error. |
 | Intro terrain | pass | The normal menu reached variant 6102 with 382,885 non-background pixels, and variant 6213 with 87,886. The render used the local native height and camera references. |
 | Intro static scenery | pass | Chromium observed 72 submitted instances for 6102 and 29 for 6213. Trees are visible in the Allied frame. |
 | Intro world index | pass | Normal browser loading resolved `en1`–`en3` in group 123 and `rf1`–`rf3` in group 125. |

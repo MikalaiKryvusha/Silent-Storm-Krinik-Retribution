@@ -20,6 +20,7 @@
 | Saved scenery renderer (`platform/web/scenery_view.*`) | grouped draws for saved unskinned objects | reads KRP1 transforms, places each model once, and shares the camera uniform and depth attachment with terrain and the actor |
 | Web shell (`web/`) | thin HTML/JS around the WASM module | canvas, resize / devicePixelRatio, HUD DOM; Emscripten owns the input callbacks |
 | Engine startup config (`port/startup-config/`) | pinned `NGlobal` command registry over the staged stdio FileIO | reads `start.cfg` and included configs in the Entrance WASM entry, then hands the registered `mainmenu` request to the browser host |
+| Campaign launch (`platform/web/main.cpp`, `terrain_view.*`) | confirmed menu records retained across WebGPU initialization | rejects incomplete launch records and carries the selected hero, difficulty, first zone and intro script to the terrain loader |
 | Toolchain registry (`tools/toolchain.mjs`) | the one machine-readable list of tool paths | every script imports paths from it; `tools/doctor.mjs` proves them |
 | Standalone FileIO probe (`port/fileio-probe/`) | a standard C++ preamble around five staged upstream translation units | open the authored package through `CFileStream`, deserialize its index with `CStructureSaver`, read one record through `CPackageStream` |
 | Standalone Lua probe (`port/lua-probe/`) | pinned upstream language VM behind a standard trace sink | queue an authored script, execute VM threads, inspect the numeric result or parser diagnostic |

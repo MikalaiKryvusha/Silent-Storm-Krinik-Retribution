@@ -633,6 +633,24 @@ async function checkEngineMainMenu(browser) {
     await appearance.getByRole('button', { name: 'NEXT' }).click();
     await intro.waitFor();
     assert.equal(await intro.getAttribute('data-intro-state'), 'parsed', await intro.textContent());
+
+    await appearance.getByRole('button', { name: 'BACK' }).click();
+    await heroes.getByRole('button', { name: 'BACK' }).click();
+    await page.evaluate(() => {
+      const path = '/hero-presets.txt';
+      const rows = window.FS.readFile(path, { encoding: 'utf8' }).trim().split(/\r?\n/);
+      const axis = rows[0].split(/\s+/);
+      // Remove the start-zone ID while keeping the chosen script and variant readable.
+      axis[12] = '0';
+      rows[0] = axis.join(' ');
+      window.FS.writeFile(path, rows.join('\n'));
+    });
+    await campaign.getByRole('button', { name: 'NEXT' }).click();
+    await heroes.locator('[data-command="n1male"]').click();
+    await heroes.getByRole('button', { name: 'NEXT' }).click();
+    await appearance.getByRole('button', { name: 'NEXT' }).click();
+    assert.equal(await intro.getAttribute('data-intro-state'), 'error', 'A route without a start zone must not launch');
+    assert.equal(await appearance.isVisible(), true);
     console.log('Engine campaign menu: original side and difficulty reach the hero screen, and a preset selects nation and personage.');
     console.log('Engine intro scripts: the game parser accepted Allied script 94 and Axis script 95, and rejected the invalid control.');
   } finally {
@@ -641,7 +659,10 @@ async function checkEngineMainMenu(browser) {
 }
 
 async function checkIntroTerrains(browser) {
-  for (const [label, variant, expectedScenery, group] of [['ALLIES', 6102, 72, 123], ['AXIS', 6213, 29, 125]]) {
+  for (const [label, variant, expectedScenery, group, expectedLaunch] of [
+    ['ALLIES', 6102, 72, 123, 'side=2 difficulty=3 hero=178 nationality=14 map=4 scenario=1 zone=122 mission=3646 script=94'],
+    ['AXIS', 6213, 29, 125, 'side=1 difficulty=1 hero=108 nationality=3 map=3 scenario=2 zone=123 mission=3689 script=95'],
+  ]) {
     const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
     try {
       const lookups = [];
@@ -679,6 +700,9 @@ async function checkIntroTerrains(browser) {
       await page.getByRole('main', { name: 'Silent Storm main menu' }).getByRole('button', { name: 'CAMPAIGN' }).click();
       const campaign = page.getByRole('main', { name: 'Campaign options' });
       await campaign.getByRole('button', { name: label }).click();
+      const difficulty = campaign.getByRole('button', { name: label === 'ALLIES' ? 'IMPOSSIBLE' : 'NORMAL' });
+      if (label === 'ALLIES') await difficulty.click();
+      assert.equal(await difficulty.getAttribute('aria-pressed'), 'true');
       await campaign.getByRole('button', { name: 'NEXT' }).click();
       const heroes = page.getByRole('main', { name: 'Character selection' });
       await heroes.locator('[data-command="n1male"]').click();
@@ -701,6 +725,7 @@ async function checkIntroTerrains(browser) {
       assert.deepEqual(await page.evaluate(() => [window.foreignIntroEvent, Module._kr_post_intro_interface_event(1)]), [0, 0]);
       assert.match(await state.textContent(), /sequence pending/);
       assert.deepEqual(lookups, [
+        `[KR] Intro world ${variant}: ${expectedLaunch}`,
         `[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`,
         `[KR] Intro Lua ${variant}: authored prelude resolved 3 group members`,
         ...(variant === 6213 ? ['[KR] Intro Lua 6213: PlayerGetUnits(2) resolved 4 units'] : []),
