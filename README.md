@@ -29,11 +29,13 @@ the primary target, with Android as an additional platform. [Master plan](MASTER
 The browser harness checks WebGPU startup and input at DPR 1, 1.25, and 2. Win32 and Chromium agree on the
 SHA-256 of FileIO record 67 and the Lua 4.0 script results for the authored fixtures.
 The staged `ModulateRegister` and `CopyRegister` calls run through EmdawnWebGPU.
-In Win32 the Entrance mission opens on the published game data: Fritz crouches and his action points go
-from 53 to 52. Chromium builds the Entrance terrain from that mission's save and draws its height field
-through WebGPU; the terrain holes are cut along the saved outlines. Fritz's geometry, skeleton poses and face
-with glasses are read from the original game files, and his poses are compared with native saves.
-[Status](STATUS.md) · [WASM results](testcases/reports/2026-12-06_port_wasm.md) · [NGfx results](testcases/reports/2026-12-06_ngfx_render_states.md) · [Entrance in Win32](testcases/reports/2026-12-06_native_entrance_scene.md) · [Terrain holes](testcases/reports/2026-12-06_terrain_holes.md) · [Fritz's pose](testcases/reports/2026-12-06_actor_pose.md)
+Chromium draws the terrain, scenery and three-person party from an Entrance save. The local build loads
+the original interface frames, stance icons and cursor, and renders the selected fighter's portrait in WebGPU.
+Crouching changes Fritz's AP from 53 to 52. The browser checks that the current stance command and its
+animation give the same result at render targets of 30 and 600 FPS on a controlled timeline.
+Native movement remains under verification.
+
+[Status](STATUS.md) · [Original interface](testcases/reports/2026-12-10_native_cursor_shortcuts.md) · [Party](testcases/reports/2026-12-10_native_party_tabs.md) · [Frame cadence](testcases/reports/2026-12-10_browser_render_cadence.md) · [Native movement test](testcases/reports/2026-12-10_native_movement_control.md) · [SSKR concepts](design/concepts)
 
 ### Build and run
 
@@ -120,11 +122,13 @@ Krinik-Retribution переносит существующий код движк
 Браузерный стенд проверяет запуск WebGPU и ввод при DPR 1, 1,25 и 2. В Win32 и Chromium совпали SHA-256
 записи 67 из тестового архива и результаты контрольных скриптов Lua 4.0.
 Вызовы `ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU.
-В Win32 миссия Entrance открывается на опубликованных данных игры: Фриц приседает, его очки действия
-меняются с 53 на 52. Chromium строит рельеф Entrance из сохранения этой миссии и рисует карту высот через
-WebGPU, отверстия в рельефе вырезаются по сохранённым контурам. Геометрия, позы скелета и лицо Фрица с
-очками читаются из исходных файлов игры, позы сверяются с нативными сохранениями.
-[Статус](STATUS.md) · [Прогон WASM](testcases/reports/2026-12-06_port_wasm.md) · [Прогон NGfx](testcases/reports/2026-12-06_ngfx_render_states.md) · [Entrance в Win32](testcases/reports/2026-12-06_native_entrance_scene.md) · [Отверстия в рельефе](testcases/reports/2026-12-06_terrain_holes.md) · [Поза Фрица](testcases/reports/2026-12-06_actor_pose.md)
+Chromium рисует рельеф, окружение и трёх бойцов из сохранения Entrance. Локальная сборка загружает
+оригинальные рамки интерфейса, значки стойки и курсор. Портрет выбранного бойца отрисовывается через WebGPU.
+При приседании очки действия Фрица меняются с 53 на 52. На управляемой временной шкале браузерный тест
+подтверждает одинаковый результат команды и анимации при лимитах 30 и 600 FPS.
+Перемещение в Win32 остаётся на проверке.
+
+[Статус](STATUS.md) · [Оригинальный интерфейс](testcases/reports/2026-12-10_native_cursor_shortcuts.md) · [Отряд](testcases/reports/2026-12-10_native_party_tabs.md) · [Частота кадров](testcases/reports/2026-12-10_browser_render_cadence.md) · [Проба движения в Win32](testcases/reports/2026-12-10_native_movement_control.md) · [Концепции SSKR](design/concepts)
 
 ### Собрать и запустить
 
