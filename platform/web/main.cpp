@@ -455,6 +455,17 @@ extern "C" EMSCRIPTEN_KEEPALIVE int kr_start_portrait(float x, float y, float z,
 }
 #endif
 
+#ifdef KR_ENGINE_STARTUP_CONFIG
+extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command) {
+  const auto state = kr::startup::dispatchMenuCommand(command);
+  EM_ASM({
+    window.dispatchEvent(new CustomEvent('kr-engine-menu-state', { detail: {
+      campaign: Boolean($0), side: UTF8ToString($1), difficulty: UTF8ToString($2)
+    } }));
+  }, state.campaign, state.side, state.difficulty);
+}
+#endif
+
 int main() {
   if (!kr::web::hasWebGPU()) {
     setStatus("error", "WebGPU API is unavailable");

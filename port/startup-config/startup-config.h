@@ -4,4 +4,12 @@
 
 namespace kr { namespace startup {
 bool requestsMainMenu(const char* path);
+
+struct MenuState {
+  bool campaign;
+  const char* side;
+  const char* difficulty;
+};
+
+MenuState dispatchMenuCommand(const char* command);
 }}

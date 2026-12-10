@@ -49,3 +49,13 @@ body.engine-main-menu-visible {
   font: normal 3.5cqw Impact, sans-serif;
   white-space: nowrap;
 }
+
+.engine-menu-row button:enabled {
+  color: #935712;
+  cursor: pointer;
+}
+
+.engine-menu-row button:enabled:hover,
+.engine-menu-row button[aria-pressed="true"] {
+  color: #db821b;
+}

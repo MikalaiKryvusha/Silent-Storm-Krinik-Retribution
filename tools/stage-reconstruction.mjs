@@ -27,7 +27,8 @@ const sourceSuites = {
   fileio: fileioSources,
   startup: ['FileIO/BasicChunk1.h', 'FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h',
     'Misc/Basic2.cpp', 'Misc/Basic2.h', 'Misc/BasicFactory.h', 'Misc/StdAfx.h',
-    'Misc/StrProc.cpp', 'Misc/StrProc.h', 'MiscDll/Commands.cpp', 'MiscDll/Commands.h', 'Main/iMainMenu.cpp'],
+    'Misc/StrProc.cpp', 'Misc/StrProc.h', 'MiscDll/Commands.cpp', 'MiscDll/Commands.h',
+    'Main/iMainMenu.cpp', 'Main/iSideMenu.cpp'],
   lua: luaSources,
   ngfx: ['Main/GfxUtils.cpp', 'Main/GfxUtils.h'],
   terrain: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Main/GPixelFormat.h',
@@ -73,6 +74,14 @@ function transform(name, original) {
   }
 
   switch (name) {
+    case 'Main/iSideMenu.cpp': {
+      const choices = retain('CSideMenuUI::ProcessMessage selection', /^\t{4}if \( sEvent\.szID == "axis" \)[^\n]*\n(?:^\t{4}else if [^\n]*\n){4}/gm);
+      text = '#include "campaign-selection.h"\n\n' +
+        'bool kr::startup::CampaignSelection::select(const std::string& command) {\n' +
+        '  const struct { const std::string& szID; } sEvent{command};\n' +
+        choices + '  return false;\n}\n';
+      break;
+    }
     case 'MiscDll/Commands.cpp': {
       retain('NGlobal::LoadConfig', /^void LoadConfig\( const string &szFileName \)\n\{[\s\S]*?^\}\n/gm);
       retain('NGlobal::ProcessCommand', /^void ProcessCommand\( const wstring &wsCommandStr \)\n\{[\s\S]*?^\}\n/gm);
@@ -270,6 +279,10 @@ function stage(dir, suite, adapterNames) {
     writeFileSync(destination, bytes);
     const source = { name, upstreamSha256: sha256(original), stagedSha256: sha256(readFileSync(destination)), rules };
     if (retained.length) source.retained = retained;
+    if (name === 'Main/iSideMenu.cpp') {
+      source.originalCopy = 'Main/iSideMenu-original.cpp';
+      writeFileSync(join(dir, source.originalCopy), original);
+    }
     return source;
   });
   const adapters = adapterNames.map(name => ({ name, sha256: sha256(readFileSync(join(root, name))) }));

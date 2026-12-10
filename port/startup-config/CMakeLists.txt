@@ -5,7 +5,8 @@ add_library(kr_startup_config STATIC
   "${KR_STARTUP_SOURCE}/FileIO/Streams.cpp"
   "${KR_STARTUP_SOURCE}/Misc/Basic2.cpp"
   "${KR_STARTUP_SOURCE}/Misc/StrProc.cpp"
-  "${KR_STARTUP_SOURCE}/MiscDll/Commands.cpp")
+  "${KR_STARTUP_SOURCE}/MiscDll/Commands.cpp"
+  "${KR_STARTUP_SOURCE}/Main/iSideMenu.cpp")
 set_target_properties(kr_startup_config PROPERTIES CXX_STANDARD 14)
 target_include_directories(kr_startup_config PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
   PRIVATE "${KR_STARTUP_SOURCE}" "${CMAKE_CURRENT_SOURCE_DIR}/../fileio-probe")

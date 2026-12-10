@@ -16,6 +16,8 @@ Windows 11 and headed Chromium. The menu uses the commands from pinned `Main/iMa
 |---|---|---|
 | 2026-12-10 18:57 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` | Completed with the menu asset bundle. |
 | 2026-12-10 18:58 | `$env:KR_BROWSER_HEADED='1'` then `node tests/browser_mvp.mjs --entrance` | The default URL displayed the menu. The explicit scene URL rendered the Entrance scene. |
+| 2026-12-10 19:03 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` | Completed with the side-selection statements retained from `iSideMenu.cpp` and UI container 353. |
+| 2026-12-10 19:04 | `$env:KR_BROWSER_HEADED='1'` then `node tests/browser_mvp.mjs --entrance` | Campaign opened. The test selected Allies and Impossible, clicked Back and confirmed the defaults after re-entry. |
 
 ## 4. Checks
 
@@ -27,7 +29,8 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 |---|---|---|
 | Normal menu entry | pass | `mainmenu` dispatched. The menu showed two 256-pixel-wide logo layers and seven source commands in order. |
 | Explicit scene entry | pass | `?scene=entrance` drew 224 scenery instances and terrain. |
-| Menu world and actions | skipped | The 2D menu is loaded. Its 3D world and command handlers are still open. |
+| Campaign side and difficulty | pass | The retained selection statements changed the side and difficulty. Re-entry cleared the side and selected Normal. |
+| Hero entry and menu world | skipped | Next and the 3D menu world remain open. |
 
 ## 5. Found
 
@@ -37,7 +40,8 @@ None in the 2D screen and direct scene checks.
 
 - `build/browser-engine-main-menu.png`
 - `build/native-main-menu-web-build.log`
+- `build/native-campaign-web-build.log`
 
 ## 7. Verdict
 
-Pass for the 2D menu entry. Interaction and the original 3D backdrop remain open.
+Pass for the 2D menu entry and side/difficulty interaction. The hero path and 3D backdrop remain open.

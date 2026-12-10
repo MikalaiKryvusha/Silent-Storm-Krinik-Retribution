@@ -14,12 +14,12 @@ async function showMainMenu() {
   try {
     const response = await fetch('./main-menu/layout.json');
     if (!response.ok) throw new Error(`Menu data request failed (${response.status})`);
-    const { screen, logo, rows } = await response.json();
+    const { screen, logo, rows, sideRows } = await response.json();
     const menu = document.createElement('main');
     menu.id = 'engine-main-menu';
-    menu.setAttribute('aria-label', 'Silent Storm main menu');
     menu.style.aspectRatio = `${screen[0]} / ${screen[1]}`;
 
+    const logoImages = [];
     for (const [index, layer] of logo.entries()) {
       const image = document.createElement('img');
       image.src = `./main-menu/${layer.src}`;
@@ -28,22 +28,37 @@ async function showMainMenu() {
       if (index > 0) image.classList.add('engine-menu-logo-active');
       place(image, layer.rect, screen);
       await image.decode();
-      menu.append(image);
+      logoImages.push(image);
     }
-    for (const row of rows) {
-      const buttons = document.createElement('div');
-      buttons.className = 'engine-menu-row';
-      place(buttons, row.rect, screen);
-      for (const item of row.items) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.command = item.command;
-        button.textContent = item.caption;
-        button.disabled = true;
-        buttons.append(button);
+    function render(state) {
+      menu.setAttribute('aria-label', state.campaign ? 'Campaign options' : 'Silent Storm main menu');
+      const focused = document.activeElement?.dataset.command;
+      menu.replaceChildren(...(state.campaign ? [] : logoImages));
+      for (const row of state.campaign ? sideRows : rows) {
+        const buttons = document.createElement('div');
+        buttons.className = 'engine-menu-row';
+        place(buttons, row.rect, screen);
+        for (const item of row.items) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.command = item.command;
+          button.textContent = item.caption;
+          button.disabled = state.campaign ? item.command === 'next' : item.command !== 'campaign';
+          if (state.campaign && !['next', 'cancel'].includes(item.command)) {
+            button.setAttribute('aria-pressed', String(item.command === state.side || item.command === state.difficulty));
+          }
+          button.addEventListener('click', () => Module.ccall('kr_engine_menu_command', null, ['string'], [item.command]));
+          buttons.append(button);
+        }
+        menu.append(buttons);
       }
-      menu.append(buttons);
+      if (focused) {
+        const focus = [...menu.querySelectorAll('button:enabled')];
+        (focus.find(button => button.dataset.command === focused) || focus[0])?.focus();
+      }
     }
+    render({ campaign: false });
+    window.addEventListener('kr-engine-menu-state', event => render(event.detail));
     document.body.append(menu);
     document.body.classList.add('engine-main-menu-visible');
     status.dataset.state = 'menu';

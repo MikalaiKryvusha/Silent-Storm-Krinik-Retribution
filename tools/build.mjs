@@ -71,12 +71,14 @@ if (command === 'check') {
     if (!existsSync(config)) throw new Error(`Missing engine startup config: ${config}`);
     const { runDir, staged } = stageReconstruction('startup', [
       'port/startup-config/CMakeLists.txt', 'port/startup-config/startup-config.cpp',
-      'port/startup-config/startup-config.h', 'port/startup-config/console-compat.h', 'port/fileio-probe/compat.h',
+      'port/startup-config/startup-config.h', 'port/startup-config/console-compat.h',
+      'port/startup-config/campaign-selection.h', 'port/fileio-probe/compat.h',
     ]);
     options.push(`-DKR_STARTUP_SOURCE:PATH=${staged}`, `-DKR_STARTUP_CONFIG:FILEPATH=${config}`);
     mainMenu = join(runDir, 'main-menu');
     run('python', ['-B', 'tools/prepare-main-menu.py', join(root, 'upstream/Complete'),
-      join(staged, 'Main/iMainMenu.cpp'), mainMenu]);
+      join(staged, 'Main/iMainMenu.cpp'), mainMenu,
+      '--side-source', join(staged, 'Main/iSideMenu-original.cpp')]);
   }
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });

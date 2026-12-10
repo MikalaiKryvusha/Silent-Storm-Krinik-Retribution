@@ -568,10 +568,22 @@ async function checkEngineMainMenu(browser) {
     assert.equal(await page.locator('#canvas').isVisible(), false);
     assert.deepEqual(await menu.getByRole('button').evaluateAll(buttons => buttons.map(button => button.dataset.command)),
       ['tutorial', 'campaign', 'customgame', 'loadgame', 'options', 'credits', 'quit']);
-    assert.equal(await menu.getByRole('button', { name: 'CAMPAIGN' }).isDisabled(), true);
     assert.deepEqual(await menu.locator('img').evaluateAll(images => images.map(image => image.naturalWidth)), [256, 256]);
     await page.screenshot({ path: join(root, 'build', 'browser-engine-main-menu.png') });
     console.log('Engine main menu: the root displays the two original logo layers and seven source commands.');
+    await menu.getByRole('button', { name: 'CAMPAIGN' }).click();
+    const campaign = page.getByRole('main', { name: 'Campaign options' });
+    await campaign.waitFor();
+    await campaign.getByRole('button', { name: 'ALLIES' }).click();
+    assert.equal(await campaign.getByRole('button', { name: 'ALLIES' }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await campaign.getByRole('button', { name: 'NORMAL' }).getAttribute('aria-pressed'), 'true');
+    await campaign.getByRole('button', { name: 'IMPOSSIBLE' }).click();
+    assert.equal(await campaign.getByRole('button', { name: 'IMPOSSIBLE' }).getAttribute('aria-pressed'), 'true');
+    await campaign.getByRole('button', { name: 'BACK' }).click();
+    await menu.getByRole('button', { name: 'CAMPAIGN' }).click();
+    assert.equal(await campaign.getByRole('button', { name: 'ALLIES' }).getAttribute('aria-pressed'), 'false');
+    assert.equal(await campaign.getByRole('button', { name: 'NORMAL' }).getAttribute('aria-pressed'), 'true');
+    console.log('Engine campaign menu: source commands select side and difficulty, and a new entry restores defaults.');
   } finally {
     await page.close();
   }
