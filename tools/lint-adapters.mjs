@@ -10,7 +10,8 @@ const root = resolve(import.meta.dirname, '..');
 const adapters = [
   { directory: 'platform/web', standard: 'c++20', includes: ['core', 'port/terrain-texture', 'port/terrain-mesh',
     'port/terrain-layout', 'port/terrain-holes', 'port/actor-pose', 'port/actor-geometry', 'port/stance',
-    'port/scene-script', 'port/scene-camera-projection', 'port/saved-scene', 'port/scene-squad', 'port/geometry-record'] },
+    'port/scene-script', 'port/scene-camera-projection', 'port/saved-scene', 'port/scene-squad', 'port/geometry-record',
+    'port/static-geometry'] },
   { directory: 'port/fileio-probe', standard: 'c++14', suite: 'fileio', exceptions: true },
   { directory: 'port/lua-probe', standard: 'c++14', suite: 'lua', includes: ['port/fileio-probe'], exceptions: true },
   { directory: 'port/terrain-texture', standard: 'c++14', suite: 'terrain', includes: ['port/fileio-probe'], exceptions: true },

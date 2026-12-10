@@ -67,6 +67,32 @@ try {
 
 async function checkTerrain(browser) {
   const page = await browser.newPage({ viewport: { width: 800, height: 600 }, deviceScaleFactor: 1, hasTouch: true });
+  if (actorView) {
+    await page.addInitScript(() => {
+      if (!globalThis.GPURenderPassEncoder) return;
+      const prototype = GPURenderPassEncoder.prototype;
+      const { setPipeline, drawIndexed, end } = prototype;
+      const active = new WeakMap();
+      const draws = new WeakMap();
+      const scenery = globalThis.sceneryProbe = { hidden: false, instances: [] };
+      prototype.setPipeline = function (pipeline) {
+        active.set(this, pipeline.label === 'Static scenery');
+        return setPipeline.call(this, pipeline);
+      };
+      prototype.drawIndexed = function (...args) {
+        if (active.get(this)) {
+          if (!draws.has(this)) draws.set(this, []);
+          draws.get(this).push(args[1] ?? 1);
+          if (scenery.hidden) return;
+        }
+        return drawIndexed.apply(this, args);
+      };
+      prototype.end = function () {
+        scenery.instances = draws.get(this) ?? [];
+        return end.call(this);
+      };
+    });
+  }
   const errors = [];
   const missionReceipts = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -126,6 +152,15 @@ async function checkTerrain(browser) {
       assert.notDeepEqual(nativeView.hash, initial.hash);
       assert.notDeepEqual(nativeView.hash, standing.hash);
       await page.screenshot({ path: join(root, 'build', 'entrance-native-perspective.png') });
+      const instances = await page.evaluate(() => sceneryProbe.instances);
+      // Fresh native captures can distribute trees differently across the same mesh variants.
+      assert.equal(instances.length, 11, 'one static scenery batch per observed mesh');
+      assert.equal(instances.reduce((total, count) => total + count, 0), 224, 'all saved scenery instances are drawn');
+      await page.evaluate(() => { sceneryProbe.hidden = true; });
+      assert.notDeepEqual((await read()).hash, nativeView.hash, 'static scenery changes the displayed scene');
+      await page.evaluate(() => { sceneryProbe.hidden = false; });
+      assert.deepEqual((await read()).hash, nativeView.hash, 'restoring scenery restores the same pixels');
+      console.log('Static scenery: 224 instances in 11 batches, visible in the mission camera.');
       await page.getByRole('button', { name: 'Overview' }).click();
     }
     await page.mouse.move(400, 300);

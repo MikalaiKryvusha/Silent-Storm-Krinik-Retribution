@@ -2,6 +2,9 @@
 
 #include <webgpu/webgpu_cpp.h>
 #include "mission-projection.h"
+#ifdef KR_STATIC_SCENERY
+#include "scenery_view.h"
+#endif
 #ifdef KR_ENTRANCE_SCRIPT
 #include "scene-script.h"
 #endif
@@ -48,6 +51,9 @@ class TerrainView {
   float angle_ = -0.65F, zoom_ = 1;
   MissionCamera savedCamera_{};
   bool missionCamera_ = false;
+#ifdef KR_STATIC_SCENERY
+  SceneryView scenery_;
+#endif
 #ifdef KR_ENTRANCE_SCRIPT
   EntranceScriptState scriptState_;
 #endif

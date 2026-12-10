@@ -52,7 +52,7 @@ if (command === 'check') {
     }
     run(tools.cmake, ['--build', native, '--target', 'Game', '--config', 'RelWithDebInfo']);
     const capture = spawnSync('powershell', ['-NoProfile', '-File', 'tools/native-reference-scene.ps1',
-      '-Scene', 'Entrance', '-TurnBased'], { cwd: root, encoding: 'utf8' });
+      '-Scene', 'Entrance', '-TurnBased', '-StaticProps'], { cwd: root, encoding: 'utf8' });
     if (capture.stdout) process.stdout.write(capture.stdout);
     if (capture.stderr) process.stderr.write(capture.stderr);
     if (capture.error) throw capture.error;
@@ -61,7 +61,8 @@ if (command === 'check') {
     if (!directory) throw new Error('The native Entrance capture did not report its run directory');
     sourceSave = join(directory, 'save/default/kr_entrance/game.sav');
   }
-  const options = command === 'web' ? [] : (await import('./prepare-web-scene.mjs')).prepareWebScene(command, sourceSave);
+  const options = command === 'web' ? [] : (await import('./prepare-web-scene.mjs')).prepareWebScene(command, sourceSave,
+    { requireActor: captureEntrance });
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });
   // The page and the combat HUD stylesheet it links (web/entrance-hud.css) ship together.

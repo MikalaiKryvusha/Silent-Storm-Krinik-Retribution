@@ -8,6 +8,8 @@ Start from the [Win32 Entrance trace](../testcases/reports/2026-12-06_native_ent
 - [x] Run the retained uncut terrain builder and world-coordinate conversion in Chromium. Verify height values from Entrance, a translated group, triangle order, inverse camera input and resized surfaces.
 - [ ] Render diffuse materials using the native IDs, atlas layout and mixing rules. Verify the pixel placement on homogeneous and mixed groups. Verify the two cutouts separately.
 - [ ] Draw Fritz at the measured world position using all four geometry parts, skeleton 8, bind 1793 and clips 687/685. Check that the selected pose changes and the camera and terrain hold still.
+- [x] Draw the saved ordinary scenery with the shared camera and depth buffer. Compare the instance batches with the native draw list and observe the difference on the canvas when the scenery draw calls are withheld. [Run report](../testcases/reports/2026-12-10_browser_scenery.md)
+- [ ] Trace and render the canopy path visible in the Win32 Entrance frame. Confirm the result at the same camera and account for differences in lighting.
 - [ ] Drive the same stance change through ported simulation and Lua state. Compare the selected unit, clip, turn and action points with the matching native turn. Exercise an AI response and record it independently of the rendered frame.
 - [ ] Load the authored scenario through the ported mission entry. Verify script 60, named objects, variant 3845 and template 2292. Keep the saved-terrain reader available for comparison with the live loader.
 

@@ -98,6 +98,17 @@
 
 ## Entries
 
+### EXP-0024 · 2026-12-10 · ✅ · #browser #webgpu #scenery
+class: graphics-command-without-readback
+**Context:** The browser loaded static meshes and submitted instanced draws for a saved scene.
+**Tried / did:** Compared the canvas before, during and after withholding only those draw calls in the browser test.
+**Result:** The 11 batches still represented 224 instances across two captures, even when two tree variants exchanged three instances. Withholding the draws changed the frame and restoring them recovered the pixel hash.
+**Lesson:** Check the rendered effect of the layer and measure the invariant independently from the per-capture resource variants.
+**Repro:** `$env:KR_BROWSER_HEADED='1'; node tests/browser_mvp.mjs --entrance` after building a captured Entrance save with scenery. [Run](testcases/reports/2026-12-10_browser_scenery.md)
+**Trigger:** Adding an independent draw layer to a browser scene with saved objects.
+**Not for:** Full visual parity between WebGPU and Win32.
+mechanized: tests/browser_mvp.mjs
+
 ### EXP-0023 · 2026-12-06 · ❌→✅ · #texture #mmp #assets
 class: orientation-not-checked
 **Context:** `tools/extract-raster-assets.py` wrote Nival MMP textures to PNG for the owner's upscaling.

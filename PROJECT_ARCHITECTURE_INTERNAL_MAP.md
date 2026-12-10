@@ -17,6 +17,7 @@
 | Simulation core (`core/`) | platform-free C++20 library | input state, `TacticalGrid` cell addresses, and `TacticalUnit` movement and action points |
 | Platform layer (`platform/web/`) | the adapter between core and one platform | entry point, main loop, mouse/touch → core commands, core state → renderer; one directory per platform |
 | Renderer (WebGPU) | EmdawnWebGPU behind the platform layer | draws the original angled floor, walls, unit and reachable cells. Rendering and hit testing share one CSS-space projection. |
+| Saved scenery renderer (`platform/web/scenery_view.*`) | grouped draws for saved unskinned objects | reads KRP1 transforms, places each model once, and shares the camera uniform and depth attachment with terrain and the actor |
 | Web shell (`web/`) | thin HTML/JS around the WASM module | canvas, resize / devicePixelRatio, HUD DOM; Emscripten owns the input callbacks |
 | Toolchain registry (`tools/toolchain.mjs`) | the one machine-readable list of tool paths | every script imports paths from it; `tools/doctor.mjs` proves them |
 | Standalone FileIO probe (`port/fileio-probe/`) | a standard C++ preamble around five staged upstream translation units | open the authored package through `CFileStream`, deserialize its index with `CStructureSaver`, read one record through `CPackageStream` |

@@ -225,6 +225,12 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
     if (!(cameraFile >> value)) return false;
   for (auto& value : c.shake)
     if (!(cameraFile >> value)) return false;
+#ifdef KR_STATIC_SCENERY
+  if (!scenery_.initialize(device, surfaceFormat, camera_)) {
+    emscripten_log(EM_LOG_ERROR, "[KR] Could not load the saved scenery");
+    return false;
+  }
+#endif
 #ifdef KR_REFERENCE_ACTOR
   float yaw, progress;
   int clip;
@@ -280,6 +286,9 @@ void TerrainView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& 
   pass.SetVertexBuffer(0, vertices_);
   pass.SetIndexBuffer(indices_, wgpu::IndexFormat::Uint32);
   pass.DrawIndexed(indexCount_);
+#ifdef KR_STATIC_SCENERY
+  scenery_.draw(pass);
+#endif
 #ifdef KR_REFERENCE_ACTOR
   actor_.draw(queue, pass, crouching(), static_cast<float>((emscripten_get_now() - clipStart_) / 1000));
 #endif

@@ -51,6 +51,7 @@ Krinik-Retribution/
 | `port/ngfx-reference/`, `tools/test-ngfx-reference.mjs` | authored WebGPU reference for an indexed register draw | headed Chromium, fixed geometry, GPU readback, Playwright |
 | `port/ngfx-probe/`, `tools/test-ngfx-wasm.mjs` | first staged NGfx caller exercised through EmdawnWebGPU | Reconstruction `Main/GfxUtils`, authored solid-quad adapter, headed Chromium |
 | `platform/web/webgpu_capability.*` | shared availability guard before adapter acquisition in both WASM entry points | Emscripten macro and browser `navigator.gpu` |
+| `tools/export-native-props.py`, `platform/web/scenery_view.*`, `port/static-geometry/` | export saved ordinary scenery and draw the textured mesh instances with the terrain camera | local KRP1 list, pinned unskinned geometry and textures, shared `platform/web/scene_gpu_resources.*` |
 | `.kimi-code/mcp.json` | four Kimi MCP servers | KUIPS, REA, Context7, Serena; requires a trusted workspace |
 | `design/flow-map/` | KUIPS manifest of screens and transitions | KUIPS 1.3.1 |
 | `design/layout-comparison/`, `tools/test-virtual-layout.mjs` | authored fixed and responsive UI comparison with bounds and input measurements | headless Chromium and Canvas 2D fixture |

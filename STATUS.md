@@ -44,7 +44,7 @@ KNOWLEDGE: `-loadslot` читает профильный `game.sav`, а сним
 
 | Направление | Что есть | Что осталось |
 |---|---|---|
-| Окружение: деревья, кусты, камни | Загрузчик `port/static-geometry`, `node tools/test-static-geometry.mjs` → 0 | Отрисовка в WebGPU; по словам Codex, нативно 224 экземпляра (мной не перепроверено) |
+| Окружение: стволы, ветки, камни | WebGPU рисует 224 экземпляра в 11 группах. Проверены пиксели с ними и без них | Кроны, прочие классы объектов и сравнение освещения с Win32. [Прогон](testcases/reports/2026-12-10_browser_scenery.md) |
 | Отряд: Рокко и Клаус | Тип `SquadActor` подключён к веб-цели; экспортёры `tools/export-native-squad.py`, `prepare-native-squad.mjs` — wip | Отрисовка; в `port/scene-squad/CMakeLists.txt` указан `probe.cpp`, которого нет, — отдельная проба отряда не соберётся |
 | Движение | `tools/export-native-movement.py` — wip | По словам Codex, экспорт навигации отклоняет эталонное сохранение; движения в браузере нет |
 | Боевая панель | Подключена и со стилями | Проверка при 1920×1080 и 3840×2160 (D1); русские надписи; масштабируемый шрифт (D4) |
@@ -54,6 +54,9 @@ KNOWLEDGE: `-loadslot` читает профильный `game.sav`, а сним
 повторяет восемь фаз ТЗ, эпики дают переходы, и у каждого эпика есть операционный план ближайшей фазы.
 В фазе 0 закрепили исходники и записали карту совместимости. В фазах 1–2 подготовили FileIO и Lua 4.0, сравнили Win32 и Chromium. В фазе 3 исходные `NGfx::ModulateRegister` и `CopyRegister` выполняются через EmdawnWebGPU, первые режимы глубины, stencil и маски записи проверены на авторской геометрии. В фазе 4 на Windows получены кадры до и после приседания в миссии `map -1`. Все пункты текущего автономного пула проверены.
 [ТЗ](Krinik_Reforged_TZ_Stack_and_Plan.md) · [Распоряжение](researches/07_owner_port_priority.md)
+
+`[OWNER]` · чат 2026-12-10, 14:39 +03:00: «продолжаем работать по порту сайлант шторм»,
+«ты в прошлый раз переносил его в браузер по планам, которые написали». Текущая работа идёт по плану 28.
 
 Zlib 1.1.3 из Reconstruction `37357c5` обработал 20 байт в Win32 и Chromium с CRC32 `5506aeb4`.
 Подготовленный FileIO из той же ревизии прочитал 20 байт записи 67 с одинаковым SHA-256 в Win32 и Chromium. Lua 4.0 в обеих средах вернул 42 и 48 на контрольных выражениях и код 3 на ошибочном скрипте.
@@ -121,12 +124,11 @@ Krinik собирает собственную оболочку и адапте�
 - [ ] **Голосовой движок.** `node .kaif/tools/contour/voice-soft.mjs --file <файл> --play` сейчас отвечает «no engine rendered the phrase (neither KAIF_VOICE_RENDER nor KAIF_VOICE_BASE_TOOL is set)». Движок есть: Silero + Glass, `D:\work\ai_sandbox\tools\silero_tts\venv\Scripts\pythonw.exe -I D:\work\ai_sandbox\tools\silero_tts\say.py --file <фраза.txt>` (`HOUSE_RULES.md` §6). Подключить его к KAIF и проверить: фраза прозвучала.
 - [ ] **MVP конвейера апскейла** ([план 30](plans/30_upscale_pipeline.md)). Взять одну текстуру травы, дерева или лица из `assets-local/raster/png/Textures/` (например, портрет 5890 «Abala» — лицо, 195×233), увеличить ×4 несколькими моделями (Upscayl: ultrasharp-4x, ultramix-balanced-4x, digital-art-4x, remacri-4x; KARTUN NCNN: NMKD-Siax; PyTorch: UltraSharpV2), собрать одну HTML-страницу сравнения со слепыми метками и ключом отдельно и открыть её владельцу. Движок: `C:\Program Files\Upscayl\resources\bin\upscayl-bin.exe -i <in> -o <out> -s 4 -m <папка моделей> -n <модель> -f png`.
 
-0. **Правило R4 (`HOUSE_RULES.md`): экономно по токенам, один поток.** Codex недоступен до 2026-12-12 17:02 —
-   входить через `resume` в Claude Code или `/skill:resume` в Kimi Code. Расход Codex за день:
-   `python -I tools/codex_token_usage.py`.
+0. **Правило R4 (`HOUSE_RULES.md`): экономно по токенам, один поток.** Codex запустил работу 10 декабря,
+   событие хука `resume` получено. Расход за день: `python -I tools/codex_token_usage.py`.
 1. `npm run doctor` · `git status` · `git log --oneline -5`.
-2. По [плану 28](plans/28_epic16_2_browser_entrance.md) и таблице «Открытое после Codex»: отрисовка окружения в
-   WebGPU, отряд Рокко и Клауса, движение. Каждое направление — прогон и отдельный коммит.
+2. По [плану 28](plans/28_epic16_2_browser_entrance.md) и таблице «Открытое после Codex»: после первого прохода
+   окружения проверить [захват позы](bugs/09_entrance_empty_pose_cache.md), затем подключить отряд Рокко и Клауса и движение. Каждое направление — прогон и отдельный коммит.
 3. UI по решению владельца D1 «хорошо, тогда делаем, как ты написал» (дословно в коммите `daed126`;
    [эпик 03](plans/03_EPIC_virtual_ui_pixels.md#направление-ui--решение-владельца)): боевая панель подключена,
    проверить её при 1920×1080 и 3840×2160, перевести надписи на русский, шрифт по D4. Архив растровой

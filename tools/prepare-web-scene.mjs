@@ -16,7 +16,22 @@ import { stageSavedScene } from './stage-saved-scene.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
-export function prepareWebScene(command, save) {
+function stageScenery(save, dir) {
+  const manifest = join(dir, 'props.json');
+  execFileSync('python', ['-B', 'tools/export-native-props.py', save, manifest, '--instances', join(dir, 'instances.bin')],
+    { cwd: root, stdio: 'inherit' });
+  const { materials, draws } = JSON.parse(readFileSync(manifest, 'utf8'));
+  const files = new Set(draws.map(({ geometry, slot }) => `Geometries/${geometry + 65536 * slot}`));
+  for (const { texture } of Object.values(materials)) files.add(`Textures/${texture}`);
+  for (const file of files) {
+    const output = join(dir, file);
+    mkdirSync(dirname(output), { recursive: true });
+    writeFileSync(output, readSceneAsset(file));
+  }
+  return [...files];
+}
+
+export function prepareWebScene(command, save, { requireActor = false } = {}) {
   const options = [];
   if (command !== 'web') {
     const { runDir, staged } = stageReconstruction('terrain', ['platform/web/terrain_material.cpp',
@@ -44,9 +59,16 @@ export function prepareWebScene(command, save) {
       throw new Error('This viewer expects one native average color per height sample');
     }
     const entrance = tiles.sha256 === '3422212c8d77c6cfb9a01f5930464997ee6e15eaad6fb8ad3715909a0f8439a1';
+    if (requireActor && !entrance) throw new Error('The saved terrain is not Entrance');
     let actorAssets = '';
     let sceneScript = '';
+    let sceneryAssets = '';
+    let sceneryFiles = [];
     if (entrance) {
+      sceneryAssets = join(runDir, 'scenery');
+      sceneryFiles = stageScenery(save, sceneryAssets);
+      const prepared = stageActorGeometry();
+      options.push(`-DKR_ACTOR_SOURCE:PATH=${prepared.staged}`);
       sceneScript = join(runDir, 'script');
       execFileSync('python', ['-B', 'tools/export-scene-script.py', save, sceneScript], { cwd: root, stdio: 'inherit' });
       const script = JSON.parse(readFileSync(join(sceneScript, 'script.json'), 'utf8'));
@@ -77,16 +99,15 @@ export function prepareWebScene(command, save) {
         const s = actor.stance;
         writeFileSync(join(actorAssets, 'stance.txt'), [s.pose, s.currentAP, s.maxAP, +s.frozenToMax, +s.realTime,
           s.cheatFlags, +s.hasCheapPose, s.cheapPoseParameter, +s.baseCostPresent, s.baseCostAP].join(' ') + '\n');
+        bakeNativeHead(join(actorAssets, 'Fritz'), prepared);
+        options.push(`-DKR_ACTOR_POSE_SOURCE:PATH=${stageActorPose().staged}`, `-DKR_STANCE_SOURCE:PATH=${stageStance().staged}`);
+      } else if (requireActor) {
+        throw new Error(`Cannot build playable Entrance: ${observed.stderr.trim()}`);
       } else {
         console.warn('Terrain-only build:', observed.stderr.trim());
       }
     }
-    if (actorAssets) {
-      const prepared = stageActorGeometry();
-      bakeNativeHead(join(actorAssets, 'Fritz'), prepared);
-      options.push(`-DKR_ACTOR_SOURCE:PATH=${prepared.staged}`, `-DKR_ACTOR_POSE_SOURCE:PATH=${stageActorPose().staged}`,
-        `-DKR_STANCE_SOURCE:PATH=${stageStance().staged}`);
-    }
+    options.push(`-DKR_SCENERY_ASSETS:PATH=${sceneryAssets}`, `-DKR_SCENERY_FILES:STRING=${sceneryFiles.join(';')}`);
     options.push(`-DKR_ACTOR_ASSETS:PATH=${actorAssets}`);
     options.push(`-DKR_ENTRANCE_SCRIPT:PATH=${sceneScript}`);
     options.push(`-DKR_TERRAIN_MESH_SOURCE:PATH=${staged}`, `-DKR_TERRAIN_GRIDS:PATH=${grids}`,
