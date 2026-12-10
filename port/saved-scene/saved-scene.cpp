@@ -103,6 +103,7 @@ std::vector<std::uint8_t> unpack(Bytes bytes) {
 
 constexpr std::uint32_t missionType = 0xb251121b, worldType = 0x0251101b, holderType = 0xa0562160;
 constexpr std::uint32_t unitType = 0x0251101c, unitGroupType = 0x51402110, playerType = 0x02731131;
+constexpr std::uint32_t waypointType = 0x52402111;
 struct Object { std::uint32_t type; Bytes data; };
 
 SavedTerrain read(Bytes file, SavedWorldIndex* worldIndex) {
@@ -148,7 +149,7 @@ SavedTerrain read(Bytes file, SavedWorldIndex* worldIndex) {
         if (it == objects.end()) return;
         const auto type = it->second.type;
         if (type == missionType || type == worldType || type == holderType ||
-            (worldIndex && (type == unitGroupType || type == playerType))) {
+            (worldIndex && (type == unitGroupType || type == playerType || type == waypointType))) {
             require(it->second.data.data() == nullptr);
             it->second.data = field(entry, 1);
         }
@@ -211,6 +212,20 @@ SavedTerrain read(Bytes file, SavedWorldIndex* worldIndex) {
         // [TESTED: 2026-12-10 · both intro world indices in Chromium · testcases/reports/2026-12-10_browser_main_menu.md]
         // CWorld tags 36 and 43 contain unit groups and the case-normalized name map.
         SavedWorldIndex index;
+        // CWorld::FetchDeployWaypoints looks up the lower-case key in CWorld's waypoint holder.
+        auto waypoints = field(field(world, 2), 2);
+        while (!waypoints.empty()) {
+            require(take(waypoints, 1).front() == 1);
+            const auto key = record(waypoints);
+            require(take(waypoints, 1).front() == 2);
+            const auto reference = record(waypoints);
+            if (key.size() == 8 && std::memcmp(key.data(), "unithero", 8) == 0 &&
+                scalar<std::uint32_t>(reference)) {
+                require(!index.heroDeployPlace);
+                const auto waypoint = body(reference, waypointType);
+                index.heroDeployPlace = scalar<std::uint32_t>(field(field(waypoint, 3), 1));
+            }
+        }
         const auto isUnit = [&](std::uint32_t ref) {
             const auto found = objects.find(ref);
             return found != objects.end() && found->second.type == unitType;

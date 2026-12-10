@@ -115,9 +115,12 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
     const auto player = world.playerUnits.find(2);
     if (!allied && player == world.playerUnits.end()) return false;
     const auto playerCount = allied ? 0 : player->second.size();
-    introScript_ = startIntroScript(std::move(world), introVariant, launch->script, prelude);
+    introScript_ = startIntroScript(std::move(world), introVariant, launch->script, launch->hero, prelude);
     if (!pendingIntroSequence() || prelude.memberCount < 0 ||
         static_cast<std::size_t>(prelude.memberCount) != memberCount) return false;
+    std::printf("[KR] Intro world %d: local party size=%d hero=%d UnitHero=(%u,%u)\n",
+                introVariant, prelude.partySize, prelude.heroPersonage,
+                prelude.heroDeployPlace & 255U, (prelude.heroDeployPlace >> 8) & 255U);
     std::printf("[KR] Intro Lua %d: authored prelude resolved %d group members\n", introVariant, prelude.memberCount);
     if (!allied) {
       if (prelude.playerUnitCount < 0 || static_cast<std::size_t>(prelude.playerUnitCount) != playerCount) return false;

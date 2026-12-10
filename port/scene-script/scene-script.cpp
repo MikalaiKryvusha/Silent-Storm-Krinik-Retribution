@@ -102,18 +102,31 @@ int sound(lua_State* lua) { return fail(lua, "PlaySound requires native audio");
 int fade(lua_State* lua) { return fail(lua, "FadeIn requires the mission interface"); }
 int deploy(lua_State* lua) { return fail(lua, "DividedDeploy requires the native world"); }
 
-class IntroHandle final : public CObjectBase {
-    OBJECT_NOCOPY_METHODS(IntroHandle)
+class IntroUnit final : public CObjectBase {
+    OBJECT_NOCOPY_METHODS(IntroUnit)
 public:
-    const std::vector<std::uint32_t>* members = nullptr;
+    int personage = 0;
+    std::string name;
+};
+
+class IntroGroup final : public CObjectBase {
+    OBJECT_NOCOPY_METHODS(IntroGroup)
+public:
+    std::vector<CObj<IntroUnit>> members;
 };
 
 struct IntroLookups {
     const SavedWorldIndex& world;
-    std::unordered_map<std::uint32_t, CObj<IntroHandle>> units;
-    std::unordered_map<int, CObj<IntroHandle>> groups;
-    std::vector<CObj<IntroHandle>> playerGroups;
+    std::unordered_map<std::uint32_t, CObj<IntroUnit>> units;
+    std::unordered_map<int, CObj<IntroGroup>> groups;
+    std::vector<CObj<IntroUnit>> party;
     IntroPrelude result;
+
+    IntroUnit* savedUnit(std::uint32_t reference) {
+        auto& handle = units[reference];
+        if (!handle) handle = new IntroUnit;
+        return handle.GetPtr();
+    }
 };
 IntroLookups* introLookups = nullptr;
 
@@ -123,14 +136,19 @@ struct IntroLookupScope {
 };
 
 int getIntroUnit(lua_State* lua) {
-    const auto reference = lua_type(lua, 1) == LUA_TSTRING ? introLookups->world.unit(lua_tostring(lua, 1)) : 0;
+    const auto name = lua_type(lua, 1) == LUA_TSTRING ? SavedWorldIndex::unitKey(lua_tostring(lua, 1)) : "";
+    const auto& hero = introLookups->party.front();
+    if (name == hero->name) {
+        lua_pushusertag(lua, hero.GetPtr(), tagLuaCPtr);
+        return 1;
+    }
+    const auto found = introLookups->world.namedUnits.find(name);
+    const auto reference = found == introLookups->world.namedUnits.end() ? 0 : found->second;
     if (!reference) {
         lua_pushnil(lua);
         return 1;
     }
-    auto& unit = introLookups->units[reference];
-    if (!unit) unit = new IntroHandle;
-    lua_pushusertag(lua, unit.GetPtr(), tagLuaCPtr);
+    lua_pushusertag(lua, introLookups->savedUnit(reference), tagLuaCPtr);
     return 1;
 }
 
@@ -146,27 +164,51 @@ int getIntroGroup(lua_State* lua) {
         return 1;
     }
     auto& group = introLookups->groups[found->first];
-    if (!group) group = new IntroHandle;
-    group->members = &found->second;
+    if (!group) {
+        group = new IntroGroup;
+        for (auto reference : found->second) group->members.emplace_back(introLookups->savedUnit(reference));
+    }
     lua_pushusertag(lua, group.GetPtr(), tagLuaCPtr);
     return 1;
 }
 
 int getIntroGroupSize(lua_State* lua) {
-    auto* group = lua_tag(lua, 1) == tagLuaCPtr ? dynamic_cast<IntroHandle*>(lua_touserdata(lua, 1)) : nullptr;
-    lua_pushnumber(lua, group && group->members ? group->members->size() : 0);
+    auto* group = dynamic_cast<IntroGroup*>(lua_touserdata(lua, 1));
+    lua_pushnumber(lua, group ? group->members.size() : 0);
     return 1;
 }
 
 int getIntroPlayerUnits(lua_State* lua) {
-    CObj<IntroHandle> group(new IntroHandle);
+    CObj<IntroGroup> group(new IntroGroup);
     const double requested = lua_tonumber(lua, 1);
     if (lua_type(lua, 1) == LUA_TNUMBER && requested >= 0 && requested <= std::numeric_limits<int>::max()) {
-        const auto player = introLookups->world.playerUnits.find(static_cast<int>(requested));
-        if (player != introLookups->world.playerUnits.end()) group->members = &player->second;
+        if (requested == 0) {
+            // CFaceGenMenuInterface starts the local player's mercs with the confirmed preset.
+            group->members = introLookups->party;
+        } else {
+            const auto player = introLookups->world.playerUnits.find(static_cast<int>(requested));
+            if (player != introLookups->world.playerUnits.end()) {
+                for (auto reference : player->second) group->members.emplace_back(introLookups->savedUnit(reference));
+            }
+        }
     }
-    introLookups->playerGroups.push_back(group);
-    lua_pushusertag(lua, group.GetPtr(), tagLuaCPtr);
+    lua_pushusertag(lua, group.GetPtr(), tagLuaCObj);
+    return 1;
+}
+
+int getIntroHero(lua_State* lua) {
+    lua_pushusertag(lua, introLookups->party.front().GetPtr(), tagLuaCPtr);
+    return 1;
+}
+
+int getIntroGroupUnit(lua_State* lua) {
+    auto* group = dynamic_cast<IntroGroup*>(lua_touserdata(lua, 1));
+    const auto index = lua_tonumber(lua, 2);
+    if (group && lua_type(lua, 2) == LUA_TNUMBER && index >= 0 && index < group->members.size()) {
+        lua_pushusertag(lua, group->members[static_cast<std::size_t>(index)].GetPtr(), tagLuaCPtr);
+    } else {
+        lua_pushnil(lua);
+    }
     return 1;
 }
 
@@ -209,8 +251,8 @@ int introUiActionPresent(lua_State* lua) {
 
 int introGroupSize(lua_State* lua, const char* name) {
     lua_getglobal(lua, name);
-    auto* group = dynamic_cast<IntroHandle*>(lua_touserdata(lua, -1));
-    const auto count = group && group->members ? static_cast<int>(group->members->size()) : -1;
+    auto* group = dynamic_cast<IntroGroup*>(lua_touserdata(lua, -1));
+    const auto count = group ? static_cast<int>(group->members.size()) : -1;
     lua_pop(lua, 1);
     return count;
 }
@@ -335,11 +377,12 @@ bool parseCampaignIntro(int scriptId, std::string& error) {
     return true;
 }
 
-std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int variant, int scriptId, IntroPrelude& result) {
+std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int variant, int scriptId,
+                                                    int selectedPersonage, IntroPrelude& result) {
     // [TESTED: 2026-12-10 · the authored Lua intro waits for its first interface command in both browser worlds · testcases/reports/2026-12-10_browser_main_menu.md]
     auto session = std::make_shared<IntroScriptSession>(std::move(world));
     const std::lock_guard<std::mutex> lock(entryMutex);
-    if (variant != 6102 && variant != 6213) return {};
+    if ((variant != 6102 && variant != 6213) || selectedPersonage <= 0 || !session->world.heroDeployPlace) return {};
     const auto path = "/campaign-intro/" + std::to_string(scriptId) + ".lua";
     std::string source, error;
     if (!readIntroScript(path, source, error)) return {};
@@ -349,14 +392,48 @@ std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int 
     common += source;
 
     auto& bindings = session->bindings;
+    CObj<IntroUnit> hero(new IntroUnit);
+    hero->personage = selectedPersonage;
+    std::ifstream presets("/campaign-intro/" + std::to_string(variant) + "/heroes.txt");
+    int record;
+    std::string name;
+    while (presets >> record && std::getline(presets, name)) {
+        if (record == selectedPersonage) {
+            hero->name = SavedWorldIndex::unitKey(name);
+            break;
+        }
+    }
+    if (hero->name.empty()) return {};
+    // Console-map references include an already-deployed default squad. Remove its
+    // memberships before the new hero is registered, including lookups by script name.
+    auto& saved = session->world;
+    const auto player = saved.playerUnits.find(0);
+    if (player != saved.playerUnits.end()) {
+        const auto stale = std::move(player->second);
+        saved.playerUnits.erase(player);
+        const auto fromOldParty = [&](std::uint32_t ref) {
+            return std::find(stale.begin(), stale.end(), ref) != stale.end();
+        };
+        for (auto it = saved.namedUnits.begin(); it != saved.namedUnits.end();) {
+            if (fromOldParty(it->second)) it = saved.namedUnits.erase(it);
+            else ++it;
+        }
+        for (auto& entry : saved.unitGroups) {
+            auto& members = entry.second;
+            members.erase(std::remove_if(members.begin(), members.end(), fromOldParty), members.end());
+        }
+    }
+    bindings.party.push_back(hero);
     IntroLookupScope scope(bindings);
     auto& vm = session->vm;
     vm.reset(lua_open(0));
-    if (!vm || lua_newtag(vm.get()) != tagLuaCPtr) return {};
+    if (!vm || lua_newtag(vm.get()) != tagLuaCPtr || lua_newtag(vm.get()) != tagLuaCObj) return {};
     lua_register(vm.get(), "GetUnit", getIntroUnit);
     lua_register(vm.get(), "GetGroup", getIntroGroup);
     lua_register(vm.get(), "GroupGetSize", getIntroGroupSize);
     lua_register(vm.get(), "PlayerGetUnits", getIntroPlayerUnits);
+    lua_register(vm.get(), "GetHero", getIntroHero);
+    lua_register(vm.get(), "GroupGetUnit", getIntroGroupUnit);
     lua_register(vm.get(), "Floor", introFloor);
     lua_register(vm.get(), "SetLeaveZoneMode", introLeaveZone);
     lua_register(vm.get(), "out", introOutput);
@@ -376,6 +453,9 @@ std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int 
         bindings.result.playerUnitCount = introGroupSize(vm.get(), "robbers");
     }
     result = bindings.result;
+    result.partySize = static_cast<int>(bindings.party.size());
+    result.heroPersonage = bindings.party.front()->personage;
+    result.heroDeployPlace = *session->world.heroDeployPlace;
     return session;
 }
 

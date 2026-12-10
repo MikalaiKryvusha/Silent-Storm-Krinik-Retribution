@@ -36,6 +36,9 @@ struct IntroUiCommand {
 struct IntroPrelude {
     int memberCount = 0;
     int playerUnitCount = 0;
+    int partySize = 0;
+    int heroPersonage = 0;
+    std::uint32_t heroDeployPlace = 0;
     bool startFrozen = false;
     int sequenceRequest = 0;
     bool sequenceSkipsFadeOut = false;
@@ -44,7 +47,8 @@ struct IntroPrelude {
 };
 
 // Start the authored intro and retain its Lua thread at the cinematic wait.
-std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int variant, int scriptId, IntroPrelude& result);
+std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int variant, int scriptId,
+                                                    int selectedPersonage, IntroPrelude& result);
 bool introSequencePending(const IntroScriptSession& session);
 int introSequenceRequest(const IntroScriptSession& session);
 bool queueIntroInterfaceEvent(IntroScriptSession& session, int request);

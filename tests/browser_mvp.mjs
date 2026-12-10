@@ -49,6 +49,7 @@ const sceneUrl = terrainView ? `${rootUrl}?scene=entrance` : rootUrl;
 let browser;
 try {
   browser = await chromium.launch({
+    channel: 'chromium',
     headless: process.env.KR_BROWSER_HEADED !== '1',
     args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'],
   });
@@ -659,9 +660,10 @@ async function checkEngineMainMenu(browser) {
 }
 
 async function checkIntroTerrains(browser) {
-  for (const [label, variant, expectedScenery, group, expectedLaunch] of [
-    ['ALLIES', 6102, 72, 123, 'side=2 difficulty=3 hero=178 nationality=14 map=4 scenario=1 zone=122 mission=3646 script=94'],
-    ['AXIS', 6213, 29, 125, 'side=1 difficulty=1 hero=108 nationality=3 map=3 scenario=2 zone=123 mission=3689 script=95'],
+  for (const [label, variant, expectedScenery, group, preset, hero, expectedLaunch] of [
+    ['ALLIES', 6102, 72, 123, 'n1male', 178, 'side=2 difficulty=3 hero=178 nationality=14 map=4 scenario=1 zone=122 mission=3646 script=94'],
+    ['AXIS', 6213, 29, 125, 'n1male', 108, 'side=1 difficulty=1 hero=108 nationality=3 map=3 scenario=2 zone=123 mission=3689 script=95'],
+    ['AXIS', 6213, 29, 125, 'n2female', 167, 'side=1 difficulty=1 hero=167 nationality=1 map=3 scenario=2 zone=123 mission=3689 script=95'],
   ]) {
     const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
     try {
@@ -705,8 +707,21 @@ async function checkIntroTerrains(browser) {
       assert.equal(await difficulty.getAttribute('aria-pressed'), 'true');
       await campaign.getByRole('button', { name: 'NEXT' }).click();
       const heroes = page.getByRole('main', { name: 'Character selection' });
-      await heroes.locator('[data-command="n1male"]').click();
+      await heroes.locator(`[data-command="${preset}"]`).click();
       await heroes.getByRole('button', { name: 'NEXT' }).click();
+      // Exercise the bindings inside the actual campaign VM before the authored prelude.
+      // A stale console-map party contains three mercenaries. The menu starts with one.
+      if (preset === 'n2female') await page.evaluate(script => {
+        const path = `/campaign-intro/${script}.lua`;
+        const original = window.FS.readFile(path, { encoding: 'utf8' });
+        const check = [
+          'local initialParty = GetParty()',
+          'if GroupGetSize(initialParty) ~= 1 or GetHero() == nil or GroupGetUnit(initialParty, 0) ~= GetHero()',
+          '  or GroupGetUnit(initialParty, 1) ~= nil or GetUnit(" AxisMedicFemale ") ~= GetHero()',
+          '  or GetUnit("Fritz") or GetUnit("Rocco") or GetUnit("Klaus") then invalid_campaign_party() end',
+        ].join('\n');
+        window.FS.writeFile(path, check + '\n' + original);
+      }, variant === 6102 ? 94 : 95);
       await page.getByRole('main', { name: 'Character appearance' }).getByRole('button', { name: 'NEXT' }).click();
       const state = page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`);
       await state.waitFor();
@@ -727,6 +742,7 @@ async function checkIntroTerrains(browser) {
       assert.deepEqual(lookups, [
         `[KR] Intro world ${variant}: ${expectedLaunch}`,
         `[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`,
+        `[KR] Intro world ${variant}: local party size=1 hero=${hero} UnitHero=(${variant === 6213 ? 2 : 13},13)`,
         `[KR] Intro Lua ${variant}: authored prelude resolved 3 group members`,
         ...(variant === 6213 ? ['[KR] Intro Lua 6213: PlayerGetUnits(2) resolved 4 units'] : []),
         `[KR] Intro Lua ${variant}: queued Floor(3)`,
@@ -748,7 +764,7 @@ async function checkIntroTerrains(browser) {
         });
       })));
       assert.ok(terrainPixels > 1000, `${variant}: intro terrain has visible pixels`);
-      await page.screenshot({ path: join(root, 'build', `browser-intro-${variant}.png`) });
+      if (preset === 'n1male') await page.screenshot({ path: join(root, 'build', `browser-intro-${variant}.png`) });
       console.log(`Engine intro ${variant}: ${terrainPixels} scene pixels and ${expectedScenery} scenery instances after the normal menu path.`);
     } finally {
       await page.close();

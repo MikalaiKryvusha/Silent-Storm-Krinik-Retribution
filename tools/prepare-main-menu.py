@@ -51,7 +51,7 @@ def menu_rows(source, controls, labels, container, patterns, names=("line_1", "l
 
 def hero_presets(database, raster, controls, labels, output):
     sides = {row["ID"]: row for row, _ in raster["table_rows"](database, 95)}
-    people = {row["ID"]: row for row, _ in raster["table_rows"](database, 0xE0000004)}
+    people = {row["ID"]: (row, text) for row, text in raster["table_rows"](database, 0xE0000004)}
     maps = {row["ID"]: row for row, _ in raster["table_rows"](database, 16)}
     zones = {row["ID"]: row for row, _ in raster["table_rows"](database, 79)}
     variants = [row for row, _ in raster["table_rows"](database, 5)]
@@ -72,7 +72,7 @@ def hero_presets(database, raster, controls, labels, output):
                 personages.append(personage)
                 views[side_id].append({
                     "command": command,
-                    "caption": labels[people[personage]["DisplayName"]],
+                    "caption": labels[people[personage][0]["DisplayName"]],
                     "personage": personage,
                     "nationality": nationalities[number - 1],
                     "rect": rect(controls[HERO_CONTAINER, command]),
@@ -89,6 +89,8 @@ def hero_presets(database, raster, controls, labels, output):
         (intro / f"{script_id}.lua").write_bytes(scripts[script_id].encode("utf-8"))
         scene = intro / str(variant["ID"])
         scene.mkdir(exist_ok=True)
+        hero_names = [f"{personage} {people[personage][1]['UserName']}" for personage in personages]
+        (scene / "heroes.txt").write_text("\n".join(hero_names) + "\n", encoding="utf-8")
         (scene / "floors.txt").write_text(f"{variant['MinCutFloor']} {variant['MaxCutFloor']}\n", encoding="ascii")
         values = [side_id, *nationalities, *personages, world["ID"], world["Scenario"], start["ID"],
                   start["TemplateID1"], variant["ID"], script_id]
@@ -105,7 +107,7 @@ def stage_intro_common(complete, output):
         (constants, r"^false\s*=\s*nil[^\n]*$"),
         (source, r"^N_WAIT_TIME_TO_SLEEP\s*=\s*\d+[^\n]*$"),
         *((source, rf"^function {name}\([^\n]*\n[\s\S]*?^end\b") for name in
-          ("WaitForUI", "BeginSequence", "DelayGameStart")),
+          ("GetParty", "WaitForUI", "BeginSequence", "DelayGameStart")),
     ):
         found = re.findall(pattern, text, re.MULTILINE)
         if len(found) != 1:
