@@ -99,6 +99,12 @@
 
 ## Entries
 
+### EXP-0027 · 2026-12-10 · ❌→✅ · #native #geometry #windows
+class: loose-mesh-excluded-by-package-lookup
+**Context:** The native cinematic showed a head above the pavement while the save contained a live unit and its body geometry IDs.
+**Result:** An archive of the playable hero's parts did not restore the figure in the camera view. Indexing the parts for all units in the saved world restored the body. Adding the hero-selection map's six animated-object meshes restored the lineup.
+**Lesson:** For this Win32 build, inspect the package lookup that decides whether to add a skinned part. Resolve the visible scene's bodies from `CWorld::units` before trusting a package built from just the local player. [Run and source](bugs/13_native_campaign_body_parts.md)
+
 ### EXP-0026 · 2026-12-10 · ❌→✅ · #wasm #browser
 class: wasm-inline-call-arity
 **Context:** The menu's WASM callback sent selection state and the intro-script result through one `EM_ASM` call.

@@ -54,6 +54,7 @@ Krinik-Retribution/
 | `port/ngfx-probe/`, `tools/test-ngfx-wasm.mjs` | first staged NGfx caller exercised through EmdawnWebGPU | Reconstruction `Main/GfxUtils`, authored solid-quad adapter, headed Chromium |
 | `platform/web/webgpu_capability.*` | shared availability guard before adapter acquisition in both WASM entry points | Emscripten macro and browser `navigator.gpu` |
 | `tools/export-native-props.py`, `platform/web/scenery_view.*`, `port/static-geometry/` | export saved ordinary scenery and draw the textured mesh instances with the terrain camera | local KRP1 list, pinned unskinned geometry and textures, shared `platform/web/scene_gpu_resources.*` |
+| `tools/package-static-geometry.py` | build a local Win32 geometry package for Entrance scenery or the unit body parts in a native mission save | pinned Complete files and the native save reader in `tools/native_save.py` |
 | `port/scene-squad/`, `tools/test-scene-squad.mjs` | parse a saved party manifest and run matching Win32 and browser WASM metadata cases | authored text fixtures and the shared WASM probe runner |
 | `tools/prepare-mission-ui.py`, `web/native-hud.js` | stage and present the original lower mission panel in the local browser build | mission UI templates in `game.db`, local Nival textures, shared actor state and stance command |
 | `.kimi-code/mcp.json` | four Kimi MCP servers | KUIPS, REA, Context7, Serena; requires a trusted workspace |
