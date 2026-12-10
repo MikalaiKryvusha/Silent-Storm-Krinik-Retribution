@@ -12,6 +12,7 @@ Start from the [Win32 Entrance trace](../testcases/reports/2026-12-06_native_ent
 - [ ] Trace and render the canopy path visible in the Win32 Entrance frame. Confirm the result at the same camera and account for differences in lighting.
 - [ ] Drive the same stance change through ported simulation and Lua state. Compare the selected unit, clip, turn and action points with the matching native turn. Exercise an AI response and record it independently of the rendered frame.
 - [x] Accept a configurable render FPS. Compare stance, animation progress and action points at targets of 30 and 600 FPS on the same timeline. Measure actual render submissions separately. [Run report](../testcases/reports/2026-12-10_browser_render_cadence.md)
+- [x] Export the settled navigation layer from a saved scene. Read the stored grid dimensions, transform and occupied cells, and reject a malformed or active route. [Run report](../testcases/reports/2026-12-10_native_navigation.md)
 - [ ] When scene movement and physics are integrated, run the same timed commands at 30 and 600 FPS. Compare route, position, collision results and action points at matching simulation times.
 - [ ] Load the authored scenario through the ported mission entry. Verify script 60, named objects, variant 3845 and template 2292. Keep the saved-terrain reader available for comparison with the live loader.
 

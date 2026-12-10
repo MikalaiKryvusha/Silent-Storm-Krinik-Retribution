@@ -15,6 +15,7 @@ from native_stance import WORLD, PERK_TREE, PERK, has_perk, stance_costs
 PLAYER, TRACKER, UNIT = 0xB2022800, 0x12221220, 0x0251101C
 NETWORK, LAYER, GROUP = 0x01041150, 0x00941130, 0x72952151
 MISSION_UNIT, RPG_UNIT = 0x02511016, 0x24051150
+NO_DB_RECORD = 0xffffffff
 
 
 def array2d(record, stride):
@@ -61,7 +62,8 @@ def export_grid(save, complete):
         raise ValueError("no first player-unit tracker")
     tracker = body(uint32(trackers[0][1]), TRACKER)
     unit_id = uint32(field(tracker, 3))
-    base = field(body(unit_id, UNIT), 2)
+    server = body(unit_id, UNIT)
+    base = field(server, 2)
     mission_unit = follow(base, 2, MISSION_UNIT)
     rpg = follow(mission_unit, 23, RPG_UNIT)
     if uint32(field(field(rpg, 5), 1)) != 54 or bytes(field(field(rpg, 3), 2)).decode("utf-16le") != "Fritz":
@@ -72,12 +74,15 @@ def export_grid(save, complete):
     x, y, layer_id = coords(place)
     direction = (place >> 27) & 7
     animator = field(base, 19)
-    if (not place & (1 << 16) or place & ((1 << 25) | (1 << 26)) or place >> 30 not in (1, 2)
+    # SPathPlace keeps the moving bit from the path state even when the actor
+    # is idle. CUnitServer serializes the executor and commands separately.
+    if (not place & (1 << 16) or place & (1 << 25) or place >> 30 not in (1, 2)
+            or any(uint32(field(server, tag)) for tag in (7, 9, 13))
             or any(bytes(flag) != b"\x00" for flag in (
                 field(unit_pose, 4), field(base, 4), field(base, 6), field(base, 14),
                 field(animator, 9), field(animator, 15), field(animator, 24), field(animator, 26),
                 field(animator, 38), field(animator, 46), field(rpg, 16)))
-            or uint32(field(mission_unit, 30))):
+            or uint32(field(field(mission_unit, 30), 1)) != NO_DB_RECORD):
         raise ValueError("expected an integral, stationary unencumbered standing or crouching unit")
     if uint32(field(position, 2)) != uint32(field(world, 16)):
         raise ValueError("unit and world use different path networks")

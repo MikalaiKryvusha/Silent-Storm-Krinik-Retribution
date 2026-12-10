@@ -50,6 +50,12 @@ The upstream checkout `ae9231708a0c5e375c67e3bd4615c59fe113cb11` contains one sa
 
 The inspected native data supports the historical intermission observation. At that earlier checkpoint, only the intermission screen had been observed. The default mission run below supersedes this baseline for scene input. The separately authored FileIO, Lua, NGfx and Krinik browser cases support their own components. The start/exit log and retained frame are the observation-only native baseline and stay under `build/`.
 
+## Saved navigation layer
+
+The settled Entrance captures have stored place `0x9c010535`, layer 0 and cell (53, 5). In `Main/aiPosition.h`, bit 26 is the path-place moving flag. The captured unit had null executor, current command and autorun command in `CUnitServer` fields 7, 9 and 13, with animation movement flags clear. `CUnitServer::IsMoving` reads the executor rather than this place bit.
+
+`CUnitMission` field 30 is a database-reference record with the ID in its inner field 1. Observed ID `0xffffffff` denotes no Panzerklein. `CLayersGroup` readiness and job counts remain separate checks, as do the unit's independently indexed static and dynamic cell locks. [Run report](../testcases/reports/2026-12-10_native_navigation.md)
+
 ## Default mission on the Complete dataset
 
 Reconstruction `37357c5` and upstream `ae92317` use the default world for `console map -1`. On the old intermission fixture the main thread reached the hidden first frame inside CMission::Initialize (iMission.cpp:469). Samples repeatedly found CHeadMeshLoader::Recalc (LSHead.cpp:74) opening the missing Heads resource. The console had already emitted the OnEnterZone warning. The same warning is present in working runs.
