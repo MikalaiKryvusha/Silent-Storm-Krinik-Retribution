@@ -106,18 +106,21 @@ bool SceneryView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
                              const std::string& directory) {
   // [TESTED: 2026-12-10 · isolated scenery data for both intro variants and Entrance · testcases/reports/2026-12-10_browser_main_menu.md]
   const auto bytes = asset("/" + directory + "/instances.bin");
-  if (bytes.size() < 8 || std::memcmp(bytes.data(), "KRP1", 4) != 0) return false;
+  if (bytes.size() < 8) return false;
+  const bool allFloors = std::memcmp(bytes.data(), "KRP2", 4) == 0;
+  if (!allFloors && std::memcmp(bytes.data(), "KRP1", 4) != 0) return false;
   std::uint32_t count;
   std::memcpy(&count, bytes.data() + 4, sizeof(count));
   if (bytes.size() - 8 != std::uint64_t{count} * sizeof(SavedInstance)) return false;
   if (count == 0) return true;
 
-  std::map<std::tuple<int, int, bool>, std::vector<Instance>> groups;
+  std::map<std::tuple<int, int, bool, unsigned>, std::vector<Instance>> groups;
   for (std::size_t i = 0; i < count; ++i) {
     SavedInstance saved;
     std::memcpy(&saved, bytes.data() + 8 + i * sizeof(saved), sizeof(saved));
     if (!std::in_range<int>(saved.geometry) || !std::in_range<int>(saved.texture) || !saved.geometry || !saved.texture ||
-        !saved.material || saved.flags > 3 || !std::ranges::all_of(saved.worldRows, [](float x) { return std::isfinite(x); }) ||
+        !saved.material || (saved.flags & ~(allFloors ? 0xff03U : 3U)) ||
+        !std::ranges::all_of(saved.worldRows, [](float x) { return std::isfinite(x); }) ||
         std::array{saved.worldRows[12], saved.worldRows[13], saved.worldRows[14], saved.worldRows[15]} !=
             std::array{0.0F, 0.0F, 0.0F, 1.0F}) {
       return false;
@@ -127,7 +130,8 @@ bool SceneryView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
       std::copy_n(saved.worldRows.data() + row * 4, 4, instance.rows[row].begin());
     }
     instance.alphaTest = saved.flags & 1;
-    groups[{static_cast<int>(saved.geometry), static_cast<int>(saved.texture), (saved.flags & 2) != 0}].push_back(instance);
+    const unsigned floorFlags = allFloors ? saved.flags >> 8 : 0xffU;
+    groups[{static_cast<int>(saved.geometry), static_cast<int>(saved.texture), (saved.flags & 2) != 0, floorFlags}].push_back(instance);
   }
 
   const auto pipeline = sceneryPipeline(device, surfaceFormat);
@@ -140,7 +144,7 @@ bool SceneryView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   const auto textureDir = directory + "/Textures";
   const auto geometryDir = directory + "/Geometries";
   for (const auto& [key, transforms] : groups) {
-    const auto [geometry, diffuse, wrap] = key;
+    const auto [geometry, diffuse, wrap, floorFlags] = key;
     auto& material = materials[{diffuse, wrap}];
     if (!material) {
       auto& texture = textures[diffuse];
@@ -170,6 +174,7 @@ bool SceneryView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
         material,
         static_cast<unsigned>(mesh.indices.size()),
         static_cast<unsigned>(transforms.size()),
+        floorFlags,
     });
   }
   pipeline_ = pipeline;
@@ -177,10 +182,11 @@ bool SceneryView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   return true;
 }
 
-void SceneryView::draw(const wgpu::RenderPassEncoder& pass) const {
+void SceneryView::draw(const wgpu::RenderPassEncoder& pass, unsigned visibleFloors) const {
   if (batches_.empty()) return;
   pass.SetPipeline(pipeline_);
   for (const auto& batch : batches_) {
+    if (!(batch.floorFlags & visibleFloors)) continue;
     pass.SetBindGroup(0, batch.material);
     pass.SetVertexBuffer(0, batch.vertices);
     pass.SetVertexBuffer(1, batch.instances);

@@ -85,7 +85,7 @@ if (command === 'check') {
     for (const [variant, source] of [[6102, process.env.KR_INTRO_ALLIES_SAVE], [6213, process.env.KR_INTRO_AXIS_SAVE]]) {
       if (!source) continue;
       const terrain = join(mainMenu, 'intro', String(variant));
-      mkdirSync(terrain);
+      mkdirSync(terrain, { recursive: true });
       copyFileSync(resolve(source), join(terrain, 'mission.sav'));
       const camera = execFileSync('python', ['-B', 'tools/export-native-projection.py', resolve(source)],
         { cwd: root, encoding: 'utf8' });

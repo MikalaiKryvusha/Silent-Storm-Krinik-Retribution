@@ -33,6 +33,7 @@ Windows 11 and headed Chromium. The menu uses the commands from pinned `Main/iMa
 | 2026-12-10 19:44 | `cmake --build build/web-terrain` with the project Emscripten environment, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` with `KR_BROWSER_HEADED=1` | Both intro worlds resolved the names through `GetUnit` and obtained group size 3 in the original Lua VM. |
 | 2026-12-10 19:47 | `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` with `KR_BROWSER_HEADED=1` | Axis `PlayerGetUnits(2)` returned the four units recorded by the native world. |
 | 2026-12-10 19:51 | `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` with `KR_BROWSER_HEADED=1` | Lua ran the original opening statements until `DelayGameStart` for both intros. Each queued its floor and leave-zone commands. |
+| 2026-12-10 19:54–19:55 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav`, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` | Saved floor masks were packaged. Chromium applied the original ranges and retained the expected scenery counts. |
 
 ## 4. Checks
 
@@ -54,6 +55,7 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 | Intro Lua lookups | pass | Read-only `GetGroup`, `GroupGetSize` and `GetUnit` calls resolved handles from the original world records. The complete intro scripts remain pending. |
 | Axis scenario player | pass | `GroupGetSize(PlayerGetUnits(2))` returned 4 through the same browser path. |
 | Authored intro prelude | pass | Both source chunks ran up to the delayed-start boundary and queued `Floor(3)` and `SetLeaveZoneMode(0, -1)`. |
+| Queued floor request | pass | WebGPU used floor 1 of 0–1 for 6102 and floor 3 of −1–3 for 6213. Submitted scenery counts stayed at 72 and 29. |
 | Campaign simulation and main-menu world | skipped | The campaign world and scripts have not yet started executing. |
 
 ## 5. Found
@@ -76,6 +78,7 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 - `build/campaign-intro-lua-bindings.log`.
 - `build/campaign-intro-player-units.log`.
 - `build/campaign-intro-prelude.log`.
+- `build/campaign-intro-floors-web-build.log`.
 - Saved intro-world references in `build/native-intro-6102-f08951755fe9408bb28d8942142a6636/intro-world.sav` and `build/native-intro-6213-39817a19479d42408c92a69c9e767987/intro-world.sav`.
 
 ## 7. Verdict

@@ -28,7 +28,7 @@ def pointer(data, tag):
     return uint32(field(data, tag))
 
 
-def export(data, expected_variant=3845):
+def export(data, expected_variant=3845, all_floors=False):
     kinds = {WORLD, GAME_VIEW, RENDER_GAME, NODE, SIMPLE, FILE_GEOMETRY, OBJECT,
              RPG_OBJECT, DB_OBJECT, CONTAINER, MODEL, GENERIC_MATERIAL, FILE_TEXTURE}
     mission, body = read_mission(data, kinds, whole_mission=True)
@@ -102,7 +102,8 @@ def export(data, expected_variant=3845):
                     continue  # Excludes e.g. CAIGeometryConverter / COccluderMaterial.
                 full_group = field(group, 3)
                 _, flags = struct.unpack("<2H", field(full_group, 2))
-                if not (flags & floor_mask) or not (flags & 0x4000):
+                floor_flags = flags & 0xff
+                if not (floor_flags & (0xff if all_floors else floor_mask)) or not (flags & 0x4000):
                     continue  # We export non-particle scenery only.
                 geom_id, slot = struct.unpack("<ii", field(loader, 1))
                 if geom_id != geometry or not 0 <= slot < 4 or pointer(full_group, 3) != source:
@@ -123,17 +124,21 @@ def export(data, expected_variant=3845):
                 transform = struct.unpack("<32f", field(part, 2))[:16]
                 if not all(map(math.isfinite, transform)) or transform[12:] != (0, 0, 0, 1):
                     raise ValueError("invalid static transform")
-                draws.append({"geometry": geom_id, "slot": slot, "material": mat_id,
-                              "worldRows": list(transform)})
+                draw = {"geometry": geom_id, "slot": slot, "material": mat_id, "worldRows": list(transform)}
+                if all_floors:
+                    draw["floorFlags"] = floor_flags
+                draws.append(draw)
     draws.sort(key=lambda d: (d["geometry"], d["slot"], d["material"], d["worldRows"]))
-    return {"variant": variant, "cutFloor": floor, "saveSha256": hashlib.sha256(data).hexdigest(),
+    return {"variant": variant, "cutFloor": floor, "allFloors": all_floors, "saveSha256": hashlib.sha256(data).hexdigest(),
             "materials": materials, "draws": draws}
 
 def encode_instances(result):
-    instances = bytearray(struct.pack("<4sI", b"KRP1", len(result["draws"])))
+    instances = bytearray(struct.pack("<4sI", b"KRP2" if result["allFloors"] else b"KRP1", len(result["draws"])))
     for draw in result["draws"]:
         mat = result["materials"][draw["material"]]
         flags = int(mat["alphaTest"]) | (int(mat["wrap"]) << 1)
+        if result["allFloors"]:
+            flags |= draw["floorFlags"] << 8
         key = draw["geometry"] + (draw["slot"] << 16)
         instances.extend(struct.pack("<4I16f", key, draw["material"], mat["texture"], flags, *draw["worldRows"]))
     return instances
@@ -144,10 +149,11 @@ if __name__ == "__main__":
     parser.add_argument("save", type=Path)
     parser.add_argument("output", type=Path, help="new local draw-list JSON")
     parser.add_argument("--variant", type=int, default=3845, help="expected variant ID")
+    parser.add_argument("--all-floors", action="store_true", help="keep the native floor mask for each instance")
     parser.add_argument("--instances", type=Path, help="also export a compact KRP1 list for the GPU viewer")
     args = parser.parse_args()
     try:
-        result = export(read_save(args.save), args.variant)
+        result = export(read_save(args.save), args.variant, args.all_floors)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8") as dst:
             json.dump(result, dst, indent=2, allow_nan=False)

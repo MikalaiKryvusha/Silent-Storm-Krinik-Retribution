@@ -52,6 +52,7 @@ class TerrainView {
   MissionCamera savedCamera_{};
   bool missionCamera_ = false;
   bool introTerrain_ = false;
+  unsigned visibleFloors_ = 0xffU;
 #ifdef KR_STATIC_SCENERY
   SceneryView scenery_;
 #endif

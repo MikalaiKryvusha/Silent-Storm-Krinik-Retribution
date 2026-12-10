@@ -86,6 +86,9 @@ def hero_presets(database, raster, controls, labels, output):
         variant = choices[0]
         script_id = variant["ScriptID"]
         (intro / f"{script_id}.lua").write_bytes(scripts[script_id].encode("utf-8"))
+        scene = intro / str(variant["ID"])
+        scene.mkdir(exist_ok=True)
+        (scene / "floors.txt").write_text(f"{variant['MinCutFloor']} {variant['MaxCutFloor']}\n", encoding="ascii")
         values = [side_id, *nationalities, *personages, world["ID"], world["Scenario"], start["ID"],
                   start["TemplateID1"], variant["ID"], script_id]
         records.append(" ".join(map(str, values)))

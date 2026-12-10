@@ -117,10 +117,20 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
       std::printf("[KR] Intro Lua %d: PlayerGetUnits(2) resolved %d units\n", introVariant, prelude.playerUnitCount);
     }
     for (const auto& command : prelude.commands) {
-      if (command.kind == IntroUiCommand::floor)
+      if (command.kind == IntroUiCommand::floor) {
         std::printf("[KR] Intro Lua %d: queued Floor(%d)\n", introVariant, command.value);
-      else
+        int minimum, maxExclusive;
+        std::ifstream floors(scene + "/floors.txt");
+        if (!(floors >> minimum >> maxExclusive) || maxExclusive <= -3) return false;
+        minimum = std::max(minimum, -3);
+        const int maximum = std::min(maxExclusive - 1, 4);
+        if (minimum > maximum) return false;
+        const int floor = std::clamp(command.value, minimum, maximum);
+        visibleFloors_ = (1U << (floor + 4)) - 1;
+        std::printf("[KR] Intro Lua %d: applied floor %d within %d..%d\n", introVariant, floor, minimum, maximum);
+      } else {
         std::printf("[KR] Intro Lua %d: queued SetLeaveZoneMode(%d, %d)\n", introVariant, command.value, command.reason);
+      }
     }
 #endif
   }
@@ -337,7 +347,7 @@ void TerrainView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& 
   pass.SetIndexBuffer(indices_, wgpu::IndexFormat::Uint32);
   pass.DrawIndexed(indexCount_);
 #ifdef KR_STATIC_SCENERY
-  scenery_.draw(pass);
+  scenery_.draw(pass, visibleFloors_);
 #endif
   if (introTerrain_) return;
 #ifdef KR_REFERENCE_ACTOR

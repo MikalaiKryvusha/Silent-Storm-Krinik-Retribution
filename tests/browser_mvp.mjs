@@ -687,6 +687,7 @@ async function checkIntroTerrains(browser) {
         `[KR] Intro Lua ${variant}: authored prelude resolved 3 group members`,
         ...(variant === 6213 ? ['[KR] Intro Lua 6213: PlayerGetUnits(2) resolved 4 units'] : []),
         `[KR] Intro Lua ${variant}: queued Floor(3)`,
+        variant === 6102 ? '[KR] Intro Lua 6102: applied floor 1 within 0..1' : '[KR] Intro Lua 6213: applied floor 3 within -1..3',
         `[KR] Intro Lua ${variant}: queued SetLeaveZoneMode(0, -1)`,
       ]);
       await page.waitForFunction(() => window.introSceneryInstances > 0);
