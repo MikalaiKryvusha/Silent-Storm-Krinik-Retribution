@@ -44,6 +44,19 @@ The Win32 Axis reference reached the opening dialogue. Its hero selection screen
 
 [Status](STATUS.md) · [Original interface](testcases/reports/2026-12-10_native_cursor_shortcuts.md) · [Party](testcases/reports/2026-12-10_native_party_tabs.md) · [Frame cadence](testcases/reports/2026-12-10_browser_render_cadence.md) · [Native movement test](testcases/reports/2026-12-10_native_movement_control.md) · [SSKR concepts](design/concepts)
 
+### Port coverage
+
+The map tracks gameplay systems and individual source files. Green marks a ported item, yellow marks work in progress, and red marks work still to do.
+
+[![Gameplay systems in the Silent Storm browser port, with the tactical camera selected](docs/port-map/gameplay-en.png)](docs/port-map/gameplay-en.png)
+
+<details>
+<summary>View coverage of the original Lua source files</summary>
+
+[![Reconstruction's Script directory with the Lua parser selected and its verification report shown](docs/port-map/lua-en.png)](docs/port-map/lua-en.png)
+
+</details>
+
 ### Build and run
 
 The current Windows toolchain is registered in `tools/toolchain.mjs`. Check it before building:
@@ -143,6 +156,19 @@ Chromium рисует рельеф, окружение и трёх бойцов 
 [Запуск кампании в браузере](testcases/reports/2026-12-10_browser_main_menu.md) · [Диалог в Win32](bugs/12_native_campaign_start_lua_names.md) · [Выбор героя](bugs/14_native_hero_selection_floor.md)
 
 [Статус](STATUS.md) · [Оригинальный интерфейс](testcases/reports/2026-12-10_native_cursor_shortcuts.md) · [Отряд](testcases/reports/2026-12-10_native_party_tabs.md) · [Частота кадров](testcases/reports/2026-12-10_browser_render_cadence.md) · [Проба движения в Win32](testcases/reports/2026-12-10_native_movement_control.md) · [Концепции SSKR](design/concepts)
+
+### Карта переноса
+
+Карта показывает, какие механики и исходные файлы уже работают в браузере. Зелёным отмечено перенесённое, жёлтым — то, над чем идёт работа, красным — то, что ещё предстоит перенести.
+
+[![Игровые механики браузерного порта Silent Storm, открыта карточка управления тактической камерой](docs/port-map/gameplay-ru.png)](docs/port-map/gameplay-ru.png)
+
+<details>
+<summary>Посмотреть, какие исходники Lua уже перенесены</summary>
+
+[![Каталог Script из Reconstruction, открыта карточка синтаксического анализатора Lua со ссылкой на проверку](docs/port-map/lua-ru.png)](docs/port-map/lua-ru.png)
+
+</details>
 
 ### Собрать и запустить
 
