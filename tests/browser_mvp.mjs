@@ -42,6 +42,8 @@ const server = createServer((request, response) => {
 });
 await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
 const { port } = server.address();
+const rootUrl = `http://127.0.0.1:${port}/`;
+const sceneUrl = terrainView ? `${rootUrl}?scene=entrance` : rootUrl;
 
 let browser;
 try {
@@ -52,6 +54,7 @@ try {
   await checkGraphicsUnavailable(browser, 'missing-api', 'WebGPU API is unavailable');
   await checkGraphicsUnavailable(browser, 'missing-adapter', 'No WebGPU adapter is available');
   if (terrainView) {
+    await checkEngineMainMenu(browser);
     await checkStartupConfigFailure(browser);
     await checkStartupConfigExec(browser);
   }
@@ -87,7 +90,7 @@ async function checkNativeHud(browser) {
   try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(sceneUrl);
     await page.locator('#status[data-state=ready]').waitFor();
     const panel = page.locator('#native-combat-panel');
     assert.equal(await panel.count(), 1, 'there is an original-data combat panel');
@@ -166,7 +169,7 @@ async function checkHud(browser) {
     });
     try {
       await page.route('**/native-ui/layout.json', route => route.fulfill({ status: 404 }));
-      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.goto(sceneUrl);
       await page.locator('#status[data-state=ready]').waitFor();
       const state = page.locator('#actor-state');
       const name = state.locator('#hud-actor-name');
@@ -255,7 +258,7 @@ async function checkRenderCadence(browser) {
           },
         };
       });
-      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.goto(sceneUrl);
       await page.waitForFunction(() => document.getElementById('actor-state').dataset.ap === '53', null, { polling: 20 });
       assert.equal(await page.locator('#render-fps').count(), 1, 'a render FPS limit can be set on the running page');
       const sample = await page.evaluate(async target => {
@@ -309,7 +312,7 @@ async function checkRenderCadence(browser) {
         return submit.call(this, commands);
       };
     });
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(sceneUrl);
     await page.locator('#status[data-state=ready]').waitFor();
     await page.locator('#render-settings summary').click();
     for (const target of ['30', '600', '']) {
@@ -389,7 +392,7 @@ async function checkTerrain(browser) {
     if (message.text().startsWith('[KR] Entrance OnEnterZone:')) missionReceipts.push(message.text());
   });
   try {
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(sceneUrl);
     await page.locator('#status[data-state=ready]').waitFor();
     assert.match(await page.locator('#status').textContent(), /Entrance|height field/);
     assert.equal(await page.locator('#status').getAttribute('data-engine-startup'), 'mainmenu');
@@ -506,7 +509,7 @@ async function checkMaterial(browser) {
     page.on('console', message => {
       if (message.text().includes('[KR] WebGPU error')) errors.push(message.text());
     });
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(sceneUrl);
     await page.locator('#status[data-state=ready]').waitFor();
     assert.match(await page.locator('#status').textContent(), /1971/);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -542,7 +545,7 @@ async function checkGraphicsUnavailable(browser, scenario, expected) {
       const gpu = scenario === 'missing-api' ? undefined : { requestAdapter: () => Promise.resolve(null) };
       Object.defineProperty(navigator, 'gpu', { configurable: true, value: gpu });
     }, scenario);
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load' });
+    await page.goto(sceneUrl, { waitUntil: 'load' });
     const status = page.locator('#status');
     await page.locator('#status[data-state="error"]').waitFor({ timeout: 5000 }).catch(async error => {
       throw new Error(`${scenario}: ${await status.textContent()}, page errors: ${errors.join(' | ')}`, { cause: error });
@@ -550,6 +553,25 @@ async function checkGraphicsUnavailable(browser, scenario, expected) {
     assert.equal(await status.textContent(), expected, scenario);
     assert.deepEqual(errors, [], scenario);
     console.log(`Graphics ${scenario} pass: ${expected}`);
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkEngineMainMenu(browser) {
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  try {
+    await page.goto(rootUrl);
+    const menu = page.getByRole('main', { name: 'Silent Storm main menu' });
+    await menu.waitFor();
+    assert.equal(await page.locator('#status[data-state=menu]').getAttribute('data-engine-startup'), 'mainmenu');
+    assert.equal(await page.locator('#canvas').isVisible(), false);
+    assert.deepEqual(await menu.getByRole('button').evaluateAll(buttons => buttons.map(button => button.dataset.command)),
+      ['tutorial', 'campaign', 'customgame', 'loadgame', 'options', 'credits', 'quit']);
+    assert.equal(await menu.getByRole('button', { name: 'CAMPAIGN' }).isDisabled(), true);
+    assert.deepEqual(await menu.locator('img').evaluateAll(images => images.map(image => image.naturalWidth)), [256, 256]);
+    await page.screenshot({ path: join(root, 'build', 'browser-engine-main-menu.png') });
+    console.log('Engine main menu: the root displays the two original logo layers and seven source commands.');
   } finally {
     await page.close();
   }
@@ -581,7 +603,7 @@ async function checkStartupConfigFailure(browser) {
   const page = await browser.newPage();
   try {
     await changeStartupConfig(page, null);
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(rootUrl);
     const status = page.locator('#status[data-state=error]');
     await status.waitFor();
     assert.equal(await status.textContent(), 'Engine startup did not request the main menu');
@@ -603,7 +625,7 @@ async function checkStartupConfigExec(browser) {
     page.on('console', message => {
       if (message.text().startsWith('Executing /')) scripts.push(message.text());
     });
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(sceneUrl);
     const status = page.locator('#status[data-state=ready]');
     await status.waitFor();
     assert.equal(await status.getAttribute('data-engine-startup'), 'mainmenu');
@@ -623,7 +645,7 @@ async function checkInput(browser, deviceScaleFactor) {
     const page = await context.newPage();
     page.on('console', (message) => consoleLines.push(`${message.type()}: ${message.text()}`));
     page.on('pageerror', (error) => consoleLines.push(`pageerror: ${error.message}`));
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load' });
+    await page.goto(sceneUrl, { waitUntil: 'load' });
     await page.waitForFunction(() => document.querySelector('#status')?.dataset.state !== 'loading', null, { timeout: 60000 });
     const initialState = await page.locator('#status').getAttribute('data-state');
     const statusText = await page.locator('#status').textContent();

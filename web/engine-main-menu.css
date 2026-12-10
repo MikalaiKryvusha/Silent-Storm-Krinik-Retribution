@@ -1,0 +1,51 @@
+/* Project the original menu rectangles from their virtual viewport.
+   [TESTED: 2026-12-10 · 800×600 browser frame · testcases/reports/2026-12-10_browser_main_menu.md] */
+body.engine-main-menu-visible {
+  background: #000;
+}
+
+.engine-main-menu-visible #canvas,
+.engine-main-menu-visible .viewport-bar {
+  display: none;
+}
+
+#engine-main-menu {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: min(100vw, 133.333dvh);
+  transform: translate(-50%, -50%);
+  container-type: inline-size;
+}
+
+.engine-menu-logo,
+.engine-menu-row {
+  position: absolute;
+}
+
+.engine-menu-logo-active {
+  animation: engine-menu-logo-flash 4s ease-in-out infinite;
+}
+
+@keyframes engine-menu-logo-flash {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .engine-menu-logo-active { animation: none; }
+}
+
+.engine-menu-row {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+}
+
+.engine-menu-row button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #788e9a;
+  font: normal 3.5cqw Impact, sans-serif;
+  white-space: nowrap;
+}

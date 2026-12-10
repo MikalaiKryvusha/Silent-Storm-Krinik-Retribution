@@ -468,6 +468,11 @@ int main() {
     return 0;
   }
   EM_ASM({ document.getElementById('status').dataset.engineStartup = 'mainmenu'; });
+  if (!EM_ASM_INT({ return new URLSearchParams(location.search).get('scene') === 'entrance'; })) {
+    setStatus("menu-loading", "Loading the main menu…");
+    EM_ASM({ window.dispatchEvent(new Event('kr-engine-main-menu')); });
+    return 0;
+  }
 #endif
   setStatus("loading", "Requesting WebGPU…");
   instance.RequestAdapter(nullptr, wgpu::CallbackMode::AllowSpontaneous, onAdapter);

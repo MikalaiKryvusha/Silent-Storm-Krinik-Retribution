@@ -47,6 +47,7 @@ Krinik-Retribution/
 | `port/codec-probe/`, `tools/test-port-codec.mjs` | pinned upstream codec staging and Win32/WASM parity probe | Reconstruction `third_party/zlib`, CMake, headless Chromium |
 | `port/fileio-probe/`, `tools/test-port-fileio.mjs` | pinned FileIO read-only probe and shared Win32/Chromium archive cases | Reconstruction `FileIO` and `Misc/Basic2`, CMake, CTest, Chromium |
 | `port/startup-config/` | startup config used by the Entrance browser build | Reconstruction `MiscDll/Commands.cpp`, string helpers and FileIO at the pinned revision |
+| `tools/prepare-main-menu.py`, `web/engine-main-menu.*` | stage and present the original menu template, captions and logo at the browser entry | pinned `iMainMenu.cpp`, local `game.db` and MMP texture files |
 | `port/lua-probe/`, `tools/test-port-lua.mjs` | Lua 4.0 interpreter probe for the same authored scripts in Win32 and Chromium | Reconstruction `Script/l*.cpp`, staged support from `FileIO` and `Misc` |
 | `tools/stage-reconstruction.mjs`, `tools/wasm-probe.mjs`, `port/wasm-probe.cmake` | shared staging receipt and modular browser executable harness | pinned Git blobs, Emscripten, Playwright |
 | `port/ngfx-reference/`, `tools/test-ngfx-reference.mjs` | authored WebGPU reference for an indexed register draw | headed Chromium, fixed geometry, GPU readback, Playwright |

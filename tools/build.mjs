@@ -65,19 +65,26 @@ if (command === 'check') {
   }
   const { options, nativeUi } = command === 'web' ? { options: [] } : (await import('./prepare-web-scene.mjs')).prepareWebScene(command, sourceSave,
     { requireActor: captureEntrance });
+  let mainMenu = '';
   if (command === 'web-terrain') {
     const config = join(root, 'upstream/Complete/start.cfg');
     if (!existsSync(config)) throw new Error(`Missing engine startup config: ${config}`);
-    const { staged } = stageReconstruction('startup', [
+    const { runDir, staged } = stageReconstruction('startup', [
       'port/startup-config/CMakeLists.txt', 'port/startup-config/startup-config.cpp',
       'port/startup-config/startup-config.h', 'port/startup-config/console-compat.h', 'port/fileio-probe/compat.h',
     ]);
     options.push(`-DKR_STARTUP_SOURCE:PATH=${staged}`, `-DKR_STARTUP_CONFIG:FILEPATH=${config}`);
+    mainMenu = join(runDir, 'main-menu');
+    run('python', ['-B', 'tools/prepare-main-menu.py', join(root, 'upstream/Complete'),
+      join(staged, 'Main/iMainMenu.cpp'), mainMenu]);
   }
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });
-  for (const file of ['index.html', 'entrance-hud.css', 'native-hud.js']) copyFileSync(join(root, 'web', file), join(output, file));
+  for (const file of ['index.html', 'entrance-hud.css', 'native-hud.js', 'engine-main-menu.js', 'engine-main-menu.css']) {
+    copyFileSync(join(root, 'web', file), join(output, file));
+  }
   if (nativeUi) cpSync(nativeUi, join(output, 'native-ui'), { recursive: true });
+  if (mainMenu) cpSync(mainMenu, join(output, 'main-menu'), { recursive: true });
 } else {
   console.error('usage: node tools/build.mjs check|native|web|web-material|web-terrain <native game.sav>');
   process.exit(2);
