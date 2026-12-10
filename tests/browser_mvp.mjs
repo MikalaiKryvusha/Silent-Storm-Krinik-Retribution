@@ -14,7 +14,8 @@ const root = resolve(import.meta.dirname, '..');
 const material = process.argv[2] === '--material';
 const actorView = process.argv[2] === '--entrance';
 const cadence = process.argv[2] === '--cadence';
-const terrainView = actorView || cadence || process.argv[2] === '--terrain';
+const hud = process.argv[2] === '--hud';
+const terrainView = actorView || cadence || hud || process.argv[2] === '--terrain';
 assert.ok(process.argv.length === 2 || ((material || terrainView) && process.argv.length === 3));
 const dist = join(root, 'build', material ? 'web-material' : terrainView ? 'web-terrain' : 'web');
 const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm' };
@@ -49,6 +50,8 @@ try {
     await checkMaterial(browser);
   } else if (cadence) {
     await checkRenderCadence(browser);
+  } else if (hud) {
+    await checkHud(browser);
   } else if (terrainView) {
     await checkTerrain(browser);
   } else {
@@ -66,6 +69,56 @@ try {
 } finally {
   if (browser) await browser.close();
   await new Promise((resolveClose) => server.close(resolveClose));
+}
+
+async function checkHud(browser) {
+  for (const [width, height] of [[1920, 1080], [3840, 2160]]) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (message.text().includes('[KR] WebGPU error')) errors.push(message.text());
+    });
+    try {
+      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.locator('#status[data-state=ready]').waitFor();
+      const state = page.locator('#actor-state');
+      const name = state.locator('#hud-actor-name');
+      const ap = state.locator('#hud-actor-ap');
+      const mode = state.locator('#hud-turn-mode');
+      const stance = page.locator('#change-stance');
+      const scale = page.locator('#hud-large-toggle');
+      assert.equal(await ap.count(), 1, 'updating AP preserves the separate HUD fields');
+      assert.equal(await name.textContent(), 'Фриц');
+      assert.equal(await ap.textContent(), '53');
+      assert.equal(await mode.textContent(), 'Ход игрока');
+      assert.equal(await stance.textContent(), 'Присесть');
+      for (const size of ['standard', 'large']) {
+        assert.equal(await page.locator('#scene-controls').getAttribute('data-size'), size);
+        const [actor, commands] = await Promise.all(['.hud-actor', '.hud-commands'].map(selector => page.locator(selector).boundingBox()));
+        assert.ok(actor.x >= 0 && actor.x + actor.width < commands.x);
+        assert.ok(commands.x + commands.width <= width);
+        assert.ok(actor.y + actor.height <= height && commands.y + commands.height <= height);
+        const heightOfButton = (await stance.boundingBox()).height;
+        const fontSize = await ap.evaluate(element => getComputedStyle(element).fontSize);
+        assert.ok(heightOfButton >= (size === 'large' ? 60 : 44));
+        assert.equal(fontSize, size === 'large' ? '39px' : '30px');
+        console.log(`HUD ${width}x${height}, ${size}: AP ${fontSize}, command height ${heightOfButton}px.`);
+        await page.screenshot({ path: join(root, 'build', `entrance-hud-${width}x${height}-${size}.png`) });
+        if (size === 'standard') await scale.click();
+      }
+      await stance.click();
+      assert.equal(await stance.textContent(), 'Встать');
+      assert.equal(await stance.getAttribute('data-target-pose'), 'stand');
+      assert.equal(await ap.textContent(), '52');
+      assert.deepEqual(errors, []);
+      await page.reload({ waitUntil: 'load' });
+      await page.locator('#status[data-state=ready]').waitFor();
+      assert.equal(await scale.getAttribute('aria-pressed'), 'true', 'the HUD scale survives reload');
+    } finally {
+      await page.close();
+    }
+  }
 }
 
 async function checkRenderCadence(browser) {
@@ -145,7 +198,7 @@ async function checkRenderCadence(browser) {
       assert.equal(sample.renders, fps / 10, 'submitted frames in the first 100 ms of the virtual display timeline');
       assert.equal(sample.afterCommand, '52', 'standing to crouching spends one AP before the next render');
       assert.equal(sample.afterLimit, sample.afterCommand, 'changing the FPS limit does not charge AP');
-      assert.equal(sample.pose, 'Stand', 'changing the FPS limit preserves crouch');
+      assert.equal(sample.pose, 'Встать', 'changing the FPS limit preserves crouch');
       assert.notDeepEqual(sample.standing, sample.crouched, 'the pose change is visible');
       assert.notDeepEqual(sample.early, sample.midway, 'the pose advances between elapsed-time samples');
       assert.notDeepEqual(sample.midway, sample.crouched, 'the animation reaches a distinct final pose');
@@ -234,7 +287,7 @@ async function checkTerrain(browser) {
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.locator('#status[data-state=ready]').waitFor();
     assert.match(await page.locator('#status').textContent(), /Entrance|height field/);
-    const overview = page.getByRole('button', { name: 'Overview', exact: true });
+    const overview = page.getByRole('button', { name: 'Обзор', exact: true });
     if (await overview.isVisible()) await overview.click();
     const read = () => page.locator('#canvas').evaluate(canvas => new Promise(resolve => requestAnimationFrame(() => {
       requestAnimationFrame(async () => {
@@ -257,7 +310,7 @@ async function checkTerrain(browser) {
     assert.deepEqual((await read()).hash, initial.hash, 'inverse orbit restores the same surface');
     if (actorView) {
       assert.deepEqual(missionReceipts, ['[KR] Entrance OnEnterZone: PlatformPlace=0 ETStoreState=0 object stage calls=2']);
-      await page.getByRole('button', { name: 'Focus Fritz' }).click();
+      await page.getByRole('button', { name: 'К бойцу' }).click();
       const standing = await read();
       const state = page.locator('#actor-state');
       const startAP = Number(await state.getAttribute('data-ap'));
@@ -265,7 +318,7 @@ async function checkTerrain(browser) {
       assert.equal(startAP, 53, 'Entrance reference starts Fritz at 53 AP');
       assert.notDeepEqual(standing.hash, initial.hash);
       await page.screenshot({ path: join(root, 'build', 'entrance-fritz-standing.png') });
-      await page.getByRole('button', { name: 'Crouch' }).click();
+      await page.getByRole('button', { name: 'Присесть' }).click();
       assert.equal(Number(await state.getAttribute('data-ap')), startAP - cost);
       await page.keyboard.press('c');
       assert.equal(Number(await state.getAttribute('data-ap')), startAP - cost, 'repeat crouch is free');
@@ -276,8 +329,8 @@ async function checkTerrain(browser) {
       await page.keyboard.press('x');
       assert.equal(Number(await state.getAttribute('data-ap')), startAP - 2 * cost);
       assert.deepEqual((await read()).hash, standing.hash, 'return to standing restores the skinned mesh');
-      await page.getByRole('button', { name: 'Show map' }).click();
-      await page.getByRole('button', { name: 'Mission camera' }).click();
+      await page.getByRole('button', { name: 'Показать карту' }).click();
+      await page.getByRole('button', { name: 'Камера миссии' }).click();
       const nativeView = await read();
       assert.notDeepEqual(nativeView.hash, initial.hash);
       assert.notDeepEqual(nativeView.hash, standing.hash);
@@ -291,7 +344,7 @@ async function checkTerrain(browser) {
       await page.evaluate(() => { sceneryProbe.hidden = false; });
       assert.deepEqual((await read()).hash, nativeView.hash, 'restoring scenery restores the same pixels');
       console.log('Static scenery: 224 instances in 11 batches, visible in the mission camera.');
-      await page.getByRole('button', { name: 'Overview' }).click();
+      await page.getByRole('button', { name: 'Обзор' }).click();
     }
     await page.mouse.move(400, 300);
     await page.mouse.wheel(120, 0);

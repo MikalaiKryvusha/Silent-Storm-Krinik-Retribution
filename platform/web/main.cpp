@@ -38,14 +38,18 @@ kr::web::TerrainView terrain;
 void updateActorControls() {
   EM_ASM({
     document.getElementById('scene-controls').hidden = false;
-    document.getElementById('focus-actor').textContent = $0 ? 'Show map' : 'Focus Fritz';
-    document.getElementById('change-stance').textContent = $1 ? 'Stand' : 'Crouch';
-    document.getElementById('change-stance').disabled = !$3;
+    document.getElementById('focus-actor').textContent = $0 ? 'Показать карту' : 'К бойцу';
+    const stance = document.getElementById('change-stance');
+    stance.textContent = $1 ? 'Встать' : 'Присесть';
+    stance.dataset.targetPose = $1 ? 'stand' : 'crouch';
+    stance.disabled = !$3;
     const state = document.getElementById('actor-state');
-    document.getElementById('mission-camera').textContent = $5 ? 'Overview' : 'Mission camera';
+    document.getElementById('mission-camera').textContent = $5 ? 'Обзор' : 'Камера миссии';
     state.dataset.ap = String($2);
     state.dataset.mode = $4 ? 'realtime' : 'turn';
-    state.textContent = 'Fritz · ' + $2 + ' AP · ' + ($4 ? 'Real time' : 'Player’s turn');
+    document.getElementById('hud-actor-name').textContent = 'Фриц';
+    document.getElementById('hud-actor-ap').textContent = String($2);
+    document.getElementById('hud-turn-mode').textContent = $4 ? 'Реальное время' : 'Ход игрока';
   }, terrain.focused(), terrain.crouching(), terrain.actionPoints(), terrain.canChangeStance(), terrain.realTime(), terrain.missionCamera());
 }
 #endif

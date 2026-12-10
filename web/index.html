@@ -40,21 +40,21 @@
       <input id="render-fps" type="number" min="0" step="any" placeholder="Auto" inputmode="decimal">
     </details>
   </div>
-  <section id="scene-controls" aria-label="Combat controls" data-size="standard" hidden>
+  <section id="scene-controls" lang="ru" aria-label="Боевые команды" data-size="standard" hidden>
     <div class="hud-actor">
       <output id="actor-state" aria-live="polite" aria-atomic="true">
         <strong id="hud-actor-name"></strong>
-        <span class="hud-ap"><abbr title="Action points">AP</abbr> <b id="hud-actor-ap"></b></span>
+        <span class="hud-ap"><abbr title="Очки действия">AP</abbr> <b id="hud-actor-ap"></b></span>
         <span id="hud-turn-mode"></span>
       </output>
     </div>
-    <div class="hud-commands" role="group" aria-label="Commands">
-      <button id="change-stance" type="button" data-target-pose="crouch">Crouch</button>
-      <div class="hud-camera" role="group" aria-label="Camera">
-        <button id="focus-actor" type="button">Focus Fritz</button>
-        <button id="mission-camera" type="button">Mission camera</button>
+    <div class="hud-commands" role="group" aria-label="Команды">
+      <button id="change-stance" type="button" data-target-pose="crouch">Присесть</button>
+      <div class="hud-camera" role="group" aria-label="Камера">
+        <button id="focus-actor" type="button">К бойцу</button>
+        <button id="mission-camera" type="button">Камера миссии</button>
       </div>
-      <button id="hud-large-toggle" type="button" aria-pressed="false">Large controls</button>
+      <button id="hud-large-toggle" type="button" aria-pressed="false">Крупные кнопки</button>
     </div>
   </section>
   <script>
