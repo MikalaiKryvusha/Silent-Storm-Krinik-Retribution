@@ -765,11 +765,35 @@ async function checkIntroTerrains(browser) {
       })));
       assert.ok(terrainPixels > 1000, `${variant}: intro terrain has visible pixels`);
       if (preset === 'n1male') await page.screenshot({ path: join(root, 'build', `browser-intro-${variant}.png`) });
+      if (variant === 6213 && preset === 'n1male') await checkMousePitch(page);
       console.log(`Engine intro ${variant}: ${terrainPixels} scene pixels and ${expectedScenery} scenery instances after the normal menu path.`);
     } finally {
       await page.close();
     }
   }
+}
+
+async function checkMousePitch(page) {
+  const canvas = page.locator('#canvas');
+  const frame = async () => {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    return canvas.screenshot();
+  };
+  await page.mouse.move(400, 290);
+  const initial = await frame();
+  await page.mouse.move(400, 250);
+  assert.deepEqual(await frame(), initial, 'hover preserves the camera');
+  for (const button of ['right', 'left']) {
+    await page.mouse.down({ button });
+    await page.mouse.move(400, 210);
+    await page.mouse.up({ button });
+    assert.ok(!(await frame()).equals(initial), `vertical ${button} drag must change the rendered view`);
+    await page.mouse.down({ button });
+    await page.mouse.move(400, 250);
+    await page.mouse.up({ button });
+    assert.ok((await frame()).equals(initial), `reverse ${button} drag restores the camera`);
+  }
+  console.log('Axis camera: right and left vertical drags tilt the rendered scene and reverse cleanly.');
 }
 
 async function changeStartupConfig(page, replacement) {

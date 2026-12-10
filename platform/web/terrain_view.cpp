@@ -344,11 +344,12 @@ void TerrainView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& 
 #endif
   const float cs = std::cos(angle_), sn = std::sin(angle_);
   const float sx = fit / (radius_ * std::max(aspect, 1.0F));
-  const float sy = 0.7071068F * fit * std::min(aspect, 1.0F) / radius_;
-  const float dz = 0.125F / radius_;
-  std::array<float, 16> view{cs * sx, -sn * sy, -sn * dz, 0,
-                             sn * sx, cs * sy, cs * dz, 0,
-                             0, sy, -dz, 0,
+  const float sy = fit * std::min(aspect, 1.0F) / radius_;
+  const float dz = 0.1767767F / radius_;
+  const float elevationSin = std::sin(-overviewPitch_), elevationCos = std::cos(overviewPitch_);
+  std::array<float, 16> view{cs * sx, -sn * sy * elevationSin, -sn * dz * elevationCos, 0,
+                             sn * sx, cs * sy * elevationSin, cs * dz * elevationCos, 0,
+                             0, sy * elevationCos, -dz * elevationSin, 0,
                              0, 0, 0.5F, 1};
   for (int i = 0; i < 3; ++i) view[12 + i] -= view[i] * center[0] + view[4 + i] * center[1] + view[8 + i] * center[2];
   if (missionCamera_ && !missionViewProjection(savedCamera_, width, height, view)) return;
@@ -383,11 +384,14 @@ bool TerrainView::canChangeStance() const {
 }
 #endif
 
-void TerrainView::rotate(float radians) {
-  if (missionCamera_)
-    savedCamera_.yaw += radians;
-  else
-    angle_ += radians;
+void TerrainView::rotate(float yawDelta, float pitchDelta) {
+  float& yaw = missionCamera_ ? savedCamera_.yaw : angle_;
+  yaw += yawDelta;
+  if (pitchDelta != 0) {
+    float& pitch = missionCamera_ ? savedCamera_.pitch : overviewPitch_;
+    // Hard pitch limits in the native mission camera, in radians.
+    pitch = std::clamp(pitch + pitchDelta, -1.5F, -0.1F);
+  }
 }
 void TerrainView::zoom(float delta) {
   if (missionCamera_)

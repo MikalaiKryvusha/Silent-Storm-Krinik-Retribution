@@ -396,10 +396,12 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
                                 });
   emscripten_set_mousemove_callback("#canvas", nullptr, false,
                                     [](int, const EmscriptenMouseEvent* event, void*) -> EM_BOOL {
-                                      if (!(event->buttons & 1)) return EM_FALSE;
-                                      terrain.rotate(event->movementX * 0.008F);
+                                      if (!(event->buttons & 3)) return EM_FALSE;
+                                      terrain.rotate(event->movementX * 0.008F, -event->movementY * 0.008F);
                                       return EM_TRUE;
                                     });
+  emscripten_set_contextmenu_callback("#canvas", nullptr, false,
+                                      [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL { return EM_TRUE; });
   emscripten_set_touchstart_callback("#canvas", nullptr, false, onTerrainTouch);
   emscripten_set_touchmove_callback("#canvas", nullptr, false, onTerrainTouch);
   emscripten_set_touchend_callback("#canvas", nullptr, false, onTerrainTouch);

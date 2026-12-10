@@ -31,7 +31,7 @@ class TerrainView {
   void resize(const wgpu::Device& device, unsigned width, unsigned height);
   wgpu::TextureView depth() const { return depth_; }
   void draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, unsigned width, unsigned height);
-  void rotate(float radians);
+  void rotate(float yawDelta, float pitchDelta = 0);
   void zoom(float delta);
   bool pendingIntroSequence() const;
   int introSequenceRequest() const;
@@ -62,6 +62,7 @@ class TerrainView {
   unsigned indexCount_ = 0;
   float centerX_ = 0, centerY_ = 0, centerZ_ = 0, radius_ = 1;
   float angle_ = -0.65F, zoom_ = 1;
+  float overviewPitch_ = -0.78539816F;
   MissionCamera savedCamera_{};
   bool missionCamera_ = false;
   bool introTerrain_ = false;
