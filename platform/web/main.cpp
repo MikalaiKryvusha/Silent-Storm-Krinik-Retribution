@@ -84,6 +84,9 @@ double previousPinchDistance = 0.0;
 constexpr double kTapSlopCssPixels = 8.0;
 uint32_t configuredWidth = 0;
 uint32_t configuredHeight = 0;
+double renderFPS = 0;
+double renderEpoch = 0;
+double lastRenderSlot = -1;
 
 struct CssSize {
   double width = 0.0;
@@ -148,14 +151,17 @@ void updateInputEvidence() {
                        state.pinchCount, state.pinchFactor, state.pointerX, state.pointerY, state.width, state.height);
 }
 
-void configureSurface() {
-  const auto [cssWidth, cssHeight] = canvasCssSize();
+void setInputViewport(CssSize size) {
+  kr::setViewport(state, static_cast<int>(std::round(size.width)), static_cast<int>(std::round(size.height)));
+}
+
+void configureSurface(CssSize size) {
+  const auto [cssWidth, cssHeight] = size;
   const double scale = emscripten_get_device_pixel_ratio();
   const auto width = static_cast<uint32_t>(std::max(1.0, std::round(cssWidth * scale)));
   const auto height = static_cast<uint32_t>(std::max(1.0, std::round(cssHeight * scale)));
   // DOM pointer coordinates use CSS pixels. DPR applies only to the render surface.
   // [TESTED: 2026-12-06 · equal pointer response at DPR 1 and 2 · testcases/reports/2026-12-06_browser_dpr.md]
-  kr::setViewport(state, static_cast<int>(std::round(cssWidth)), static_cast<int>(std::round(cssHeight)));
   if (width == configuredWidth && height == configuredHeight) return;
 
   wgpu::SurfaceConfiguration config{};
@@ -175,9 +181,30 @@ void configureSurface() {
   std::printf("[KR] canvas %u x %u (device scale %.2f)\n", width, height, scale);
 }
 
+EM_JS(double, readRenderFPS, (), {
+  const target = document.getElementById('render-fps').valueAsNumber;
+  return Number.isFinite(target) && target > 0 ? target : 0;
+});
+
+bool renderDue(double now) {
+  const double target = readRenderFPS();
+  if (target != renderFPS) {
+    renderFPS = target;
+    renderEpoch = now;
+    lastRenderSlot = -1;
+  }
+  if (renderFPS == 0) return true;
+  // Select an elapsed-time slot. When a display callback arrives late, draw the newest slot once.
+  const double slot = std::floor((now - renderEpoch) * (renderFPS / 1000.0) + 1e-9);
+  if (slot <= lastRenderSlot) return false;
+  lastRenderSlot = slot;
+  return true;
+}
+
 void renderFrame() {
-  if (!device || !surface) return;
-  configureSurface();
+  if (!device || !surface || !renderDue(emscripten_get_now())) return;
+  const auto size = canvasCssSize();
+  configureSurface(size);
 
   wgpu::SurfaceTexture current{};
   surface.GetCurrentTexture(&current);
@@ -208,7 +235,8 @@ void renderFrame() {
 #elif defined(KR_REFERENCE_TERRAIN)
   terrain.draw(queue, pass, configuredWidth, configuredHeight);
 #else
-  grid.draw(queue, pass, state.width, state.height, selectedCell, unit, *movementRange, kBlockedCells, lastRoute);
+  grid.draw(queue, pass, static_cast<int>(std::round(size.width)), static_cast<int>(std::round(size.height)),
+            selectedCell, unit, *movementRange, kBlockedCells, lastRoute);
 #endif
   pass.End();
   const wgpu::CommandBuffer commands = encoder.Finish();
@@ -216,21 +244,26 @@ void renderFrame() {
 }
 
 EM_BOOL onPointer(int type, const EmscriptenMouseEvent* event, void*) {
+  const auto size = canvasCssSize();
+  setInputViewport(size);
   kr::registerPointer(state, static_cast<float>(event->targetX), static_cast<float>(event->targetY));
   if (type == EMSCRIPTEN_EVENT_MOUSEDOWN && event->button == 0) {
-    selectCell(canvasCssSize(), event->targetX, event->targetY);
+    selectCell(size, event->targetX, event->targetY);
   }
   updateInputEvidence();
   return EM_TRUE;
 }
 
 EM_BOOL onWheel(int, const EmscriptenWheelEvent* event, void*) {
+  setInputViewport(canvasCssSize());
   kr::registerWheel(state, event->deltaY, event->deltaMode);
   updateInputEvidence();
   return EM_TRUE;
 }
 
 EM_BOOL onTouch(int type, const EmscriptenTouchEvent* event, void*) {
+  const auto size = canvasCssSize();
+  setInputViewport(size);
   // onTarget selects active canvas contacts. numTouches can include a lifted finger.
   const EmscriptenTouchPoint* contacts[2]{};
   int count = 0;
@@ -244,13 +277,13 @@ EM_BOOL onTouch(int type, const EmscriptenTouchEvent* event, void*) {
   // A second finger can land after the first. Only a completed single-touch tap may spend AP.
   if (type == EMSCRIPTEN_EVENT_TOUCHSTART) {
     pendingTap.reset();
-    if (count == 1) pendingTap = PendingTap{contacts[0]->targetX, contacts[0]->targetY, canvasCssSize()};
+    if (count == 1) pendingTap = PendingTap{contacts[0]->targetX, contacts[0]->targetY, size};
   } else if (moving && pendingTap && count == 1) {
     const double dx = static_cast<double>(contacts[0]->targetX) - pendingTap->x;
     const double dy = static_cast<double>(contacts[0]->targetY) - pendingTap->y;
     if (std::hypot(dx, dy) > kTapSlopCssPixels) pendingTap.reset();
   } else if (type == EMSCRIPTEN_EVENT_TOUCHEND) {
-    if (pendingTap && count == 0 && canvasCssSize() == pendingTap->size) {
+    if (pendingTap && count == 0 && size == pendingTap->size) {
       selectCell(pendingTap->size, pendingTap->x, pendingTap->y);
     }
     pendingTap.reset();
@@ -271,6 +304,7 @@ EM_BOOL onTouch(int type, const EmscriptenTouchEvent* event, void*) {
 }
 
 [[maybe_unused]] void installInput() {
+  setInputViewport(canvasCssSize());
   emscripten_set_mousemove_callback("#canvas", nullptr, true, onPointer);
   emscripten_set_mousedown_callback("#canvas", nullptr, true, onPointer);
   emscripten_set_wheel_callback("#canvas", nullptr, true, onWheel);
@@ -309,14 +343,14 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
     setStatus("error", "Could not read terrain texture 1971");
     return;
   }
-  configureSurface();
+  configureSurface(canvasCssSize());
   setStatus("ready", "Terrain tile 79 · diffuse texture 1971");
 #elif defined(KR_REFERENCE_TERRAIN)
   if (!terrain.initialize(device, surfaceFormat)) {
     setStatus("error", "Could not read the mission height field");
     return;
   }
-  configureSurface();
+  configureSurface(canvasCssSize());
   emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, false,
                                   [](int, const EmscriptenKeyboardEvent* key, void*) -> EM_BOOL {
                                     if (std::string_view(key->key) == "ArrowLeft")
@@ -373,9 +407,8 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   grid.initialize(device, surfaceFormat);
   movementRange.emplace(grid.map(), unit, kBlockedCells);
 
-  kr::setViewport(state, 1, 1);
   installInput();
-  configureSurface();
+  configureSurface(canvasCssSize());
   updateActionHud();
 #endif
   std::printf("[KR] WebGPU ready\n");

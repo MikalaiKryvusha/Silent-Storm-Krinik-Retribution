@@ -11,16 +11,35 @@
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #080b12; }
     body { color: #e8edf7; font-family: system-ui, sans-serif; }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-    #status {
-      position: fixed; inset: max(12px, env(safe-area-inset-top)) auto auto max(12px, env(safe-area-inset-left));
+    .viewport-bar {
+      position: fixed;
+      inset: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto
+        max(12px, env(safe-area-inset-left));
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none;
+    }
+    #status, #render-settings {
       padding: 8px 12px; border: 1px solid #526079; border-radius: 8px;
-      background: rgb(8 11 18 / 82%); pointer-events: none; font-size: 14px;
+      background: rgb(8 11 18 / 82%); font-size: 14px;
+    }
+    #render-settings { flex-shrink: 0; pointer-events: auto; }
+    #render-settings summary { cursor: pointer; }
+    #render-settings label { display: block; margin-top: 8px; }
+    #render-fps {
+      display: block; width: 7em; margin-top: 4px; padding: 6px; border: 1px solid #526079;
+      border-radius: 4px; background: #080b12; color: inherit; font: inherit;
     }
   </style>
 </head>
 <body>
   <canvas id="canvas" data-pointer-count="0" aria-label="Interactive WebGPU prototype"></canvas>
-  <div id="status" data-state="loading" role="status">Loading WebAssembly…</div>
+  <div class="viewport-bar">
+    <div id="status" data-state="loading" role="status">Loading WebAssembly…</div>
+    <details id="render-settings">
+      <summary>FPS</summary>
+      <label for="render-fps">Render limit</label>
+      <input id="render-fps" type="number" min="0" step="any" placeholder="Auto" inputmode="decimal">
+    </details>
+  </div>
   <section id="scene-controls" aria-label="Combat controls" data-size="standard" hidden>
     <div class="hud-actor">
       <output id="actor-state" aria-live="polite" aria-atomic="true">

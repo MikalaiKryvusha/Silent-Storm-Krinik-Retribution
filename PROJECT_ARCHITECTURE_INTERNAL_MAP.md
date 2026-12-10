@@ -41,6 +41,7 @@ scripts ──paths──▶ tools/toolchain.mjs ◀──proves── tools/doc
 
 - The simulation core includes no platform, browser or graphics-API header (the RULE in `AGENT_GUIDE.md`).
 - The browser prototype stores its input viewport and pointer position in CSS pixels. DPR scales the WebGPU backing surface. The UI-wide logical-coordinate rule is in `HOUSE_RULES.md` R2.
+- The browser reads the CSS viewport on input events. The optional FPS limit schedules WebGPU draws only. Animation samples elapsed monotonic time, and tactical commands update state through their input handlers. [Cadence run](testcases/reports/2026-12-10_browser_render_cadence.md)
 - The tactical grid uses zero-based map cells and 64-bit row-major indices. Its dimensions are independent of camera, pointer and raster coordinates.
 - Core movement and the browser's reachable-cell tint share `canStep`. The adapter dispatches a map cell from a primary mouse press or completed single-touch tap. A changed viewport at release discards the pending tap.
 - The projected unit is picked before the ground beneath it. The renderer and hit test share the same silhouette geometry.

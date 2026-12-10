@@ -13,7 +13,8 @@ const { chromium } = require(tools.playwright);
 const root = resolve(import.meta.dirname, '..');
 const material = process.argv[2] === '--material';
 const actorView = process.argv[2] === '--entrance';
-const terrainView = actorView || process.argv[2] === '--terrain';
+const cadence = process.argv[2] === '--cadence';
+const terrainView = actorView || cadence || process.argv[2] === '--terrain';
 assert.ok(process.argv.length === 2 || ((material || terrainView) && process.argv.length === 3));
 const dist = join(root, 'build', material ? 'web-material' : terrainView ? 'web-terrain' : 'web');
 const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm' };
@@ -46,6 +47,8 @@ try {
   await checkGraphicsUnavailable(browser, 'missing-adapter', 'No WebGPU adapter is available');
   if (material) {
     await checkMaterial(browser);
+  } else if (cadence) {
+    await checkRenderCadence(browser);
   } else if (terrainView) {
     await checkTerrain(browser);
   } else {
@@ -63,6 +66,133 @@ try {
 } finally {
   if (browser) await browser.close();
   await new Promise((resolveClose) => server.close(resolveClose));
+}
+
+async function checkRenderCadence(browser) {
+  const samples = [];
+  for (const fps of [30, 600]) {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 }, deviceScaleFactor: 1 });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (message.text().includes('[KR] WebGPU error')) errors.push(message.text());
+    });
+    try {
+      await page.addInitScript(() => {
+        let now = 0;
+        let callbackId = 0;
+        let callbacks = new Map();
+        let submitted = 0;
+        const displayFrame = window.requestAnimationFrame.bind(window);
+        Object.defineProperty(performance, 'now', { value: () => now });
+        window.requestAnimationFrame = callback => {
+          callbacks.set(++callbackId, callback);
+          return callbackId;
+        };
+        window.cancelAnimationFrame = id => callbacks.delete(id);
+        const submit = GPUQueue.prototype.submit;
+        GPUQueue.prototype.submit = function (commands) {
+          submitted++;
+          return submit.call(this, commands);
+        };
+        window.frameProbe = {
+          get submitted() { return submitted; },
+          step(time) {
+            now = time;
+            const pending = callbacks;
+            callbacks = new Map();
+            for (const callback of pending.values()) callback(now);
+          },
+          pixels(time) {
+            return new Promise(resolve => displayFrame(() => {
+              // Read the just-submitted texture during the real display frame.
+              this.step(time);
+              const canvas = document.querySelector('#canvas');
+              const image = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d');
+              image.drawImage(canvas, 0, 0);
+              const { data } = image.getImageData(0, 0, canvas.width, canvas.height);
+              resolve(crypto.subtle.digest('SHA-256', data).then(hash => [...new Uint8Array(hash)]));
+            }));
+          },
+        };
+      });
+      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.waitForFunction(() => document.getElementById('actor-state').dataset.ap === '53', null, { polling: 20 });
+      assert.equal(await page.locator('#render-fps').count(), 1, 'a render FPS limit can be set on the running page');
+      const sample = await page.evaluate(async target => {
+        const input = document.getElementById('render-fps');
+        const setLimit = value => {
+          input.value = String(value);
+          input.dispatchEvent(new Event('input'));
+        };
+        const command = document.getElementById('change-stance');
+        const ap = document.getElementById('actor-state');
+        setLimit(target);
+        document.getElementById('focus-actor').click();
+        const standing = await frameProbe.pixels(0);
+        const before = frameProbe.submitted;
+        command.click();
+        const afterCommand = ap.dataset.ap;
+        // Deliver 600 virtual display callbacks per second up to the first sample.
+        for (let frame = 1; frame < 60; frame++) frameProbe.step(frame * 1000 / 600);
+        const early = await frameProbe.pixels(100);
+        const renders = frameProbe.submitted - before;
+        const midway = await frameProbe.pixels(500);
+        const crouched = await frameProbe.pixels(1300);
+        setLimit(target === 30 ? 600 : 30);
+        return { renders, standing, early, midway, crouched, afterCommand, afterLimit: ap.dataset.ap, pose: command.textContent };
+      }, fps);
+      assert.equal(sample.renders, fps / 10, 'submitted frames in the first 100 ms of the virtual display timeline');
+      assert.equal(sample.afterCommand, '52', 'standing to crouching spends one AP before the next render');
+      assert.equal(sample.afterLimit, sample.afterCommand, 'changing the FPS limit does not charge AP');
+      assert.equal(sample.pose, 'Stand', 'changing the FPS limit preserves crouch');
+      assert.notDeepEqual(sample.standing, sample.crouched, 'the pose change is visible');
+      assert.notDeepEqual(sample.early, sample.midway, 'the pose advances between elapsed-time samples');
+      assert.notDeepEqual(sample.midway, sample.crouched, 'the animation reaches a distinct final pose');
+      assert.deepEqual(errors, []);
+      console.log(`FPS target ${fps}: ${sample.renders} submissions in 100 ms of virtual display time, ${sample.afterCommand} AP.`);
+      const { renders, ...game } = sample;
+      samples.push(game);
+    } finally {
+      await page.close();
+    }
+  }
+  assert.deepEqual(samples[0], samples[1], 'same elapsed time and commands produce identical pose and AP at either render target');
+  console.log('Frame cadence: matching standing, intermediate, final pose and AP at 30 and 600 FPS targets.');
+
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 }, deviceScaleFactor: 1 });
+  try {
+    await page.addInitScript(() => {
+      window.renderSubmissions = 0;
+      const submit = GPUQueue.prototype.submit;
+      GPUQueue.prototype.submit = function (commands) {
+        window.renderSubmissions++;
+        return submit.call(this, commands);
+      };
+    });
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.locator('#status[data-state=ready]').waitFor();
+    await page.locator('#render-settings summary').click();
+    for (const target of ['30', '600', '']) {
+      await page.getByLabel('Render limit').fill(target);
+      const measured = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(start => {
+        const before = window.renderSubmissions;
+        const sample = now => {
+          if (now - start < 1000) {
+            requestAnimationFrame(sample);
+            return;
+          }
+          resolve((window.renderSubmissions - before) * 1000 / (now - start));
+        };
+        requestAnimationFrame(sample);
+      })));
+      assert.ok(measured > 0 && (target === '' || measured <= Number(target) + 1), 'real browser submits within the limit');
+      assert.equal(await page.locator('#actor-state').getAttribute('data-ap'), '53');
+      console.log(`Actual WebGPU submissions on this display, target ${target || 'auto'}: ${measured.toFixed(1)}/s.`);
+    }
+  } finally {
+    await page.close();
+  }
 }
 
 async function checkTerrain(browser) {
@@ -488,6 +618,25 @@ async function checkInput(browser, deviceScaleFactor) {
 
     // Keep temporary CDP overrides after the ordinary DPR-1 cases.
     if (deviceScaleFactor === 1) {
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => document.querySelector('#status')?.dataset.state === 'ready');
+      await checkViewport(800, 600);
+      await page.evaluate(() => new Promise(resolve => {
+        document.getElementById('render-fps').value = '0.1';
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }));
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.mouse.move(195, 633);
+      await corePoint(195, 633, 390, 844);
+      await page.mouse.click(...portrait.moving);
+      await expectAp(2);
+      assert.equal(await canvas.evaluate(element => element.height), 600, 'the input ran before the resized canvas was drawn');
+      await page.locator('#render-fps').evaluate(element => { element.value = ''; });
+      await checkViewport(390, 844);
+      assert.deepEqual(await gridPixel(...portrait.moving), freshUnit, 'the rendered unit shows the already committed move');
+      console.log('Render-independent input pass: resize and movement completed while the render was capped at 0.1 FPS.');
+      await page.setViewportSize({ width: 800, height: 600 });
+
       for (const dpr of [1.25, 1]) {
         await cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: dpr, mobile: false });
         await page.waitForFunction(expected => Math.abs(window.devicePixelRatio - expected) < 1e-6, dpr);
