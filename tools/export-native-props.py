@@ -1,4 +1,4 @@
-"""Export witnessed, textured, ordinary static scenery from an Entrance save."""
+"""Export textured, ordinary static scenery from a specified native scene."""
 import argparse
 import hashlib
 import json
@@ -28,12 +28,13 @@ def pointer(data, tag):
     return uint32(field(data, tag))
 
 
-def export(data):
+def export(data, expected_variant=3845):
     kinds = {WORLD, GAME_VIEW, RENDER_GAME, NODE, SIMPLE, FILE_GEOMETRY, OBJECT,
              RPG_OBJECT, DB_OBJECT, CONTAINER, MODEL, GENERIC_MATERIAL, FILE_TEXTURE}
     mission, body = read_mission(data, kinds, whole_mission=True)
-    if pointer(mission, 3) != 3845:
-        raise ValueError("expected Entrance variant 3845")
+    variant = pointer(mission, 3)
+    if variant != expected_variant:
+        raise ValueError(f"expected variant {expected_variant}, found {variant}")
     base = field(mission, 1)
     world = body(pointer(base, 10), WORLD)
     live = set(refs(field(world, 20)))
@@ -125,7 +126,7 @@ def export(data):
                 draws.append({"geometry": geom_id, "slot": slot, "material": mat_id,
                               "worldRows": list(transform)})
     draws.sort(key=lambda d: (d["geometry"], d["slot"], d["material"], d["worldRows"]))
-    return {"variant": 3845, "cutFloor": floor, "saveSha256": hashlib.sha256(data).hexdigest(),
+    return {"variant": variant, "cutFloor": floor, "saveSha256": hashlib.sha256(data).hexdigest(),
             "materials": materials, "draws": draws}
 
 def encode_instances(result):
@@ -142,10 +143,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("save", type=Path)
     parser.add_argument("output", type=Path, help="new local draw-list JSON")
+    parser.add_argument("--variant", type=int, default=3845, help="expected variant ID")
     parser.add_argument("--instances", type=Path, help="also export a compact KRP1 list for the GPU viewer")
     args = parser.parse_args()
     try:
-        result = export(read_save(args.save))
+        result = export(read_save(args.save), args.variant)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8") as dst:
             json.dump(result, dst, indent=2, allow_nan=False)

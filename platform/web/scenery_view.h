@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 #include <webgpu/webgpu_cpp.h>
 
@@ -7,7 +8,8 @@ namespace kr::web {
 
 class SceneryView {
  public:
-  bool initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, const wgpu::Buffer& camera);
+  bool initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, const wgpu::Buffer& camera,
+                  const std::string& directory);
   void draw(const wgpu::RenderPassEncoder& pass) const;
 
  private:

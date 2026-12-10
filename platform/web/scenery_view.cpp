@@ -102,8 +102,10 @@ wgpu::RenderPipeline sceneryPipeline(const wgpu::Device& device, wgpu::TextureFo
 
 }  // namespace
 
-bool SceneryView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, const wgpu::Buffer& camera) {
-  const auto bytes = asset("/scenery/instances.bin");
+bool SceneryView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, const wgpu::Buffer& camera,
+                             const std::string& directory) {
+  // [TESTED: 2026-12-10 · isolated scenery data for both intro variants and Entrance · testcases/reports/2026-12-10_browser_main_menu.md]
+  const auto bytes = asset("/" + directory + "/instances.bin");
   if (bytes.size() < 8 || std::memcmp(bytes.data(), "KRP1", 4) != 0) return false;
   std::uint32_t count;
   std::memcpy(&count, bytes.data() + 4, sizeof(count));
@@ -135,12 +137,14 @@ bool SceneryView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   std::map<std::pair<int, bool>, wgpu::BindGroup> materials;
   std::vector<Batch> batches;
   batches.reserve(groups.size());
+  const auto textureDir = directory + "/Textures";
+  const auto geometryDir = directory + "/Geometries";
   for (const auto& [key, transforms] : groups) {
     const auto [geometry, diffuse, wrap] = key;
     auto& material = materials[{diffuse, wrap}];
     if (!material) {
       auto& texture = textures[diffuse];
-      if (!texture) texture = loadDiffuse(device, diffuse, "scenery/Textures");
+      if (!texture) texture = loadDiffuse(device, diffuse, textureDir.c_str());
       if (!texture) return false;
       wgpu::SamplerDescriptor sampling{};
       sampling.addressModeU = sampling.addressModeV = wrap ? wgpu::AddressMode::Repeat : wgpu::AddressMode::ClampToEdge;
@@ -156,7 +160,7 @@ bool SceneryView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
       bind.entries = entries;
       material = device.CreateBindGroup(&bind);
     }
-    const auto data = asset("scenery/Geometries", geometry);
+    const auto data = asset(geometryDir.c_str(), geometry);
     StaticMesh mesh;
     if (!decodeStaticPart(data.data(), data.size(), mesh) || mesh.indices.empty()) return false;
     batches.push_back({

@@ -641,9 +641,31 @@ async function checkEngineMainMenu(browser) {
 }
 
 async function checkIntroTerrains(browser) {
-  for (const [label, variant] of [['ALLIES', 6102], ['AXIS', 6213]]) {
+  for (const [label, variant, expectedScenery] of [['ALLIES', 6102, 72], ['AXIS', 6213, 29]]) {
     const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
     try {
+      await page.addInitScript(() => {
+        const sceneryPasses = new WeakSet();
+        let instances = 0;
+        const renderPass = GPURenderPassEncoder.prototype;
+        const setPipeline = renderPass.setPipeline;
+        renderPass.setPipeline = function (pipeline) {
+          if (pipeline.label === 'Static scenery') sceneryPasses.add(this);
+          else sceneryPasses.delete(this);
+          return setPipeline.call(this, pipeline);
+        };
+        const drawIndexed = renderPass.drawIndexed;
+        renderPass.drawIndexed = function (indexCount, instanceCount, ...rest) {
+          if (sceneryPasses.has(this)) instances += instanceCount;
+          return drawIndexed.call(this, indexCount, instanceCount, ...rest);
+        };
+        const submit = GPUQueue.prototype.submit;
+        GPUQueue.prototype.submit = function (commands) {
+          window.introSceneryInstances = instances;
+          instances = 0;
+          return submit.call(this, commands);
+        };
+      });
       await page.goto(rootUrl);
       await page.getByRole('main', { name: 'Silent Storm main menu' }).getByRole('button', { name: 'CAMPAIGN' }).click();
       const campaign = page.getByRole('main', { name: 'Campaign options' });
@@ -654,6 +676,8 @@ async function checkIntroTerrains(browser) {
       await heroes.getByRole('button', { name: 'NEXT' }).click();
       await page.getByRole('main', { name: 'Character appearance' }).getByRole('button', { name: 'NEXT' }).click();
       await page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`).waitFor();
+      await page.waitForFunction(() => window.introSceneryInstances > 0);
+      assert.equal(await page.evaluate(() => window.introSceneryInstances), expectedScenery);
       const canvas = page.locator('#canvas');
       const terrainPixels = await canvas.evaluate(surface => new Promise(resolve => requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -667,7 +691,7 @@ async function checkIntroTerrains(browser) {
       })));
       assert.ok(terrainPixels > 1000, `${variant}: intro terrain has visible pixels`);
       await page.screenshot({ path: join(root, 'build', `browser-intro-${variant}.png`) });
-      console.log(`Engine intro ${variant}: ${terrainPixels} terrain pixels after the normal menu path.`);
+      console.log(`Engine intro ${variant}: ${terrainPixels} scene pixels and ${expectedScenery} scenery instances after the normal menu path.`);
     } finally {
       await page.close();
     }

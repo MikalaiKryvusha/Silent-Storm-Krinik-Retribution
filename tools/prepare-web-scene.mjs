@@ -18,9 +18,10 @@ import { stageSavedScene } from './stage-saved-scene.mjs';
 const root = resolve(import.meta.dirname, '..');
 const partyNames = { Fritz: 'Фриц', Rocco: 'Рокко', Klaus: 'Клаус' };
 
-function stageScenery(save, dir) {
+export function stageScenery(save, dir, variant = 3845) {
   const manifest = join(dir, 'props.json');
-  execFileSync('python', ['-B', 'tools/export-native-props.py', save, manifest, '--instances', join(dir, 'instances.bin')],
+  execFileSync('python', ['-B', 'tools/export-native-props.py', save, manifest, '--variant', String(variant),
+    '--instances', join(dir, 'instances.bin')],
     { cwd: root, stdio: 'inherit' });
   const { materials, draws } = JSON.parse(readFileSync(manifest, 'utf8'));
   const files = new Set(draws.map(({ geometry, slot }) => `Geometries/${geometry + 65536 * slot}`));

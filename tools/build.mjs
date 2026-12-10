@@ -63,7 +63,8 @@ if (command === 'check') {
     const receipt = readFileSync(join(directory, 'entrance-slot.json'), 'utf8').replace(/^\uFEFF/, '');
     sourceSave = join(directory, JSON.parse(receipt).file);
   }
-  const { options, nativeUi } = command === 'web' ? { options: [] } : (await import('./prepare-web-scene.mjs')).prepareWebScene(command, sourceSave,
+  const scenePreparation = command === 'web' ? null : await import('./prepare-web-scene.mjs');
+  const { options, nativeUi } = command === 'web' ? { options: [] } : scenePreparation.prepareWebScene(command, sourceSave,
     { requireActor: captureEntrance });
   let mainMenu = '';
   if (command === 'web-terrain') {
@@ -89,6 +90,7 @@ if (command === 'check') {
       const camera = execFileSync('python', ['-B', 'tools/export-native-projection.py', resolve(source)],
         { cwd: root, encoding: 'utf8' });
       writeFileSync(join(terrain, 'camera.txt'), camera);
+      scenePreparation.stageScenery(resolve(source), join(terrain, 'scenery'), variant);
     }
     options.push('-DKR_HERO_PRESETS:FILEPATH=' + join(mainMenu, 'hero-presets.txt'));
     options.push('-DKR_CAMPAIGN_INTRO:PATH=' + join(mainMenu, 'intro'));
