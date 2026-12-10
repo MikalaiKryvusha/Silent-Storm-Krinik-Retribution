@@ -33,7 +33,7 @@
   </style>
 </head>
 <body>
-  <canvas id="canvas" data-pointer-count="0" aria-label="Interactive WebGPU prototype"></canvas>
+  <canvas id="canvas" tabindex="-1" data-pointer-count="0" aria-label="Interactive WebGPU prototype"></canvas>
   <div class="viewport-bar">
     <div id="status" data-state="loading" role="status">Loading WebAssembly…</div>
     <details id="native-hud-tools" hidden lang="ru">
@@ -94,7 +94,8 @@
     });
   </script>
   <script type="module" src="native-hud.js"></script>
-  <script type="module" src="engine-main-menu.js"></script>
+    <script src="mission-camera-input.js"></script>
+    <script type="module" src="engine-main-menu.js"></script>
   <script src="kr.js"></script>
 </body>
 </html>

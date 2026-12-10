@@ -18,7 +18,7 @@ CVec3 operator+(CVec3 a, CVec3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 CVec3 operator-(CVec3 a, CVec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 CVec3 operator*(CVec3 a, float f) { return {a.x * f, a.y * f, a.z * f}; }
 float fabs(CVec3 v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
-const CVec3 V3_AXIS_Z{0, 0, 1}, V3_AXIS_X{1, 0, 0};
+const CVec3 V3_AXIS_Z{0, 0, 1}, V3_AXIS_X{1, 0, 0}, V3_AXIS_Y{0, 1, 0};
 struct CVec4 {
     float a, b, c, d;
     void operator+=(CVec4 v)
@@ -55,6 +55,7 @@ struct CQuat {
     void FromAngleAxis(float, const CVec3&, bool = false);
     void DecompEulerMatrix(SHMatrix*) const;
     void GetYAxis(CVec3*) const;
+    void GetXAxis(CVec3*) const;
 };
 void MultiplyF43(SHMatrix*, const SHMatrix&, const SHMatrix&);
 struct CTransformStack {
@@ -87,13 +88,40 @@ struct CBaseCamera {
     void GetTransform(CTransformStack*, const CVec2&) const;
 };
 struct CCamera : CBaseCamera {
+    struct { float fMinRod, fMaxRod; } sSoftLimits;
     CVec3 GetForwardDir() const;
+    CVec3 GetStrafeDir() const;
+    float GetAccelerationFactor(float) const;
     CVec3 GetCP() const;
     SHMatrix GetPos() const override;
 };
 
+using std::fabs;
+float Max(float a, float b) { return std::max(a, b); }
+float Min(float a, float b) { return std::min(a, b); }
 #include "mission-projection-native.inl"
 #undef ZeroMemory
+}
+
+void moveMissionCamera(MissionCamera& c, const CameraLimits& limits, CameraMotion motion, float elapsedMs) {
+    CCamera cam;
+    cam.sPlacement = {{c.anchor[0], c.anchor[1], c.anchor[2]}, c.pitch, c.yaw, c.roll, c.fov, c.rod};
+    cam.sSoftLimits = {limits.softMinRod, limits.softMaxRod};
+    if (motion.strafe || motion.forward) {
+        const auto right = cam.GetStrafeDir(), forward = cam.GetForwardDir();
+        const auto scale = cam.GetAccelerationFactor(limits.scrollAcceleration) * limits.scrollSpeed;
+        const float side = motion.strafe * scale / std::max(0.00001F, std::hypot(right.x, right.y));
+        const float ahead = motion.forward * scale / std::max(0.00001F, std::hypot(forward.x, forward.y));
+        c.anchor[0] = std::clamp(c.anchor[0] + side * right.x + ahead * forward.x, limits.zone[0], limits.zone[2]);
+        c.anchor[1] = std::clamp(c.anchor[1] + side * right.y + ahead * forward.y, limits.zone[1], limits.zone[3]);
+    }
+    if (std::abs(motion.yaw) > 10 * std::abs(motion.pitch)) motion.pitch = 0;
+    if (std::abs(motion.pitch) > 10 * std::abs(motion.yaw)) motion.yaw = 0;
+    c.yaw += motion.yaw * cam.GetAccelerationFactor(limits.yawAcceleration) * limits.yawSpeed;
+    ApplySoftDelta(&c.pitch, limits.softMinPitch, limits.softMaxPitch, limits.minPitch, limits.maxPitch,
+                   motion.pitch * limits.pitchSpeed, elapsedMs);
+    const float zoom = std::clamp(motion.zoom, -5.0F, 5.0F) * limits.zoomSpeed * (std::abs(c.rod) * limits.zoomAcceleration + 1);
+    ApplySoftDelta(&c.rod, limits.softMinRod, limits.softMaxRod, limits.minRod, limits.maxRod, zoom, elapsedMs);
 }
 
 bool missionViewProjection(const MissionCamera& c, unsigned width, unsigned height, std::array<float, 16>& result)

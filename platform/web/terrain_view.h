@@ -31,14 +31,14 @@ class TerrainView {
   void resize(const wgpu::Device& device, unsigned width, unsigned height);
   wgpu::TextureView depth() const { return depth_; }
   void draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, unsigned width, unsigned height);
-  void rotate(float yawDelta, float pitchDelta = 0);
-  void zoom(float delta);
+  void moveCamera(CameraMotion motion, float elapsedMs = 0);
   bool pendingIntroSequence() const;
   int introSequenceRequest() const;
   bool queueIntroInterfaceEvent(int request);
 #ifdef KR_REFERENCE_ACTOR
   void focusActor() {
     focused_ = !focused_;
+    overviewOffset_ = {};
     missionCamera_ = false;
   }
   void toggleMissionCamera() {
@@ -64,6 +64,8 @@ class TerrainView {
   float angle_ = -0.65F, zoom_ = 1;
   float overviewPitch_ = -0.78539816F;
   MissionCamera savedCamera_{};
+  CameraLimits cameraLimits_{};
+  std::array<float, 2> overviewOffset_{};
   bool missionCamera_ = false;
   bool introTerrain_ = false;
   unsigned visibleFloors_ = 0xffU;

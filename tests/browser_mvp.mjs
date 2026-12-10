@@ -436,10 +436,10 @@ async function checkTerrain(browser) {
       assert.deepEqual((await read()).hash, initial.hash, 'restoring the companions restores the same pixels');
       await page.screenshot({ path: join(root, 'build', 'entrance-saved-squad.png') });
     }
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Control+ArrowRight');
     const turned = await read();
     assert.notDeepEqual(turned.hash, initial.hash, 'orbit must change the displayed ground');
-    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Control+ArrowLeft');
     assert.deepEqual((await read()).hash, initial.hash, 'inverse orbit restores the same surface');
     if (actorView) {
       assert.deepEqual(missionReceipts, ['[KR] Entrance OnEnterZone: PlatformPlace=0 ETStoreState=0 object stage calls=2']);
@@ -677,6 +677,15 @@ async function checkIntroTerrains(browser) {
         window.addEventListener('kr-engine-sequence-ready', ({ detail: request }) => {
           window.foreignIntroEvent = Module._kr_post_intro_interface_event(request + 1);
         }, { once: true });
+        const writeBuffer = GPUQueue.prototype.writeBuffer;
+        GPUQueue.prototype.writeBuffer = function(buffer, offset, data, ...rest) {
+          if (buffer.label === 'Mission view projection') {
+            const bytes = ArrayBuffer.isView(data) ? data.buffer : data;
+            const base = (data.byteOffset || 0) + (rest[0] || 0) * (data.BYTES_PER_ELEMENT || 1);
+            window.cameraMatrix = Array.from(new Float32Array(bytes, base, 16));
+          }
+          return writeBuffer.call(this, buffer, offset, data, ...rest);
+        };
         const sceneryPasses = new WeakSet();
         let instances = 0;
         const renderPass = GPURenderPassEncoder.prototype;
@@ -765,7 +774,7 @@ async function checkIntroTerrains(browser) {
       })));
       assert.ok(terrainPixels > 1000, `${variant}: intro terrain has visible pixels`);
       if (preset === 'n1male') await page.screenshot({ path: join(root, 'build', `browser-intro-${variant}.png`) });
-      if (variant === 6213 && preset === 'n1male') await checkMousePitch(page);
+      if (variant === 6213 && preset === 'n1male') await checkCameraControls(page);
       console.log(`Engine intro ${variant}: ${terrainPixels} scene pixels and ${expectedScenery} scenery instances after the normal menu path.`);
     } finally {
       await page.close();
@@ -773,7 +782,7 @@ async function checkIntroTerrains(browser) {
   }
 }
 
-async function checkMousePitch(page) {
+async function checkCameraControls(page) {
   const canvas = page.locator('#canvas');
   const frame = async () => {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -794,6 +803,57 @@ async function checkMousePitch(page) {
     assert.ok((await frame()).equals(initial), `reverse ${button} drag restores the camera`);
   }
   console.log('Axis camera: right and left vertical drags tilt the rendered scene and reverse cleanly.');
+  const matrix = () => page.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.cameraMatrix)))));
+  const original = await matrix();
+  assert.equal(original.length, 16);
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.0001);
+  let middlePan;
+  for (const button of ['middle', 'right']) {
+    if (button === 'right') await page.keyboard.down('Control');
+    await page.mouse.down({ button });
+    await page.mouse.move(350, 285);
+    await page.mouse.up({ button });
+    const panned = await matrix();
+    assert.deepEqual(panned.slice(0, 12), original.slice(0, 12), 'pan keeps the camera orientation and scale');
+    assert.ok(!near(panned, original) && !(await frame()).equals(initial), 'pan moves the visible world');
+    if (button === 'middle') middlePan = panned;
+    else assert.ok(near(middlePan, panned), 'Ctrl+right drag and middle drag translate equally');
+    await page.mouse.down({ button });
+    await page.mouse.move(400, 250);
+    await page.mouse.up({ button });
+    if (button === 'right') await page.keyboard.up('Control');
+    assert.ok(near(await matrix(), original), 'reverse drag restores the anchor');
+  }
+  await page.keyboard.press('ArrowUp');
+  const forward = await matrix();
+  assert.ok(!near(forward, original));
+  assert.deepEqual(forward.slice(0, 12), original.slice(0, 12));
+  await page.keyboard.press('ArrowDown');
+  assert.ok(near(await matrix(), original), 'opposite arrow keys restore the anchor');
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(200);
+  await page.keyboard.up('ArrowUp');
+  const held = await matrix();
+  assert.ok(!near(held, forward), 'holding a key moves beyond a single tap');
+  assert.ok(near(await matrix(), held), 'movement stops on release');
+  await page.keyboard.press('Control+ArrowLeft');
+  assert.ok(!near((await matrix()).slice(0, 12), held.slice(0, 12)), 'Ctrl+left rotates');
+  await page.keyboard.press('Control+ArrowRight');
+  assert.ok(near(await matrix(), held));
+  await page.keyboard.press('PageUp');
+  const closer = await matrix();
+  assert.ok(!near(closer, held), 'Page Up zooms');
+  await page.mouse.wheel(0, 120);
+  assert.ok(!near(await matrix(), closer), 'mouse wheel zooms');
+  const beforeEdge = await matrix();
+  await page.mouse.move(799, 300);
+  await page.waitForFunction(before => window.cameraMatrix.some((v, i) => Math.abs(v - before[i]) > 0.001), beforeEdge);
+  await page.mouse.move(400, 300);
+  const afterEdge = await matrix();
+  assert.deepEqual(afterEdge.slice(0, 12), beforeEdge.slice(0, 12));
+  assert.ok(near(await matrix(), afterEdge), 'edge scroll stops away from the border');
+  console.log('Axis camera: middle and Ctrl+right pan, arrow tap/hold, Ctrl+arrow rotation, Page Up, wheel and edge scrolling passed.');
 }
 
 async function changeStartupConfig(page, replacement) {

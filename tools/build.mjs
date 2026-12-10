@@ -87,7 +87,7 @@ if (command === 'check') {
       const terrain = join(mainMenu, 'intro', String(variant));
       mkdirSync(terrain, { recursive: true });
       copyFileSync(resolve(source), join(terrain, 'mission.sav'));
-      const camera = execFileSync('python', ['-B', 'tools/export-native-projection.py', resolve(source)],
+      const camera = execFileSync('python', ['-B', 'tools/export-native-projection.py', resolve(source), '--with-controls'],
         { cwd: root, encoding: 'utf8' });
       writeFileSync(join(terrain, 'camera.txt'), camera);
       scenePreparation.stageScenery(resolve(source), join(terrain, 'scenery'), variant);
@@ -97,7 +97,7 @@ if (command === 'check') {
   }
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });
-  for (const file of ['index.html', 'entrance-hud.css', 'native-hud.js', 'engine-main-menu.js', 'engine-main-menu.css']) {
+  for (const file of ['index.html', 'entrance-hud.css', 'native-hud.js', 'engine-main-menu.js', 'engine-main-menu.css', 'mission-camera-input.js']) {
     copyFileSync(join(root, 'web', file), join(output, file));
   }
   if (nativeUi) cpSync(nativeUi, join(output, 'native-ui'), { recursive: true });

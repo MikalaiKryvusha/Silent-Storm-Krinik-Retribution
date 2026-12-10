@@ -28,13 +28,14 @@ export function stageNativeProjection() {
     retain('Misc/Tools.h', [/^const double PI = [^\n]*$/gm, /^inline float ToRadian\( const float angle \)[^\n]*$/gm]),
     retain('Misc/Geom.h', [func('inline bool SHMatrix::HomogeneousInverse'), func('inline void CQuat::FromAngleAxis'),
       func('inline CQuat::CQuat\\( float fAngle, const CVec3'), func('inline void CQuat::DecompEulerMatrix'),
-      func('inline const CQuat operator\\*\\( const CQuat'), func('inline void CQuat::GetYAxis')]),
+      func('inline const CQuat operator\\*\\( const CQuat'), func('inline void CQuat::GetYAxis'), func('inline void CQuat::GetXAxis')]),
     retain('Main/Transform.h', [func('inline void MultiplyF43')]),
     retain('Main/Transform.cpp', [func('void MakeMatrix\\( SHMatrix \\*pRes, float fpTangazh, float fpRiskanie'),
       func('void CTransformStack::SetCamera'), func('void CTransformStack::MakeProjective\\( float'),
       func('void CTransformStack::MakeProjective\\( const CVec2')]),
-    retain('Main/Camera.cpp', [func('CVec3 CCamera::GetForwardDir'), func('CVec3 CCamera::GetCP'),
-      func('SHMatrix CCamera::GetPos'), func('void CBaseCamera::GetTransform')]),
+    retain('Main/Camera.cpp', [func('CVec3 CCamera::GetForwardDir'), func('CVec3 CCamera::GetStrafeDir'), func('CVec3 CCamera::GetCP'),
+      func('SHMatrix CCamera::GetPos'), func('void CBaseCamera::GetTransform'), func('static float Accelerate'),
+      /^static void ApplySoftDelta\([^\{]+\{[\s\S]*?^\}/gm, func('float CCamera::GetAccelerationFactor')]),
   ].join('\n');
   const output = Buffer.from(generated + '\n', 'latin1');
   writeFileSync(join(runDir, 'mission-projection-native.inl'), output);

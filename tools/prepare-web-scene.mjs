@@ -53,7 +53,7 @@ export function prepareWebScene(command, save, { requireActor = false } = {}) {
     execFileSync('python', ['tools/export-native-terrain.py', save, grids], { cwd: root, stdio: 'inherit' });
     copyFileSync(save, join(grids, 'mission.sav'));
     options.push(`-DKR_SCENE_SAVE_SOURCE:PATH=${stageSavedScene()}`);
-    const projection = spawnSync('python', ['-B', 'tools/export-native-projection.py', save],
+    const projection = spawnSync('python', ['-B', 'tools/export-native-projection.py', save, '--with-controls'],
       { cwd: root, encoding: 'utf8' });
     if (projection.error) throw projection.error;
     if (projection.status !== 0) throw new Error(projection.stderr);

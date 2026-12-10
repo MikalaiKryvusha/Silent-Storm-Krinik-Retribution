@@ -216,6 +216,7 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   indices_ = upload(device, wgpu::BufferUsage::Index, indices.data(), indices.size() * sizeof(indices[0]));
   indexCount_ = static_cast<unsigned>(indices.size());
   wgpu::BufferDescriptor uniform{};
+  uniform.label = "Mission view projection";
   uniform.size = 16 * sizeof(float);
   uniform.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
   camera_ = device.CreateBuffer(&uniform);
@@ -284,6 +285,20 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
     if (!(cameraFile >> value)) return false;
   for (auto& value : c.shake)
     if (!(cameraFile >> value)) return false;
+  auto& limits = cameraLimits_;
+  limits.zone = {left->x, near->y, right->x, far->y};
+  cameraFile >> std::ws;
+  if (!cameraFile.eof()) {
+    if (!(cameraFile >> limits.minRod >> limits.maxRod >> limits.minPitch >> limits.maxPitch >>
+          limits.softMinRod >> limits.softMaxRod >> limits.softMinPitch >> limits.softMaxPitch >>
+          limits.scrollAcceleration >> limits.scrollSpeed >> limits.zoomAcceleration >> limits.zoomSpeed >>
+          limits.yawSpeed >> limits.yawAcceleration >> limits.pitchSpeed)) return false;
+    for (auto& bound : limits.zone) if (!(cameraFile >> bound)) return false;
+    if (!(limits.minRod > 0 && limits.minRod <= limits.softMinRod && limits.softMinRod < limits.softMaxRod &&
+          limits.softMaxRod <= limits.maxRod && limits.minPitch <= limits.softMinPitch &&
+          limits.softMinPitch <= limits.softMaxPitch && limits.softMaxPitch <= limits.maxPitch &&
+          limits.zone[0] <= limits.zone[2] && limits.zone[1] <= limits.zone[3])) return false;
+  }
 #ifdef KR_STATIC_SCENERY
   const auto sceneryDirectory = introTerrain_ ? scene.substr(1) + "/scenery" : "scenery";
   if (!scenery_.initialize(device, surfaceFormat, camera_, sceneryDirectory)) {
@@ -342,6 +357,8 @@ void TerrainView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& 
     fit = radius_ * zoom_ / 1.8F;
   }
 #endif
+  center[0] += overviewOffset_[0];
+  center[1] += overviewOffset_[1];
   const float cs = std::cos(angle_), sn = std::sin(angle_);
   const float sx = fit / (radius_ * std::max(aspect, 1.0F));
   const float sy = fit * std::min(aspect, 1.0F) / radius_;
@@ -384,20 +401,24 @@ bool TerrainView::canChangeStance() const {
 }
 #endif
 
-void TerrainView::rotate(float yawDelta, float pitchDelta) {
-  float& yaw = missionCamera_ ? savedCamera_.yaw : angle_;
-  yaw += yawDelta;
-  if (pitchDelta != 0) {
-    float& pitch = missionCamera_ ? savedCamera_.pitch : overviewPitch_;
-    // Hard pitch limits in the native mission camera, in radians.
-    pitch = std::clamp(pitch + pitchDelta, -1.5F, -0.1F);
+void TerrainView::moveCamera(CameraMotion motion, float elapsedMs) {
+  if (missionCamera_) {
+    moveMissionCamera(savedCamera_, cameraLimits_, motion, elapsedMs);
+    return;
   }
-}
-void TerrainView::zoom(float delta) {
-  if (missionCamera_)
-    savedCamera_.rod = std::clamp(savedCamera_.rod * std::exp(-delta), 2.0F, 90.0F);
-  else
-    zoom_ = std::clamp(zoom_ * std::exp(delta), 0.5F, 4.0F);
+  angle_ += motion.yaw;
+  overviewPitch_ = std::clamp(overviewPitch_ + motion.pitch, cameraLimits_.minPitch, cameraLimits_.maxPitch);
+  zoom_ = std::clamp(zoom_ * std::exp(-motion.zoom * 0.5F), 0.5F, 4.0F);
+  if (!motion.strafe && !motion.forward) return;
+  float x = centerX_, y = centerY_;
+#ifdef KR_REFERENCE_ACTOR
+  if (focused_) { x = spawn_[0]; y = spawn_[1]; }
+#endif
+  const float cs = std::cos(angle_), sn = std::sin(angle_);
+  overviewOffset_[0] = std::clamp(x + overviewOffset_[0] + (cs * motion.strafe - sn * motion.forward) / zoom_,
+                                  cameraLimits_.zone[0], cameraLimits_.zone[2]) - x;
+  overviewOffset_[1] = std::clamp(y + overviewOffset_[1] + (sn * motion.strafe + cs * motion.forward) / zoom_,
+                                  cameraLimits_.zone[1], cameraLimits_.zone[3]) - y;
 }
 
 bool TerrainView::pendingIntroSequence() const {

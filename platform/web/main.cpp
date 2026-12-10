@@ -67,30 +67,6 @@ void updateActorControls() {
   }, terrain.focused(), terrain.crouching(), terrain.actionPoints(), terrain.canChangeStance(), terrain.realTime(), terrain.missionCamera());
 }
 #endif
-std::optional<double> lastTerrainTouchX;
-double lastTerrainPinch = 0;
-
-EM_BOOL onTerrainTouch(int type, const EmscriptenTouchEvent* event, void*) {
-  const EmscriptenTouchPoint* contacts[2]{};
-  int count = 0;
-  for (int i = 0; i < event->numTouches && count < 2; ++i) {
-    if (event->touches[i].onTarget) contacts[count++] = &event->touches[i];
-  }
-  if (type == EMSCRIPTEN_EVENT_TOUCHEND || type == EMSCRIPTEN_EVENT_TOUCHCANCEL || count == 0) {
-    lastTerrainTouchX.reset();
-    lastTerrainPinch = 0;
-  } else if (count == 1) {
-    if (type == EMSCRIPTEN_EVENT_TOUCHMOVE && lastTerrainTouchX) terrain.rotate((contacts[0]->targetX - *lastTerrainTouchX) * 0.008F);
-    lastTerrainTouchX = contacts[0]->targetX;
-    lastTerrainPinch = 0;
-  } else {
-    const double gap = std::hypot(contacts[0]->targetX - contacts[1]->targetX, contacts[0]->targetY - contacts[1]->targetY);
-    if (type == EMSCRIPTEN_EVENT_TOUCHMOVE && gap > 0 && lastTerrainPinch > 0) terrain.zoom(std::log(gap / lastTerrainPinch));
-    lastTerrainTouchX.reset();
-    lastTerrainPinch = gap;
-  }
-  return EM_TRUE;
-}
 #endif
 kr::TacticalUnit unit{{3, 2}, 3};
 constexpr std::array kBlockedCells{kr::GridCell{3, 3}};
@@ -220,7 +196,12 @@ bool renderDue(double now) {
 }
 
 void renderFrame() {
-  if (!device || !surface || !renderDue(emscripten_get_now())) return;
+  if (!device || !surface) return;
+  const double now = emscripten_get_now();
+#ifdef KR_REFERENCE_TERRAIN
+  EM_ASM({ if (Module.krStepCamera) Module.krStepCamera($0); }, now);
+#endif
+  if (!renderDue(now)) return;
   const auto size = canvasCssSize();
   configureSurface(size);
 
@@ -372,40 +353,19 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
     return;
   }
   configureSurface(canvasCssSize());
-  emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, false,
-                                  [](int, const EmscriptenKeyboardEvent* key, void*) -> EM_BOOL {
-                                    if (std::string_view(key->key) == "ArrowLeft")
-                                      terrain.rotate(-0.15F);
-                                    else if (std::string_view(key->key) == "ArrowRight")
-                                      terrain.rotate(0.15F);
+  EM_ASM({
+    window.dispatchEvent(new Event('kr-camera-ready'));
+  });
 #ifdef KR_REFERENCE_ACTOR
-                                    else if (!activeCampaign && (std::string_view(key->code) == "KeyC" || std::string_view(key->code) == "KeyX")) {
-                                      terrain.setCrouched(std::string_view(key->code) == "KeyC");
-                                      updateActorControls();
-                                    }
+  emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, false,
+      [](int, const EmscriptenKeyboardEvent* key, void*) -> EM_BOOL {
+        const std::string_view code(key->code);
+        if (activeCampaign || (code != "KeyC" && code != "KeyX")) return EM_FALSE;
+        terrain.setCrouched(code == "KeyC");
+        updateActorControls();
+        return EM_TRUE;
+      });
 #endif
-                                    else
-                                      return EM_FALSE;
-                                    return EM_TRUE;
-                                  });
-  emscripten_set_wheel_callback("#canvas", nullptr, false,
-                                [](int, const EmscriptenWheelEvent* event, void*) -> EM_BOOL {
-                                  if (event->deltaY == 0) return EM_FALSE;
-                                  terrain.zoom(event->deltaY < 0 ? 0.1F : -0.1F);
-                                  return EM_TRUE;
-                                });
-  emscripten_set_mousemove_callback("#canvas", nullptr, false,
-                                    [](int, const EmscriptenMouseEvent* event, void*) -> EM_BOOL {
-                                      if (!(event->buttons & 3)) return EM_FALSE;
-                                      terrain.rotate(event->movementX * 0.008F, -event->movementY * 0.008F);
-                                      return EM_TRUE;
-                                    });
-  emscripten_set_contextmenu_callback("#canvas", nullptr, false,
-                                      [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL { return EM_TRUE; });
-  emscripten_set_touchstart_callback("#canvas", nullptr, false, onTerrainTouch);
-  emscripten_set_touchmove_callback("#canvas", nullptr, false, onTerrainTouch);
-  emscripten_set_touchend_callback("#canvas", nullptr, false, onTerrainTouch);
-  emscripten_set_touchcancel_callback("#canvas", nullptr, false, onTerrainTouch);
   setStatus("ready", "Mission height field · drag to rotate · pinch or scroll to zoom");
   if (activeCampaign) {
     setStatus("ready", terrain.pendingIntroSequence() ? "Campaign intro terrain · sequence pending" : "Campaign intro terrain");
@@ -464,6 +424,12 @@ void onAdapter(wgpu::RequestAdapterStatus status, wgpu::Adapter value, wgpu::Str
 }
 
 }  // namespace
+
+#ifdef KR_REFERENCE_TERRAIN
+extern "C" EMSCRIPTEN_KEEPALIVE void kr_move_camera(float side, float forward, float yaw, float pitch, float zoom, float dt) {
+  terrain.moveCamera({side, forward, yaw, pitch, zoom}, dt);
+}
+#endif
 
 #ifdef KR_REFERENCE_ACTOR
 extern "C" EMSCRIPTEN_KEEPALIVE int kr_start_portrait(float x, float y, float z, float yaw, float pitch, float distance,
