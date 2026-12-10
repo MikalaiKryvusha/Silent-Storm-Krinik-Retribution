@@ -1,12 +1,14 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 namespace kr {
 struct SavedWorldIndex;
+struct IntroScriptSession;
 struct SceneScriptObject {
     std::string name;
     std::uint32_t classId;
@@ -34,9 +36,14 @@ struct IntroUiCommand {
 struct IntroPrelude {
     int memberCount = 0;
     int playerUnitCount = 0;
+    bool startFrozen = false;
+    int sequenceRequest = 0;
+    bool sequenceSkipsFadeOut = false;
+    bool waitingForSequence = false;
     std::vector<IntroUiCommand> commands;
 };
 
-// Run the authored intro until the delayed cinematic startup boundary.
-bool runIntroPrelude(const SavedWorldIndex& world, int variant, int scriptId, IntroPrelude& result);
+// Start the authored intro and retain its Lua thread at the cinematic wait.
+std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int variant, int scriptId, IntroPrelude& result);
+bool introSequencePending(const IntroScriptSession& session);
 }

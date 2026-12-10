@@ -406,7 +406,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   emscripten_set_touchcancel_callback("#canvas", nullptr, false, onTerrainTouch);
   setStatus("ready", "Mission height field · drag to rotate · pinch or scroll to zoom");
   if (activeIntroVariant) {
-    setStatus("ready", "Campaign intro terrain · drag to rotate · pinch or scroll to zoom");
+    setStatus("ready", terrain.pendingIntroSequence() ? "Campaign intro terrain · sequence pending" : "Campaign intro terrain");
     EM_ASM({ document.getElementById('status').dataset.introVariant = String($0); }, activeIntroVariant);
   }
 #ifdef KR_REFERENCE_ACTOR

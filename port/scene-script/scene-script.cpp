@@ -3,6 +3,7 @@
 
 #include "lua-compat.h"
 #include "Script/lua.h"
+#include "Script/lstate.h"
 #include <cmath>
 #include <fstream>
 #include <iterator>
@@ -186,6 +187,26 @@ int introOutput(lua_State* lua) {
     return 0;
 }
 
+int freezeIntroStart(lua_State*) {
+    introLookups->result.startFrozen = true;
+    return 0;
+}
+
+int beginIntroSequence(lua_State* lua) {
+    auto& result = introLookups->result;
+    result.sequenceRequest = 1; // The first pending interface command in this startup phase.
+    result.sequenceSkipsFadeOut = lua_tonumber(lua, 1) != 0;
+    lua_pushnumber(lua, result.sequenceRequest);
+    return 1;
+}
+
+int introUiActionPresent(lua_State* lua) {
+    const auto request = introLookups->result.sequenceRequest;
+    if (request && lua_tonumber(lua, 1) == request) lua_pushnumber(lua, 1);
+    else lua_pushnil(lua);
+    return 1;
+}
+
 int introGroupSize(lua_State* lua, const char* name) {
     lua_getglobal(lua, name);
     auto* group = dynamic_cast<IntroHandle*>(lua_touserdata(lua, -1));
@@ -208,6 +229,20 @@ bool readIntroScript(const std::string& path, std::string& source, std::string& 
     return true;
 }
 }
+
+struct IntroScriptSession {
+    explicit IntroScriptSession(SavedWorldIndex index) : world(std::move(index)), bindings{world, {}, {}, {}, {}} {}
+
+    ~IntroScriptSession() {
+        const std::lock_guard<std::mutex> lock(entryMutex);
+        IntroLookupScope scope(bindings);
+        vm.reset();
+    }
+
+    SavedWorldIndex world;
+    IntroLookups bindings;
+    std::unique_ptr<lua_State, decltype(&lua_close)> vm{nullptr, lua_close};
+};
 
 bool runEntranceStartup(const std::string& code, EntranceScriptState& state, std::string& error)
 {
@@ -299,20 +334,24 @@ bool parseCampaignIntro(int scriptId, std::string& error) {
     return true;
 }
 
-bool runIntroPrelude(const SavedWorldIndex& world, int variant, int scriptId, IntroPrelude& result) {
-    // [TESTED: 2026-12-10 · executed source prefix in both intro worlds · testcases/reports/2026-12-10_browser_main_menu.md]
+std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int variant, int scriptId, IntroPrelude& result) {
+    // [TESTED: 2026-12-10 · the authored Lua intro waits for its first interface command in both browser worlds · testcases/reports/2026-12-10_browser_main_menu.md]
+    auto session = std::make_shared<IntroScriptSession>(std::move(world));
     const std::lock_guard<std::mutex> lock(entryMutex);
-    if (variant != 6102 && variant != 6213) return false;
+    if (variant != 6102 && variant != 6213) return {};
     const auto path = "/campaign-intro/" + std::to_string(scriptId) + ".lua";
     std::string source, error;
-    if (!readIntroScript(path, source, error)) return false;
-    const auto boundary = source.find("\nDelayGameStart()");
-    if (boundary == std::string::npos) return false;
+    if (!readIntroScript(path, source, error)) return {};
+    if (source.find("\nDelayGameStart()") == std::string::npos) return {};
+    std::string common;
+    if (!readIntroScript("/campaign-intro/start-common.lua", common, error)) return {};
+    common += source;
 
-    IntroLookups bindings{world, {}, {}, {}, {}};
+    auto& bindings = session->bindings;
     IntroLookupScope scope(bindings);
-    std::unique_ptr<lua_State, decltype(&lua_close)> vm(lua_open(0), lua_close);
-    if (!vm || lua_newtag(vm.get()) != tagLuaCPtr) return false;
+    auto& vm = session->vm;
+    vm.reset(lua_open(0));
+    if (!vm || lua_newtag(vm.get()) != tagLuaCPtr) return {};
     lua_register(vm.get(), "GetUnit", getIntroUnit);
     lua_register(vm.get(), "GetGroup", getIntroGroup);
     lua_register(vm.get(), "GroupGetSize", getIntroGroupSize);
@@ -320,15 +359,27 @@ bool runIntroPrelude(const SavedWorldIndex& world, int variant, int scriptId, In
     lua_register(vm.get(), "Floor", introFloor);
     lua_register(vm.get(), "SetLeaveZoneMode", introLeaveZone);
     lua_register(vm.get(), "out", introOutput);
+    lua_register(vm.get(), "DelayGameStartEx", freezeIntroStart);
+    lua_register(vm.get(), "c_BeginSequence", beginIntroSequence);
+    lua_register(vm.get(), "IsUIActionIDPresent", introUiActionPresent);
+    lua_register(vm.get(), "Sleep", LuaCFuncSleep);
     NScript::luaLastError.szError.clear();
-    if (lua_dobuffer(vm.get(), source.data(), boundary + 1, path.c_str()) != 0) return false;
+    if (lua_dobuffer(vm.get(), common.data(), common.size(), path.c_str()) != 0) return {};
     lua_executeThreads(vm.get());
-    if (!NScript::luaLastError.szError.empty()) return false;
+    if (!NScript::luaLastError.szError.empty()) return {};
+    bindings.result.waitingForSequence = std::any_of(vm->threads.begin(), vm->threads.end(), [](const auto& thread) {
+        return thread && thread->thisThreadIsSleeping > 0;
+    });
     bindings.result.memberCount = introGroupSize(vm.get(), variant == 6102 ? "enemy" : "gangmembers");
     if (variant == 6213) {
         bindings.result.playerUnitCount = introGroupSize(vm.get(), "robbers");
     }
-    result = std::move(bindings.result);
-    return true;
+    result = bindings.result;
+    return session;
+}
+
+bool introSequencePending(const IntroScriptSession& session) {
+    const auto& state = session.bindings.result;
+    return state.startFrozen && state.sequenceRequest != 0 && state.waitingForSequence;
 }
 }

@@ -681,7 +681,9 @@ async function checkIntroTerrains(browser) {
       await heroes.locator('[data-command="n1male"]').click();
       await heroes.getByRole('button', { name: 'NEXT' }).click();
       await page.getByRole('main', { name: 'Character appearance' }).getByRole('button', { name: 'NEXT' }).click();
-      await page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`).waitFor();
+      const state = page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`);
+      await state.waitFor();
+      assert.match(await state.textContent(), /sequence pending/);
       assert.deepEqual(lookups, [
         `[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`,
         `[KR] Intro Lua ${variant}: authored prelude resolved 3 group members`,
@@ -689,6 +691,7 @@ async function checkIntroTerrains(browser) {
         `[KR] Intro Lua ${variant}: queued Floor(3)`,
         variant === 6102 ? '[KR] Intro Lua 6102: applied floor 1 within 0..1' : '[KR] Intro Lua 6213: applied floor 3 within -1..3',
         `[KR] Intro Lua ${variant}: queued SetLeaveZoneMode(0, -1)`,
+        `[KR] Intro Lua ${variant}: startup frozen, sequence request 1 pending, skip fade-out 1`,
       ]);
       await page.waitForFunction(() => window.introSceneryInstances > 0);
       assert.equal(await page.evaluate(() => window.introSceneryInstances), expectedScenery);

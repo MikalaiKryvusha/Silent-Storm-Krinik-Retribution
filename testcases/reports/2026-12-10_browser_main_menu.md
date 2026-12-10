@@ -34,6 +34,8 @@ Windows 11 and headed Chromium. The menu uses the commands from pinned `Main/iMa
 | 2026-12-10 19:47 | `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` with `KR_BROWSER_HEADED=1` | Axis `PlayerGetUnits(2)` returned the four units recorded by the native world. |
 | 2026-12-10 19:51 | `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` with `KR_BROWSER_HEADED=1` | Lua ran the original opening statements until `DelayGameStart` for both intros. Each queued its floor and leave-zone commands. |
 | 2026-12-10 19:54–19:55 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav`, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` | Saved floor masks were packaged. Chromium applied the original ranges and retained the expected scenery counts. |
+| 2026-12-10 19:59–20:01 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` then `node tests/browser_mvp.mjs --intro` with `KR_BROWSER_HEADED=1` | The helpers from Common.l entered the original Lua sleep state while sequence command 1 was pending. |
+| 2026-12-10 20:04 | `cmake --build build/web-terrain` with the project Emscripten environment, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` | Both full source chunks waited in the retained Lua VM while their terrain rendered. |
 
 ## 4. Checks
 
@@ -56,6 +58,7 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 | Axis scenario player | pass | `GroupGetSize(PlayerGetUnits(2))` returned 4 through the same browser path. |
 | Authored intro prelude | pass | Both source chunks ran up to the delayed-start boundary and queued `Floor(3)` and `SetLeaveZoneMode(0, -1)`. |
 | Queued floor request | pass | WebGPU used floor 1 of 0–1 for 6102 and floor 3 of −1–3 for 6213. Submitted scenery counts stayed at 72 and 29. |
+| Delayed cinematic start | pass | Both full intro chunks are retained in a live Lua VM. The script thread sleeps at the first pending sequence command, with the original skip-fade-out flag set. |
 | Campaign simulation and main-menu world | skipped | The campaign world and scripts have not yet started executing. |
 
 ## 5. Found
@@ -79,6 +82,7 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 - `build/campaign-intro-player-units.log`.
 - `build/campaign-intro-prelude.log`.
 - `build/campaign-intro-floors-web-build.log`.
+- `build/campaign-intro-sequence-web-build.log` and `build/campaign-live-sequence.log`.
 - Saved intro-world references in `build/native-intro-6102-f08951755fe9408bb28d8942142a6636/intro-world.sav` and `build/native-intro-6213-39817a19479d42408c92a69c9e767987/intro-world.sav`.
 
 ## 7. Verdict

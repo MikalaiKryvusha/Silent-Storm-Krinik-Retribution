@@ -23,6 +23,7 @@ class TerrainView {
   void draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, unsigned width, unsigned height);
   void rotate(float radians);
   void zoom(float delta);
+  bool pendingIntroSequence() const;
 #ifdef KR_REFERENCE_ACTOR
   void focusActor() {
     focused_ = !focused_;
@@ -58,6 +59,7 @@ class TerrainView {
 #endif
 #ifdef KR_ENTRANCE_SCRIPT
   EntranceScriptState scriptState_;
+  std::shared_ptr<IntroScriptSession> introScript_;
 #endif
 #ifdef KR_REFERENCE_ACTOR
   ActorView actor_;

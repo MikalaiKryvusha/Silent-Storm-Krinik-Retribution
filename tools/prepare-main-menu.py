@@ -95,6 +95,24 @@ def hero_presets(database, raster, controls, labels, output):
     return views, "\n".join(records) + "\n"
 
 
+def stage_intro_common(complete, output):
+    source = (complete / "Scripts" / "Common.l").read_text(encoding="latin-1")
+    constants = (complete / "Scripts" / "Constants.l").read_text(encoding="latin-1")
+    lines = []
+    for text, pattern in (
+        (constants, r"^true\s*=\s*1[^\n]*$"),
+        (constants, r"^false\s*=\s*nil[^\n]*$"),
+        (source, r"^N_WAIT_TIME_TO_SLEEP\s*=\s*\d+[^\n]*$"),
+        *((source, rf"^function {name}\([^\n]*\n[\s\S]*?^end\b") for name in
+          ("WaitForUI", "BeginSequence", "DelayGameStart")),
+    ):
+        found = re.findall(pattern, text, re.MULTILINE)
+        if len(found) != 1:
+            raise ValueError(f"expected one native Lua function or constant for {pattern}")
+        lines.append(found[0])
+    (output / "intro" / "start-common.lua").write_bytes(("\n".join(lines) + "\n").encode("latin-1"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("complete", type=Path)
@@ -118,6 +136,7 @@ def main():
     side_rows = menu_rows(args.side_source, controls, labels, SIDE_CONTAINER, (MENU_BUTTON, SCRIPT_BUTTON))
     hero_rows = menu_rows(args.hero_source, controls, labels, HERO_CONTAINER, (MENU_BUTTON,), ("line",), (3,))
     preset_views, preset_records = hero_presets(database, raster, controls, labels, args.output)
+    stage_intro_common(args.complete, args.output)
     face_buttons = [
         {"command": command, "caption": re.sub(r"<[^>]+>", "", labels[int(caption, 0)]),
          "rect": rect(controls[FACE_CONTAINER, command])}

@@ -107,13 +107,16 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
                 introVariant, groupId, group->second.size(), names.size());
 #ifdef KR_ENTRANCE_SCRIPT
     IntroPrelude prelude;
-    if (!runIntroPrelude(world, introVariant, introScript, prelude) || prelude.memberCount < 0 ||
-        static_cast<std::size_t>(prelude.memberCount) != group->second.size()) return false;
+    const auto memberCount = group->second.size();
+    const auto player = world.playerUnits.find(2);
+    if (!allied && player == world.playerUnits.end()) return false;
+    const auto playerCount = allied ? 0 : player->second.size();
+    introScript_ = startIntroScript(std::move(world), introVariant, introScript, prelude);
+    if (!pendingIntroSequence() || prelude.memberCount < 0 ||
+        static_cast<std::size_t>(prelude.memberCount) != memberCount) return false;
     std::printf("[KR] Intro Lua %d: authored prelude resolved %d group members\n", introVariant, prelude.memberCount);
     if (!allied) {
-      const auto player = world.playerUnits.find(2);
-      if (player == world.playerUnits.end() || prelude.playerUnitCount < 0 ||
-          static_cast<std::size_t>(prelude.playerUnitCount) != player->second.size()) return false;
+      if (prelude.playerUnitCount < 0 || static_cast<std::size_t>(prelude.playerUnitCount) != playerCount) return false;
       std::printf("[KR] Intro Lua %d: PlayerGetUnits(2) resolved %d units\n", introVariant, prelude.playerUnitCount);
     }
     for (const auto& command : prelude.commands) {
@@ -132,6 +135,8 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
         std::printf("[KR] Intro Lua %d: queued SetLeaveZoneMode(%d, %d)\n", introVariant, command.value, command.reason);
       }
     }
+    std::printf("[KR] Intro Lua %d: startup frozen, sequence request %d pending, skip fade-out %d\n",
+                introVariant, prelude.sequenceRequest, prelude.sequenceSkipsFadeOut);
 #endif
   }
   const int width = saved.width, height = saved.height;
@@ -382,5 +387,13 @@ void TerrainView::zoom(float delta) {
     savedCamera_.rod = std::clamp(savedCamera_.rod * std::exp(-delta), 2.0F, 90.0F);
   else
     zoom_ = std::clamp(zoom_ * std::exp(delta), 0.5F, 4.0F);
+}
+
+bool TerrainView::pendingIntroSequence() const {
+#ifdef KR_ENTRANCE_SCRIPT
+  return introScript_ && introSequencePending(*introScript_);
+#else
+  return false;
+#endif
 }
 }  // namespace kr::web
