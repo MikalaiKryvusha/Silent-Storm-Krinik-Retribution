@@ -651,6 +651,9 @@ async function checkIntroTerrains(browser) {
         }
       });
       await page.addInitScript(() => {
+        window.addEventListener('kr-engine-sequence-ready', ({ detail: request }) => {
+          window.foreignIntroEvent = Module._kr_post_intro_interface_event(request + 1);
+        }, { once: true });
         const sceneryPasses = new WeakSet();
         let instances = 0;
         const renderPass = GPURenderPassEncoder.prototype;
@@ -694,6 +697,9 @@ async function checkIntroTerrains(browser) {
       assert.ok(top[0] === 0 && Math.abs(top[1] - 25) < cssTolerance && top[2] === 800);
       assert.ok(Math.abs(bottom[0] - 465.625) < cssTolerance &&
         Math.abs(bottom[1] - 134.375) < cssTolerance && bottom[2] === 800);
+      await page.locator('#status[data-intro-interface-event="1"]').waitFor();
+      assert.deepEqual(await page.evaluate(() => [window.foreignIntroEvent, Module._kr_post_intro_interface_event(1)]), [0, 0]);
+      assert.match(await state.textContent(), /sequence pending/);
       assert.deepEqual(lookups, [
         `[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`,
         `[KR] Intro Lua ${variant}: authored prelude resolved 3 group members`,

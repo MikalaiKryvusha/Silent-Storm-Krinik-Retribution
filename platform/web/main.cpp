@@ -409,7 +409,8 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
     setStatus("ready", terrain.pendingIntroSequence() ? "Campaign intro terrain · sequence pending" : "Campaign intro terrain");
     EM_ASM({ document.getElementById('status').dataset.introVariant = String($0); }, activeIntroVariant);
     if (terrain.pendingIntroSequence()) {
-      EM_ASM({ window.dispatchEvent(new Event('kr-engine-sequence-ready')); });
+      EM_ASM({ window.dispatchEvent(new CustomEvent('kr-engine-sequence-ready', { detail: $0 })); },
+             terrain.introSequenceRequest());
     }
   }
 #ifdef KR_REFERENCE_ACTOR
@@ -472,6 +473,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE int kr_start_portrait(float x, float y, float z,
 #endif
 
 #ifdef KR_ENGINE_STARTUP_CONFIG
+#ifdef KR_REFERENCE_TERRAIN
+extern "C" EMSCRIPTEN_KEEPALIVE int kr_post_intro_interface_event(int request) {
+  if (!terrain.queueIntroInterfaceEvent(request)) return 0;
+  EM_ASM({ document.getElementById('status').dataset.introInterfaceEvent = String($0); }, request);
+  return 1;
+}
+#endif
+
 extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command) {
 #ifdef KR_REFERENCE_TERRAIN
   if (activeIntroVariant) return;

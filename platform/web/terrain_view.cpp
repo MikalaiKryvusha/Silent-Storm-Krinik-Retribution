@@ -390,9 +390,22 @@ void TerrainView::zoom(float delta) {
 }
 
 bool TerrainView::pendingIntroSequence() const {
+  return introSequenceRequest() != 0;
+}
+
+int TerrainView::introSequenceRequest() const {
 #ifdef KR_ENTRANCE_SCRIPT
-  return introScript_ && introSequencePending(*introScript_);
+  return introScript_ ? kr::introSequenceRequest(*introScript_) : 0;
 #else
+  return 0;
+#endif
+}
+
+bool TerrainView::queueIntroInterfaceEvent(int request) {
+#ifdef KR_ENTRANCE_SCRIPT
+  return introScript_ && kr::queueIntroInterfaceEvent(*introScript_, request);
+#else
+  (void)request;
   return false;
 #endif
 }

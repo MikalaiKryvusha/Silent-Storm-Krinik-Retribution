@@ -112,7 +112,7 @@ async function showMainMenu() {
       menu.remove();
       document.body.classList.remove('engine-main-menu-visible');
     }, { once: true });
-    window.addEventListener('kr-engine-sequence-ready', () => {
+    window.addEventListener('kr-engine-sequence-ready', ({ detail: request }) => {
       const frame = document.createElement('div');
       frame.id = 'engine-sequence-frame';
       frame.setAttribute('aria-hidden', 'true');
@@ -122,6 +122,7 @@ async function showMainMenu() {
         frame.append(bar);
       }
       document.body.append(frame);
+      requestAnimationFrame(() => requestAnimationFrame(() => Module._kr_post_intro_interface_event(request)));
     }, { once: true });
     document.body.append(menu);
     document.body.classList.add('engine-main-menu-visible');

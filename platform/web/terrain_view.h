@@ -24,6 +24,8 @@ class TerrainView {
   void rotate(float radians);
   void zoom(float delta);
   bool pendingIntroSequence() const;
+  int introSequenceRequest() const;
+  bool queueIntroInterfaceEvent(int request);
 #ifdef KR_REFERENCE_ACTOR
   void focusActor() {
     focused_ = !focused_;

@@ -46,4 +46,6 @@ struct IntroPrelude {
 // Start the authored intro and retain its Lua thread at the cinematic wait.
 std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int variant, int scriptId, IntroPrelude& result);
 bool introSequencePending(const IntroScriptSession& session);
+int introSequenceRequest(const IntroScriptSession& session);
+bool queueIntroInterfaceEvent(IntroScriptSession& session, int request);
 }

@@ -242,6 +242,7 @@ struct IntroScriptSession {
     SavedWorldIndex world;
     IntroLookups bindings;
     std::unique_ptr<lua_State, decltype(&lua_close)> vm{nullptr, lua_close};
+    int queuedInterfaceEvent = 0;
 };
 
 bool runEntranceStartup(const std::string& code, EntranceScriptState& state, std::string& error)
@@ -381,5 +382,16 @@ std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int 
 bool introSequencePending(const IntroScriptSession& session) {
     const auto& state = session.bindings.result;
     return state.startFrozen && state.sequenceRequest != 0 && state.waitingForSequence;
+}
+
+int introSequenceRequest(const IntroScriptSession& session) {
+    return introSequencePending(session) ? session.bindings.result.sequenceRequest : 0;
+}
+
+bool queueIntroInterfaceEvent(IntroScriptSession& session, int request) {
+    // [TESTED: 2026-12-10 · matching, unrelated and duplicate events in both browser intros · testcases/reports/2026-12-10_browser_main_menu.md]
+    if (request <= 0 || request != introSequenceRequest(session) || session.queuedInterfaceEvent) return false;
+    session.queuedInterfaceEvent = request;
+    return true;
 }
 }

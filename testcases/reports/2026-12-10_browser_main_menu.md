@@ -37,6 +37,7 @@ Windows 11 and headed Chromium. The menu uses the commands from pinned `Main/iMa
 | 2026-12-10 19:59–20:01 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` then `node tests/browser_mvp.mjs --intro` with `KR_BROWSER_HEADED=1` | The helpers from Common.l entered the original Lua sleep state while sequence command 1 was pending. |
 | 2026-12-10 20:04 | `cmake --build build/web-terrain` with the project Emscripten environment, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` | Both full source chunks waited in the retained Lua VM while their terrain rendered. |
 | 2026-12-10 20:06–20:08 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav`, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` | Chromium rendered the two rectangles from container 344 for both intro frames. Entrance remains accessible on its existing scene route. |
+| 2026-12-10 20:13 | `cmake --build build/web-terrain` with the Emscripten environment, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` with `KR_BROWSER_HEADED=1` | The visible letterbox queued matching event 1. Both intros rejected a prior unrelated event and a subsequent duplicate. |
 
 ## 4. Checks
 
@@ -60,13 +61,15 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 | Authored intro prelude | pass | Both source chunks ran up to the delayed-start boundary and queued `Floor(3)` and `SetLeaveZoneMode(0, -1)`. |
 | Queued floor request | pass | WebGPU used floor 1 of 0–1 for 6102 and floor 3 of −1–3 for 6213. Submitted scenery counts stayed at 72 and 29. |
 | Delayed cinematic start | pass | Both full intro chunks are retained in a live Lua VM. The script thread sleeps at the first pending sequence command, with the original skip-fade-out flag set. |
-| Sequence letterbox | pass | The two rectangles from container 344 measured approximately 25 px and 134.375 px high in an 800×600 viewport. The pending command remains available for acknowledgement. |
+| Sequence letterbox | pass | The two rectangles from container 344 measured approximately 25 px and 134.375 px high in an 800×600 viewport. |
+| UI event after letterbox | pass | Each intro queued event 1 once and rejected an unrelated or repeated event. The Lua thread stays asleep pending world dispatch. |
 | Campaign simulation and main-menu world | skipped | The campaign world and scripts have not yet started executing. |
 
 ## 5. Found
 
 - The emitted Emscripten menu callback bound sixteen positional arguments. Moving the Lua result to its own event removed a reference to an unbound seventeenth argument.
 - The script status originally covered the Next hit area. Its bounding area is now between the navigation controls and it lets pointer input pass.
+- The two `console map` reference worlds have global map ID 0 and a null current zone. Their existing scenario tracker reference does not supply the campaign zone needed by `ScenarioAddGoal`.
 
 ## 6. Traces
 
@@ -86,6 +89,7 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 - `build/campaign-intro-floors-web-build.log`.
 - `build/campaign-intro-sequence-web-build.log` and `build/campaign-live-sequence.log`.
 - `build/campaign-intro-letterbox.log`.
+- `build/campaign-sequence-ack.log`.
 - Saved intro-world references in `build/native-intro-6102-f08951755fe9408bb28d8942142a6636/intro-world.sav` and `build/native-intro-6213-39817a19479d42408c92a69c9e767987/intro-world.sav`.
 
 ## 7. Verdict
