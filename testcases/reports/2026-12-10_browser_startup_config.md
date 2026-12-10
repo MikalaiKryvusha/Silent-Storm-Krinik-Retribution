@@ -20,6 +20,9 @@ Windows 11 and headed Chromium. The Entrance build used the local Complete data 
 | 2026-12-10 18:40 | `npm run build:web` | The default build completed. |
 | 2026-12-10 18:42 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` | The end-to-end build completed from the local data and pinned source. |
 | 2026-12-10 18:43 | `$env:KR_BROWSER_HEADED='1'` then `node tests/browser_mvp.mjs --entrance` and `npm run test:browser` | Startup passed with and without the config as expected. The default browser checks passed at DPR 1, 1.25 and 2. |
+| 2026-12-10 18:48 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` | Bringing in the complete command module exposed a staging match shared by the read and write error handlers. The rule was restricted to the read handler. |
+| 2026-12-10 18:51 | `cmake --build build/web-terrain` with the project Emscripten environment | The complete command registry linked in the Entrance build. |
+| 2026-12-10 18:52 | `$env:KR_BROWSER_HEADED='1'` then `node tests/browser_mvp.mjs --entrance` | The original registry accepted the direct command and the nested `exec`. Missing config still blocked startup. |
 
 ## 4. Checks
 
@@ -30,6 +33,7 @@ Functional run: Opened the built game page at its normal URL in Chromium. Read t
 | Case | Status | Observation |
 |---|---|---|
 | Standard engine startup config | pass | The loader dispatched `mainmenu` before scene startup. |
+| Included engine startup config | pass | The original registry dispatched `exec`, which read `/nested-start.cfg` and invoked the registered `mainmenu` handler. |
 | Missing startup config | pass | The page stopped with `Engine startup did not request the main menu`. No startup request marker was set. |
 | Scene continues after startup config | pass | Chromium observed 224 scenery instances in 11 batches and a visible terrain mesh. |
 | Main menu and campaign creation | skipped | The browser host receives the startup request. The menu handler remains to be connected. |
@@ -41,8 +45,10 @@ Functional run: Opened the built game page at its normal URL in Chromium. Read t
 ## 6. Traces
 
 - `build/port-startup-probe/run-NpqKVA/sources.json`
+- `build/port-startup-probe/run-ENrfzg/sources.json`
 - `build/startup-config-build.log`
 - `build/startup-config-full-build.log`
+- `build/startup-command-incremental.log`
 - Browser check in `tests/browser_mvp.mjs`.
 
 ## 7. Verdict

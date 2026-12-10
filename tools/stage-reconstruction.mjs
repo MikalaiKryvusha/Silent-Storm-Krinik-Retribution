@@ -25,8 +25,9 @@ const luaSources = [
 ].sort();
 const sourceSuites = {
   fileio: fileioSources,
-  startup: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Misc/Basic2.h',
-    'Misc/StrProc.cpp', 'Misc/StrProc.h', 'MiscDll/Commands.cpp'],
+  startup: ['FileIO/BasicChunk1.h', 'FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h',
+    'Misc/Basic2.cpp', 'Misc/Basic2.h', 'Misc/BasicFactory.h', 'Misc/StdAfx.h',
+    'Misc/StrProc.cpp', 'Misc/StrProc.h', 'MiscDll/Commands.cpp', 'MiscDll/Commands.h'],
   lua: luaSources,
   ngfx: ['Main/GfxUtils.cpp', 'Main/GfxUtils.h'],
   terrain: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Main/GPixelFormat.h',
@@ -73,20 +74,34 @@ function transform(name, original) {
 
   switch (name) {
     case 'MiscDll/Commands.cpp': {
-      const loader = retain('NGlobal::LoadConfig', /^void LoadConfig\( const string &szFileName \)\n\{[\s\S]*?^\}\n/gm);
-      text = `#include "compat.h"\n#include "startup-config.h"\n#include "FileIO/Streams.h"\n#include "Misc/StrProc.h"\nnamespace NGlobal {\n${loader}}\n`;
+      retain('NGlobal::LoadConfig', /^void LoadConfig\( const string &szFileName \)\n\{[\s\S]*?^\}\n/gm);
+      retain('NGlobal::ProcessCommand', /^void ProcessCommand\( const wstring &wsCommandStr \)\n\{[\s\S]*?^\}\n/gm);
+      apply('portable-console-preamble', [
+        [/#include "StdAfx\.h"\n/g, '#include "console-compat.h"\n'],
+        [/#include "LogStream\.h"\n/g, ''],
+        [/\.\.\\Misc\\StrProc\.h/g, '../Misc/StrProc.h'],
+        [/\.\.\\FileIO\\BasicChunk1\.h/g, '../FileIO/BasicChunk1.h'],
+        [/_wtof\( szVal\.c_str\(\) \)/g, 'std::wcstof( szVal.c_str(), nullptr )'],
+      ]);
       apply('portable-config-log-and-read-failure', [
         [/csSystem << "Executing " << szFileName << endl;/g,
           'std::printf("Executing %s\\n", szFileName.c_str());'],
-        [/csSystem << "Can't open " << szFileName << endl;/g,
-          'std::fprintf(stderr, "Can\'t open %s\\n", szFileName.c_str());\n\t\treturn;'],
+        [/(catch\(\.\.\.\)\n\t\{\n\t\t)csSystem << "Can't open " << szFileName << endl;/g,
+          '$1std::fprintf(stderr, "Can\'t open %s\\n", szFileName.c_str());\n\t\treturn;'],
       ]);
       break;
     }
     case 'Misc/StrProc.cpp': {
+      const init = retain('NStr::InitStringProcessor', /^void NStr::InitStringProcessor\(\)\n\{[\s\S]*?^\}\n/gm);
+      const open = retain('NStr::IsOpenBracket', /^bool NStr::IsOpenBracket\( const char cSymbol \)\n\{[\s\S]*?^\}\n/gm);
+      const close = retain('NStr::GetCloseBracket', /^const char NStr::GetCloseBracket\( const char cOpenBracket \)\n\{[\s\S]*?^\}\n/gm);
       const split = retain('NStr::SplitString', /^void NStr::SplitString\( const std::string &szString, std::vector<std::string> &szVector, const char cSeparator \)\n\{[\s\S]*?^\}\n/gm);
       const trim = retain('NStr::TrimRight', /^void NStr::TrimRight\( std::string &szString, const char \*pszTrim \)\n\{[\s\S]*?^\}\n/gm);
-      text = `#include "compat.h"\n#include "StrProc.h"\n${split}${trim}`;
+      const format = retain('NStr::Format', /^const char\* __cdecl NStr::Format\( const char \*pszFormat, \.\.\. \)\n\{[\s\S]*?^\}\n/gm);
+      text = `#include "console-compat.h"\n#include "StrProc.h"\n` +
+        `namespace NStr {\nstatic std::unordered_map<char, char> brackets;\nvoid InitStringProcessor();\n}\n` +
+        `${init}\nnamespace {\nstruct InitBrackets { InitBrackets() { NStr::InitStringProcessor(); } };\n` +
+        `const InitBrackets initBrackets;\n}\n${open}${close}${split}${trim}${format}`;
       break;
     }
     case 'FileIO/StdAfx.h':

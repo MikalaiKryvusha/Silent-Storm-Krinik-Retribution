@@ -3,6 +3,7 @@
 add_library(kr_startup_config STATIC
   startup-config.cpp
   "${KR_STARTUP_SOURCE}/FileIO/Streams.cpp"
+  "${KR_STARTUP_SOURCE}/Misc/Basic2.cpp"
   "${KR_STARTUP_SOURCE}/Misc/StrProc.cpp"
   "${KR_STARTUP_SOURCE}/MiscDll/Commands.cpp")
 set_target_properties(kr_startup_config PROPERTIES CXX_STANDARD 14)

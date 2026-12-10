@@ -51,7 +51,10 @@ try {
   });
   await checkGraphicsUnavailable(browser, 'missing-api', 'WebGPU API is unavailable');
   await checkGraphicsUnavailable(browser, 'missing-adapter', 'No WebGPU adapter is available');
-  if (terrainView) await checkStartupConfigFailure(browser);
+  if (terrainView) {
+    await checkStartupConfigFailure(browser);
+    await checkStartupConfigExec(browser);
+  }
   if (material) {
     await checkMaterial(browser);
   } else if (cadence) {
@@ -552,28 +555,60 @@ async function checkGraphicsUnavailable(browser, scenario, expected) {
   }
 }
 
+async function changeStartupConfig(page, replacement) {
+  await page.addInitScript((files) => {
+    let module;
+    Object.defineProperty(window, 'Module', {
+      configurable: true,
+      get: () => module,
+      set(value) {
+        if (value?.canvas && value !== module) {
+          value.onRuntimeInitialized = () => {
+            if (!files) {
+              window.FS.unlink('/start.cfg');
+              return;
+            }
+            for (const [path, content] of Object.entries(files)) window.FS.writeFile(path, content);
+          };
+        }
+        module = value;
+      },
+    });
+  }, replacement);
+}
+
 async function checkStartupConfigFailure(browser) {
   const page = await browser.newPage();
   try {
-    await page.addInitScript(() => {
-      let module;
-      Object.defineProperty(window, 'Module', {
-        configurable: true,
-        get: () => module,
-        set(value) {
-          if (value?.canvas && value !== module) {
-            value.onRuntimeInitialized = () => window.FS.unlink('/start.cfg');
-          }
-          module = value;
-        },
-      });
-    });
+    await changeStartupConfig(page, null);
     await page.goto(`http://127.0.0.1:${port}/`);
     const status = page.locator('#status[data-state=error]');
     await status.waitFor();
     assert.equal(await status.textContent(), 'Engine startup did not request the main menu');
     assert.equal(await status.getAttribute('data-engine-startup'), null);
     console.log('Engine startup: a missing start.cfg stopped the normal entry.');
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkStartupConfigExec(browser) {
+  const page = await browser.newPage();
+  try {
+    await changeStartupConfig(page, {
+      '/start.cfg': 'exec /nested-start.cfg\n',
+      '/nested-start.cfg': '// Native command registry\nsetvar startup_probe = 52\nmainmenu\n',
+    });
+    const scripts = [];
+    page.on('console', message => {
+      if (message.text().startsWith('Executing /')) scripts.push(message.text());
+    });
+    await page.goto(`http://127.0.0.1:${port}/`);
+    const status = page.locator('#status[data-state=ready]');
+    await status.waitFor();
+    assert.equal(await status.getAttribute('data-engine-startup'), 'mainmenu');
+    assert.deepEqual(scripts, ['Executing /start.cfg', 'Executing /nested-start.cfg']);
+    console.log('Engine startup: the original exec handler dispatched the included mainmenu command.');
   } finally {
     await page.close();
   }

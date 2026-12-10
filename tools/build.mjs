@@ -70,7 +70,7 @@ if (command === 'check') {
     if (!existsSync(config)) throw new Error(`Missing engine startup config: ${config}`);
     const { staged } = stageReconstruction('startup', [
       'port/startup-config/CMakeLists.txt', 'port/startup-config/startup-config.cpp',
-      'port/startup-config/startup-config.h', 'port/fileio-probe/compat.h',
+      'port/startup-config/startup-config.h', 'port/startup-config/console-compat.h', 'port/fileio-probe/compat.h',
     ]);
     options.push(`-DKR_STARTUP_SOURCE:PATH=${staged}`, `-DKR_STARTUP_CONFIG:FILEPATH=${config}`);
   }
