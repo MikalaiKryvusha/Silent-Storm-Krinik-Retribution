@@ -1,9 +1,24 @@
 // Mount the lower interface from the local game template once the actor is available.
 const panel = document.getElementById('native-combat-panel');
+const header = document.getElementById('native-mission-top');
 const diagnosticHud = document.getElementById('scene-controls');
 const diagnosticState = document.getElementById('actor-state');
 const stanceCommand = document.getElementById('change-stance');
 const cameraTools = document.getElementById('native-hud-tools');
+
+function positionIn(region, [, , regionWidth, regionHeight]) {
+  region.style.aspectRatio = `${regionWidth} / ${regionHeight}`;
+  return function place(element, [x, y, width, height]) {
+    Object.assign(element.style, {
+      left: `${x / regionWidth * 100}%`,
+      top: `${y / regionHeight * 100}%`,
+      width: `${width / regionWidth * 100}%`,
+      height: `${height / regionHeight * 100}%`,
+    });
+    region.append(element);
+    return element;
+  };
+}
 
 async function mountNativeHud() {
   const source = new URL('native-ui/layout.json', document.baseURI);
@@ -19,20 +34,8 @@ async function mountNativeHud() {
       return [id, image];
     }),
   ));
-  const [, , panelWidth, panelHeight] = layout.panel;
-  panel.style.aspectRatio = `${panelWidth} / ${panelHeight}`;
-  panel.style.setProperty('--native-screen-ratio', layout.screen[0] / layout.screen[1]);
-
-  function place(element, [x, y, width, height]) {
-    Object.assign(element.style, {
-      left: `${x / panelWidth * 100}%`,
-      top: `${y / panelHeight * 100}%`,
-      width: `${width / panelWidth * 100}%`,
-      height: `${height / panelHeight * 100}%`,
-    });
-    panel.append(element);
-    return element;
-  }
+  const place = positionIn(panel, layout.panel);
+  const placeTop = positionIn(header, layout.header.rect);
 
   function showSprite(element, id, rect) {
     const texture = layout.textures[id];
@@ -42,16 +45,40 @@ async function mountNativeHud() {
     element.dataset.texture = String(texture.file);
   }
 
+  function passiveButton(placeButton, spec, text) {
+    const button = placeButton(document.createElement('button'), spec.rect);
+    button.className = 'native-hud-passive';
+    button.disabled = true;
+    showSprite(button, spec.texture, spec.rect);
+    const caption = document.createElement('span');
+    caption.textContent = text;
+    button.append(caption);
+    return caption;
+  }
+
+  const strip = placeTop(document.createElement('div'), layout.header.frame.rect);
+  strip.className = 'native-hud-frame';
+  showSprite(strip, layout.header.frame.texture, layout.header.frame.rect);
+  const navLabels = ['Меню', 'Выход', 'Задания', 'Журнал'];
+  for (const [index, item] of layout.header.buttons.entries()) {
+    passiveButton(placeTop, item, navLabels[index]);
+  }
+
   const frame = place(document.createElement('div'), layout.frame.rect);
   frame.className = 'native-hud-frame';
   showSprite(frame, layout.frame.texture, layout.frame.rect);
 
-  const name = place(document.createElement('span'), layout.tab);
+  const tab = place(document.createElement('div'), layout.tab.frame.rect);
+  tab.className = 'native-hud-tab';
+  showSprite(tab, layout.tab.frame.texture, layout.tab.frame.rect);
+  const name = place(document.createElement('span'), layout.tab.label);
   name.className = 'native-hud-name';
   name.textContent = document.getElementById('hud-actor-name').textContent;
   const ap = place(document.createElement('output'), layout.ap);
   ap.id = 'native-hud-ap';
   ap.setAttribute('aria-label', 'Очки действия');
+  const turn = passiveButton(place, layout.turn, '');
+  turn.className = 'native-hud-turn';
 
   let poseMenu = false;
   const commands = layout.slots.map(rect => {
@@ -105,18 +132,23 @@ async function mountNativeHud() {
 
   function sync() {
     ap.value = diagnosticState.dataset.ap;
-    panel.dataset.size = diagnosticHud.dataset.size;
+    document.body.dataset.nativeHudSize = diagnosticHud.dataset.size;
+    turn.textContent = diagnosticState.dataset.mode === 'realtime' ? 'Начать бой' : 'Конец хода';
     syncCommands();
   }
 
   const actor = new MutationObserver(sync);
-  actor.observe(diagnosticState, { attributes: true, attributeFilter: ['data-ap'] });
+  actor.observe(diagnosticState, { attributes: true, attributeFilter: ['data-ap', 'data-mode'] });
   actor.observe(stanceCommand, { attributes: true, attributeFilter: ['disabled', 'data-target-pose'] });
   actor.observe(diagnosticHud, { attributes: true, attributeFilter: ['data-size'] });
   sync();
 
   cameraTools.querySelector('div').append(document.querySelector('.hud-camera'), document.getElementById('hud-large-toggle'));
   cameraTools.hidden = false;
+  document.body.style.setProperty('--native-screen-ratio', layout.screen[0] / layout.screen[1]);
+  document.body.style.setProperty('--native-header-ratio', layout.header.rect[3] / layout.header.rect[2]);
+  document.body.classList.add('native-mission-ui');
+  header.hidden = false;
   panel.hidden = false;
   diagnosticHud.classList.add('native-panel-active');
 }

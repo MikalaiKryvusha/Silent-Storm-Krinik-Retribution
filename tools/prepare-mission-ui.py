@@ -18,6 +18,10 @@ def rect(row, origin=(0, 0)):
     return [left + origin[0], top + origin[1], right - left, bottom - top]
 
 
+def image(row, origin=(0, 0), texture_slot=0):
+    return {"rect": rect(row, origin), "texture": row[f"Texture{texture_slot}"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("complete", type=Path)
@@ -45,13 +49,26 @@ def main():
         ap = find(info["NestedUIContainerID"], "ap")
         tabbar = find(children, "unitstabbar")
         tab = find(tabbar["NestedUIContainerID"], "hero_1")
+        tab_template = tab["NestedUIContainerID"]
+        tab_origin = rect(tab, rect(tabbar)[:2])[:2]
+        tab_frame = image(find(tab_template, "ut_selected"), tab_origin)
+        tab_label = rect(find(tab_template, "name"), tab_origin)
+        turn = image(find(children, "endofturn"), texture_slot=1)
         icons = find(children, "uniticonbar")
         slots = [rect(find(icons["NestedUIContainerID"], f"icon_{index}"), rect(icons)[:2])
                  for index in range(1, 9)]
         file_ids = {row["ID"]: row["R_1024x768"] for row, _ in raster["table_rows"](db, 49)}
+        header = find(ROOT_CONTAINER, "topbar")
+        header_children = header["NestedUIContainerID"]
+        player_strip = find(header_children, "playerturn")
+        header_frame = image(find(player_strip["NestedUIContainerID"], ""), rect(player_strip)[:2])
+        header_names = ("gamemenu", "endmission", "objectives", "clues")
+        header_buttons = [image(find(header_children, name), texture_slot=1) for name in header_names]
         image_dir = args.output / "textures"
         image_dir.mkdir(parents=True, exist_ok=True)
-        texture_ids = {frame["Texture0"], *POSE_ICONS.values(), *(icon for icon in DISABLED_MAIN if icon is not None)}
+        texture_ids = {frame["Texture0"], tab_frame["texture"], turn["texture"], header_frame["texture"],
+                       *(button["texture"] for button in header_buttons), *POSE_ICONS.values(),
+                       *(icon for icon in DISABLED_MAIN if icon is not None)}
         textures = {}
         for texture_id in sorted(texture_ids):
             file_id = file_ids[texture_id]
@@ -66,9 +83,11 @@ def main():
         layout = {
             "screen": [root["Width"], root["Height"]],
             "panel": rect(panel),
-            "frame": {"rect": rect(frame), "texture": frame["Texture0"]},
+            "frame": image(frame),
             "ap": rect(ap, rect(info)[:2]),
-            "tab": rect(tab, rect(tabbar)[:2]),
+            "tab": {"frame": tab_frame, "label": tab_label},
+            "turn": turn,
+            "header": {"rect": rect(header), "frame": header_frame, "buttons": header_buttons},
             "slots": slots,
             "disabledMain": DISABLED_MAIN,
             "pose": POSE_ICONS,

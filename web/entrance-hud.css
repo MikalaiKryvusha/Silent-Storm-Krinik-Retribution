@@ -142,24 +142,33 @@
 #native-hud-tools div, #native-hud-tools .hud-camera { display: grid; gap: 4px; }
 #native-hud-tools summary { cursor: pointer; }
 
-#native-combat-panel {
+.native-mission-ui {
   --native-ui-scale: 1;
+  --native-ui-width: min(100vw, calc(100dvh * var(--native-screen-ratio) * var(--native-ui-scale)));
+}
+
+.native-mission-ui[data-native-hud-size="large"] { --native-ui-scale: 1.16; }
+.native-mission-ui .viewport-bar {
+  top: calc(env(safe-area-inset-top, 0px) + var(--native-ui-width) * var(--native-header-ratio) + 8px);
+}
+
+#native-combat-panel, #native-mission-top {
   position: fixed;
   z-index: 1;
-  bottom: env(safe-area-inset-bottom, 0);
   left: 50%;
   transform: translateX(-50%);
-  width: min(100vw, calc(100dvh * var(--native-screen-ratio) * var(--native-ui-scale)));
+  width: var(--native-ui-width);
   container-type: inline-size;
   color: #e7d4a9;
   font-family: system-ui, sans-serif;
 }
 
-#native-combat-panel[data-size="large"] { --native-ui-scale: 1.16; }
-#native-combat-panel > * { position: absolute; overflow: hidden; }
-#native-combat-panel img { display: block; max-width: none; height: auto; }
+#native-combat-panel { bottom: env(safe-area-inset-bottom, 0); }
+#native-mission-top { top: env(safe-area-inset-top, 0); }
+#native-combat-panel > *, #native-mission-top > * { position: absolute; overflow: hidden; }
+#native-combat-panel img, #native-mission-top img { display: block; max-width: none; height: auto; }
 .native-hud-frame { pointer-events: none; }
-.native-hud-name { padding: .5cqw .8cqw; font-size: 1cqw; }
+.native-hud-name { font-size: .9cqw; line-height: 1.05; }
 #native-hud-ap { font-size: 2.8cqw; font-weight: 800; line-height: 1.05; }
 .native-hud-command { border: 0; padding: 0; background: transparent; cursor: pointer; }
 .native-hud-command:disabled { cursor: default; }
@@ -167,3 +176,13 @@
   outline: 2px solid #f0bf68;
   outline-offset: -2px;
 }
+.native-hud-passive { border: 0; padding: 0; background: transparent; color: inherit; }
+.native-hud-passive span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #bfb197;
+  font: 800 1.2cqw/1 system-ui, sans-serif;
+}
+.native-hud-passive .native-hud-turn { font-size: 2.6cqw; }

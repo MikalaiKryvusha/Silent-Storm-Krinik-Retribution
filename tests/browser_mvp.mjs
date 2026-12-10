@@ -91,6 +91,13 @@ async function checkNativeHud(browser) {
     await frame.evaluate(image => image.decode());
     assert.equal(await frame.evaluate(image => image.naturalWidth), 1024);
     assert.deepEqual(await panel.boundingBox(), { x: 0, y: 596, width: 1024, height: 172 });
+    const header = page.locator('#native-mission-top');
+    assert.equal(await header.count(), 1, 'there is an original-data mission strip');
+    assert.deepEqual(await header.boundingBox(), { x: 0, y: 0, width: 1024, height: 32 });
+    assert.equal(await header.locator('[data-texture="2020"] img').evaluate(image => image.naturalWidth), 1024);
+    assert.ok(await header.getByRole('button', { name: 'Меню', exact: true }).isDisabled());
+    assert.ok(await panel.getByRole('button', { name: 'Конец хода', exact: true }).isDisabled());
+    assert.equal(await panel.locator('.native-hud-tab img').count(), 1, 'the selected party tab uses the supplied texture');
     assert.equal(await panel.locator('#native-hud-ap').textContent(), '53');
     assert.ok(await panel.getByRole('button', { name: 'Атака', exact: true }).isDisabled());
     const poses = panel.getByRole('button', { name: 'Стойка', exact: true });
