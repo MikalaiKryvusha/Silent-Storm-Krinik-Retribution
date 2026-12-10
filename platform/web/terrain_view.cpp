@@ -107,9 +107,16 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
                 introVariant, groupId, group->second.size(), names.size());
 #ifdef KR_ENTRANCE_SCRIPT
     int members = 0;
-    if (!runIntroLookups(world, introVariant, members) || members < 0 ||
+    int playerUnits = 0;
+    if (!runIntroLookups(world, introVariant, members, playerUnits) || members < 0 ||
         static_cast<std::size_t>(members) != group->second.size()) return false;
     std::printf("[KR] Intro Lua %d: GetGroup, GroupGetSize and GetUnit resolved %d members\n", introVariant, members);
+    if (!allied) {
+      const auto player = world.playerUnits.find(2);
+      if (player == world.playerUnits.end() || playerUnits < 0 ||
+          static_cast<std::size_t>(playerUnits) != player->second.size()) return false;
+      std::printf("[KR] Intro Lua %d: PlayerGetUnits(2) resolved %d units\n", introVariant, playerUnits);
+    }
 #endif
   }
   const int width = saved.width, height = saved.height;

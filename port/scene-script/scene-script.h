@@ -26,5 +26,5 @@ bool runEntranceStartup(const std::string& code, EntranceScriptState& state, std
 bool parseCampaignIntro(int scriptId, std::string& error);
 
 // Run the intro's read-only lookup calls with original world references.
-bool runIntroLookups(const SavedWorldIndex& world, int variant, int& memberCount);
+bool runIntroLookups(const SavedWorldIndex& world, int variant, int& memberCount, int& playerUnitCount);
 }

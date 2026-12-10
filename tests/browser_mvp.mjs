@@ -685,6 +685,7 @@ async function checkIntroTerrains(browser) {
       assert.deepEqual(lookups, [
         `[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`,
         `[KR] Intro Lua ${variant}: GetGroup, GroupGetSize and GetUnit resolved 3 members`,
+        ...(variant === 6213 ? ['[KR] Intro Lua 6213: PlayerGetUnits(2) resolved 4 units'] : []),
       ]);
       await page.waitForFunction(() => window.introSceneryInstances > 0);
       assert.equal(await page.evaluate(() => window.introSceneryInstances), expectedScenery);

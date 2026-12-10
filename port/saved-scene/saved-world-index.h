@@ -12,6 +12,7 @@ namespace kr {
 struct SavedWorldIndex {
     std::unordered_map<std::string, std::uint32_t> namedUnits;
     std::unordered_map<int, std::vector<std::uint32_t>> unitGroups;
+    std::unordered_map<int, std::vector<std::uint32_t>> playerUnits;
 
     std::uint32_t unit(const std::string& name) const {
         const auto first = name.find_first_not_of(" \t\r\n");

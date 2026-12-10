@@ -111,6 +111,7 @@ struct IntroLookups {
     const SavedWorldIndex& world;
     std::unordered_map<std::uint32_t, CObj<IntroHandle>> units;
     std::unordered_map<int, CObj<IntroHandle>> groups;
+    std::vector<CObj<IntroHandle>> playerGroups;
     int resolved = 0;
 };
 IntroLookups* introLookups = nullptr;
@@ -154,6 +155,18 @@ int getIntroGroup(lua_State* lua) {
 int getIntroGroupSize(lua_State* lua) {
     auto* group = lua_tag(lua, 1) == tagLuaCPtr ? dynamic_cast<IntroHandle*>(lua_touserdata(lua, 1)) : nullptr;
     lua_pushnumber(lua, group && group->members ? group->members->size() : 0);
+    return 1;
+}
+
+int getIntroPlayerUnits(lua_State* lua) {
+    CObj<IntroHandle> group(new IntroHandle);
+    const double requested = lua_tonumber(lua, 1);
+    if (lua_type(lua, 1) == LUA_TNUMBER && requested >= 0 && requested <= std::numeric_limits<int>::max()) {
+        const auto player = introLookups->world.playerUnits.find(static_cast<int>(requested));
+        if (player != introLookups->world.playerUnits.end()) group->members = &player->second;
+    }
+    introLookups->playerGroups.push_back(group);
+    lua_pushusertag(lua, group.GetPtr(), tagLuaCPtr);
     return 1;
 }
 }
@@ -256,20 +269,22 @@ bool parseCampaignIntro(int scriptId, std::string& error) {
     return true;
 }
 
-bool runIntroLookups(const SavedWorldIndex& world, int variant, int& memberCount) {
+bool runIntroLookups(const SavedWorldIndex& world, int variant, int& memberCount, int& playerUnitCount) {
     // [TESTED: 2026-12-10 · intro group and unit commands in Chromium · testcases/reports/2026-12-10_browser_main_menu.md]
     const std::lock_guard<std::mutex> lock(entryMutex);
     if (variant != 6102 && variant != 6213) return false;
-    IntroLookups bindings{world, {}, {}, 0};
+    IntroLookups bindings{world, {}, {}, {}, 0};
     IntroLookupScope scope(bindings);
     std::unique_ptr<lua_State, decltype(&lua_close)> vm(lua_open(0), lua_close);
     if (!vm || lua_newtag(vm.get()) != tagLuaCPtr) return false;
     lua_register(vm.get(), "GetUnit", getIntroUnit);
     lua_register(vm.get(), "GetGroup", getIntroGroup);
     lua_register(vm.get(), "GroupGetSize", getIntroGroupSize);
+    lua_register(vm.get(), "PlayerGetUnits", getIntroPlayerUnits);
     const char* queries = variant == 6102 ?
         "IntroGroupSize=GroupGetSize(GetGroup(123)); GetUnit('en1'); GetUnit('en2'); GetUnit('en3')" :
-        "IntroGroupSize=GroupGetSize(GetGroup(125)); GetUnit('rf1'); GetUnit('rf2'); GetUnit('rf3')";
+        "IntroGroupSize=GroupGetSize(GetGroup(125)); GetUnit('rf1'); GetUnit('rf2'); GetUnit('rf3'); "
+        "IntroPlayerCount=GroupGetSize(PlayerGetUnits(2))";
     NScript::luaLastError.szError.clear();
     if (lua_dostring(vm.get(), queries) != 0) return false;
     lua_executeThreads(vm.get());
@@ -277,6 +292,12 @@ bool runIntroLookups(const SavedWorldIndex& world, int variant, int& memberCount
     lua_getglobal(vm.get(), "IntroGroupSize");
     if (!lua_isnumber(vm.get(), -1)) return false;
     memberCount = static_cast<int>(lua_tonumber(vm.get(), -1));
+    playerUnitCount = 0;
+    if (variant == 6213) {
+        lua_getglobal(vm.get(), "IntroPlayerCount");
+        if (!lua_isnumber(vm.get(), -1)) return false;
+        playerUnitCount = static_cast<int>(lua_tonumber(vm.get(), -1));
+    }
     return true;
 }
 }

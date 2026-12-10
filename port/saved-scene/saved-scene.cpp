@@ -102,7 +102,7 @@ std::vector<std::uint8_t> unpack(Bytes bytes) {
 }
 
 constexpr std::uint32_t missionType = 0xb251121b, worldType = 0x0251101b, holderType = 0xa0562160;
-constexpr std::uint32_t unitType = 0x0251101c, unitGroupType = 0x51402110;
+constexpr std::uint32_t unitType = 0x0251101c, unitGroupType = 0x51402110, playerType = 0x02731131;
 struct Object { std::uint32_t type; Bytes data; };
 
 SavedTerrain read(Bytes file, SavedWorldIndex* worldIndex) {
@@ -147,7 +147,8 @@ SavedTerrain read(Bytes file, SavedWorldIndex* worldIndex) {
         auto it = objects.find(ref);
         if (it == objects.end()) return;
         const auto type = it->second.type;
-        if (type == missionType || type == worldType || type == holderType || (worldIndex && type == unitGroupType)) {
+        if (type == missionType || type == worldType || type == holderType ||
+            (worldIndex && (type == unitGroupType || type == playerType))) {
             require(it->second.data.data() == nullptr);
             it->second.data = field(entry, 1);
         }
@@ -221,6 +222,18 @@ SavedTerrain read(Bytes file, SavedWorldIndex* worldIndex) {
             const auto [entry, inserted] = index.unitGroups.emplace(id, std::vector<std::uint32_t>{});
             require(inserted);
             each(field(field(group, 3), 2), [&](unsigned unitTag, Bytes unit) {
+                const auto ref = scalar<std::uint32_t>(unit);
+                require(unitTag == 1 && isUnit(ref));
+                entry->second.push_back(ref);
+            });
+        });
+        each(field(field(world, 1), 3), [&](unsigned tag, Bytes ref) {
+            require(tag == 1);
+            const auto player = body(ref, playerType);
+            const int id = scalar<int>(field(player, 4));
+            const auto [entry, inserted] = index.playerUnits.try_emplace(id);
+            if (!inserted) return; // GetPlayerByID selects the first matching scenario player.
+            each(field(field(player, 1), 5), [&](unsigned unitTag, Bytes unit) {
                 const auto ref = scalar<std::uint32_t>(unit);
                 require(unitTag == 1 && isUnit(ref));
                 entry->second.push_back(ref);
