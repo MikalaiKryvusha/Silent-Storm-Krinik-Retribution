@@ -8,6 +8,7 @@ const methods = [
   {name:'sskr_start',description:'Start a visible SSKR game or attach to the existing session. Starting does not reset a running mission.',inputSchema:schema({scene})},
   {name:'sskr_open_scene',description:'Reset this managed game and enter the requested scene through its normal entry.',inputSchema:schema({scene},['scene'])},
   {name:'sskr_status',description:'Read the active session, URL, mission and rendered frame number.',inputSchema:schema({})},
+  {name:'sskr_fullscreen',description:'Enter or leave real browser fullscreen; read CSS, framebuffer and GPU texture dimensions.',inputSchema:schema({mode:{type:'string',enum:['on','off','status']}},['mode'])},
   {name:'sskr_command',description:'Invoke a live engine command. Use help to discover methods, arguments and units.',inputSchema:schema({command:{type:'string',minLength:1,maxLength:2048}},['command'])},
   {name:'sskr_screenshot',description:'Observe the next rendered game frame. Return the PNG image and the exact camera pose.',inputSchema:schema({label:{type:'string',pattern:'^[a-zA-Z0-9_-]{1,64}$'}},['label'])},
 ];
@@ -28,6 +29,7 @@ async function call(name,args) {
     case 'sskr_start':result=await startGame(args.scene);break;
     case 'sskr_open_scene':result=await request({op:'open',scene:args.scene});break;
     case 'sskr_status':result=await request({op:'status'});break;
+    case 'sskr_fullscreen':result=await request({op:'fullscreen',mode:args.mode});break;
     case 'sskr_command':result=await request({op:'call',line:args.command});break;
     case 'sskr_screenshot':result=await request({op:'shot',name:args.label});break;
   }

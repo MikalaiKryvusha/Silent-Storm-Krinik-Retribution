@@ -27,23 +27,34 @@ struct Pose { rows: array<vec4f,188>, placement: vec4f }
 @group(0) @binding(1) var<uniform> pose: Pose;
 @group(0) @binding(2) var diffuse: texture_2d<f32>;
 @group(0) @binding(3) var materialSampler: sampler;
-struct V { @builtin(position) clip: vec4f, @location(0) world: vec3f, @location(1) uv: vec2f }
+struct V { @builtin(position) clip: vec4f, @location(0) world: vec3f, @location(1) uv: vec2f,
+           @location(2) worldNormal: vec3f }
 @vertex fn vertexMain(@location(0) bind: vec3f, @location(1) uv: vec2f,
-                      @location(2) weights: vec4f, @location(3) bones: vec4u) -> V {
+                      @location(2) weights: vec4f, @location(3) bones: vec4u, @location(4) normal: vec3f) -> V {
   var skinned = vec3f(0);
+  var x = vec3f(0); var y = vec3f(0); var z = vec3f(0);
   let point = vec4f(bind,1);
   for (var k = 0u; k < 4u; k++) {
     let b = bones[k] * 4u;
     skinned += weights[k] * vec3f(dot(pose.rows[b], point), dot(pose.rows[b+1u], point),
                                   dot(pose.rows[b+2u], point));
+    x += weights[k] * pose.rows[b].xyz;
+    y += weights[k] * pose.rows[b+1u].xyz;
+    z += weights[k] * pose.rows[b+2u].xyz;
   }
   let cs = cos(pose.placement.w);
   let sn = sin(pose.placement.w);
   let world = vec3f(cs*skinned.x-sn*skinned.y, sn*skinned.x+cs*skinned.y, skinned.z) + pose.placement.xyz;
-  return V(camera.viewProjection * vec4f(world,1),world,uv);
+  // Inverse transpose of the blended skin transform, up to scale; translation never affects a normal.
+  let c0 = cross(y,z);
+  let n = vec3f(dot(c0,normal), dot(cross(z,x),normal), dot(cross(x,y),normal)) * sign(dot(x,c0));
+  let rotated = vec3f(cs*n.x-sn*n.y, sn*n.x+cs*n.y, n.z);
+  return V(camera.viewProjection * vec4f(world,1),world,uv,rotated*inverseSqrt(max(dot(rotated,rotated),1e-20)));
 }
 @fragment fn fragmentMain(input: V) -> @location(0) vec4f {
-  let normal = normalize(cross(dpdx(input.world), dpdy(input.world)));
+  let face = cross(dpdx(input.world), dpdy(input.world));
+  let n = select(face, input.worldNormal, dot(input.worldNormal,input.worldNormal)>1e-10);
+  let normal = n * inverseSqrt(max(dot(n,n),1e-20));
   let texel = textureSample(diffuse, materialSampler, input.uv);
   if (texel.a < 0.5) { discard; }
   let lighting = 0.4 + 0.6 * abs(dot(normal,normalize(vec3f(-0.4,-0.5,1))));
@@ -55,6 +66,7 @@ struct V { @builtin(position) clip: vec4f, @location(0) world: vec3f, @location(
 bool ActorView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat,
                            const wgpu::Buffer& terrainCamera, std::array<float, 3> spawn, float yawRadians) {
   SquadActor fritz{};
+  fritz.name = "Fritz";
   fritz.skeleton = 8;
   fritz.bind = 1793;
   fritz.clip = 687;
@@ -76,9 +88,12 @@ bool ActorView::initializeModel(const wgpu::Device& device, wgpu::TextureFormat 
   if (!decodeActorRig({skeleton.data(), skeleton.size()}, {binds.data(), binds.size()}, rig_) ||
       rig_.inverseBinds.size() != boneCount) return false;
   hasAlternate_ = alternateClip > 0;
+  clipIds_ = {model.clip, alternateClip, hasAlternate_ ? 661 : 0};
+  transitions_.clear();
+  restingClip_ = 0;
   savedProgress_ = model.progress;
-  for (unsigned i = 0; i < (hasAlternate_ ? 2u : 1u); ++i) {
-    const auto bytes = asset("Animations", i == 0 ? model.clip : alternateClip);
+  for (unsigned i = 0; i < (hasAlternate_ ? 3u : 1u); ++i) {
+    const auto bytes = asset("Animations", clipIds_[i]);
     if (!decodeActorClip({bytes.data(), bytes.size()}, rig_, clips_[i])) return false;
   }
   wgpu::ShaderSourceWGSL code{};
@@ -86,11 +101,11 @@ bool ActorView::initializeModel(const wgpu::Device& device, wgpu::TextureFormat 
   wgpu::ShaderModuleDescriptor module{};
   module.nextInChain = &code;
   auto shader = device.CreateShaderModule(&module);
-  std::array<wgpu::VertexAttribute, 4> attributes{};
+  std::array<wgpu::VertexAttribute, 5> attributes{};
   const wgpu::VertexFormat formats[] = {wgpu::VertexFormat::Float32x3, wgpu::VertexFormat::Float32x2,
-                                        wgpu::VertexFormat::Float32x4, wgpu::VertexFormat::Uint8x4};
+                                        wgpu::VertexFormat::Float32x4, wgpu::VertexFormat::Uint8x4, wgpu::VertexFormat::Float32x3};
   const std::size_t offsets[] = {offsetof(ActorVertex, position), offsetof(ActorVertex, uv),
-                                 offsetof(ActorVertex, weights), offsetof(ActorVertex, bones)};
+                                 offsetof(ActorVertex, weights), offsetof(ActorVertex, bones), offsetof(ActorVertex, normal)};
   for (unsigned i = 0; i < attributes.size(); ++i) {
     attributes[i].format = formats[i];
     attributes[i].offset = offsets[i];
@@ -160,13 +175,34 @@ bool ActorView::initializeModel(const wgpu::Device& device, wgpu::TextureFormat 
   return true;
 }
 
-bool ActorView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, bool crouching, float clipSeconds) {
-  const int index = crouching ? 1 : 0;
-  if (crouching && !hasAlternate_) return false;
+unsigned ActorView::triangles() const {
+  unsigned count = 0;
+  for (const auto& part : parts_) count += part.indexCount / 3;
+  return count;
+}
+
+void ActorView::settle(double nowMs) {
+  while (!transitions_.empty() && transitions_.front().endMs <= nowMs) {
+    restingClip_ = transitions_.front().index == 1 ? 1 : 0;
+    transitions_.pop_front();
+  }
+}
+
+void ActorView::queueStance(bool crouch, double nowMs, float initialProgress) {
+  if (!hasAlternate_) return;
+  settle(nowMs);
+  const int index = crouch ? 1 : 2;
   const auto& clip = clips_[index];
-  if (!std::isfinite(clipSeconds)) return false;
-  const float progress = clip.length > 0 ? std::clamp(clipSeconds * clip.framesPerSecond / clip.length, 0.0F, 1.0F) : 0;
-  return drawAt(queue, pass, index, progress);
+  const double duration = 1000.0 * clip.length / clip.framesPerSecond;
+  const double start = transitions_.empty() ? nowMs - duration * std::clamp(initialProgress, 0.0F, 1.0F) : transitions_.back().endMs;
+  transitions_.push_back({index, start, start + duration});
+}
+
+bool ActorView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, double nowMs) {
+  settle(nowMs);
+  if (transitions_.empty()) return drawAt(queue, pass, restingClip_, restingClip_ == 1 ? 1.0F : savedProgress_);
+  const auto& active = transitions_.front();
+  return drawAt(queue, pass, active.index, static_cast<float>(std::clamp((nowMs - active.startMs) / (active.endMs - active.startMs), 0.0, 1.0)));
 }
 
 bool ActorView::drawSavedPose(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass) {

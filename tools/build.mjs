@@ -99,7 +99,7 @@ if (command === 'check') {
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });
   for (const file of ['index.html', 'entrance-hud.css', 'native-hud.js', 'engine-main-menu.js', 'engine-main-menu.css',
-    'mission-camera-input.js', 'dev-console.js', 'dev-console.css']) {
+    'mission-camera-input.js', 'dev-console.js', 'dev-console.css', 'fullscreen.js']) {
     copyFileSync(join(root, 'web', file), join(output, file));
   }
   if (nativeUi) cpSync(nativeUi, join(output, 'native-ui'), { recursive: true });

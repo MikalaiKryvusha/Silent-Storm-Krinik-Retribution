@@ -1,6 +1,9 @@
-#dev-toggle,#dev-console {position:fixed;z-index:20;color:#e3eae4;background:#141a19;border:1px solid #6f8379;border-radius:4px;font:14px/1.35 "Segoe UI",sans-serif}
-#dev-toggle {position:static;pointer-events:auto;flex-shrink:0;padding:5px 9px;cursor:pointer}
-#dev-console {bottom:47px;right:10px;width:min(470px,calc(100vw - 20px));padding:12px;box-shadow:0 6px 25px #0008}
+#dev-console {position:fixed;z-index:20;color:#e3eae4;background:#141a19;border:1px solid #6f8379;border-radius:4px;font:14px/1.35 "Segoe UI",sans-serif;bottom:10px;right:10px;width:min(580px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;padding:12px;box-shadow:0 6px 25px #0008}
+#dev-console[hidden],#dev-console [hidden] {display:none!important}
+#dev-console .viewport-bar {position:static;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:flex-start;gap:6px;pointer-events:auto;margin-bottom:8px}
+#dev-console #status {flex-basis:100%}
+#dev-console #scene-controls {position:static;inset:auto;flex-wrap:wrap}
+#game-error:not([hidden]) {position:fixed;z-index:20;inset:1em auto auto 1em;color:white;background:#481d1d;padding:.7em}
 #dev-console header,#dev-console form,#dev-console nav {display:flex;align-items:center;gap:6px;margin-bottom:8px}
 #dev-console header {justify-content:space-between}
 #dev-console button,#dev-console input {background:#28332f;color:#e3eae4;border:1px solid #64756d;padding:5px 8px;border-radius:3px}

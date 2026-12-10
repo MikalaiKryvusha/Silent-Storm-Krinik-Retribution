@@ -54,6 +54,8 @@ std::shared_ptr<kr::IntroCampaign> activeCampaign;
 #ifdef KR_DEV_CONSOLE
 bool devWorldReady = false;
 unsigned devFrames = 0;
+std::array<unsigned, 2> devSurface{};
+bool measureSurface = true;
 #endif
 #ifdef KR_REFERENCE_ACTOR
 kr::web::PortraitView portrait;
@@ -175,6 +177,9 @@ void configureSurface(CssSize size) {
   config.alphaMode = wgpu::CompositeAlphaMode::Auto;
   config.presentMode = wgpu::PresentMode::Fifo;
   surface.Configure(&config);
+#ifdef KR_DEV_CONSOLE
+  measureSurface = true;
+#endif
 #ifdef KR_REFERENCE_TERRAIN
   terrain.resize(device, width, height);
 #endif
@@ -216,6 +221,12 @@ void renderFrame() {
   wgpu::SurfaceTexture current{};
   surface.GetCurrentTexture(&current);
   if (!current.texture) return;
+#ifdef KR_DEV_CONSOLE
+  if (measureSurface) {
+    devSurface = {current.texture.GetWidth(), current.texture.GetHeight()};
+    measureSurface = false;
+  }
+#endif
 
   wgpu::RenderPassColorAttachment attachment{};
   attachment.view = current.texture.CreateView();
@@ -441,7 +452,7 @@ void onAdapter(wgpu::RequestAdapterStatus status, wgpu::Adapter value, wgpu::Str
 #ifdef KR_DEV_CONSOLE
 extern "C" EMSCRIPTEN_KEEPALIVE const char* kr_dev_command(const char* line) {
   return kr::startup::dispatchDeveloperCommand(line, [](const std::vector<std::string>& words) {
-    return kr::web::runDeveloperMethod(words, terrain, activeCampaign, devWorldReady, devFrames,
+    return kr::web::runDeveloperMethod(words, terrain, activeCampaign, devWorldReady, devFrames, devSurface,
 #ifdef KR_REFERENCE_ACTOR
                                        updateActorControls
 #else

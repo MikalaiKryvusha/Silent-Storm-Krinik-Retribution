@@ -81,6 +81,7 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   const auto* launch = campaign ? &campaign->launch : nullptr;
   introTerrain_ = launch != nullptr;
   actorTargets_.clear();
+  actorTriangles_.clear();
   const std::string scene = launch ? "/campaign-intro/" + std::to_string(launch->variant) : "/terrain";
 #ifdef KR_ENTRANCE_SCRIPT
   if (!introTerrain_ && !startEntrance(scriptState_)) return false;
@@ -370,9 +371,10 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   const auto initial = kr::changeStance(stance_, stance_.pose);
   if (initial.status != StanceStatus::unchanged || (crouching() ? 685 : 687) != clip) return false;
   displayedAP_ = initial.displayedAP;
-  clipStart_ = emscripten_get_now() - (crouching() ? progress * (35000.0 / 30.0) : 0);
   if (!actor_.initialize(device, surfaceFormat, camera_, spawn_, yaw)) return false;
+  if (crouching()) actor_.queueStance(true, emscripten_get_now(), progress);
   actorTargets_.emplace("unit.Fritz", spawn_);
+  actorTriangles_.emplace("Fritz", actor_.triangles());
   if (std::ifstream squadFile("/squad.txt"); squadFile) {
     std::vector<SquadActor> members;
     if (!readSquad(squadFile, members)) return false;
@@ -380,6 +382,7 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
     for (std::size_t i = 0; i < members.size(); ++i) {
       if (!companions_[i].initialize(device, surfaceFormat, camera_, members[i])) return false;
       actorTargets_.emplace("unit." + members[i].name, members[i].position);
+      actorTriangles_.emplace(members[i].name, companions_[i].triangles());
     }
   }
   missionCamera_ = true;
@@ -430,7 +433,7 @@ void TerrainView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& 
 #endif
   if (introTerrain_) return;
 #ifdef KR_REFERENCE_ACTOR
-  actor_.draw(queue, pass, crouching(), static_cast<float>((emscripten_get_now() - clipStart_) / 1000));
+  actor_.draw(queue, pass, emscripten_get_now());
   for (auto& companion : companions_) companion.drawSavedPose(queue, pass);
 #endif
 }
@@ -441,7 +444,7 @@ void TerrainView::setCrouched(bool crouch) {
   const auto action = kr::changeStance(stance_, next);
   if (action.status != StanceStatus::changed) return;
   displayedAP_ = action.displayedAP;
-  clipStart_ = emscripten_get_now();
+  actor_.queueStance(crouch, emscripten_get_now());
 }
 
 bool TerrainView::canChangeStance() const {

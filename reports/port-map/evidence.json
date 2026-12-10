@@ -250,10 +250,11 @@
       "id": "actors",
       "title": "Модели и анимация отряда",
       "status": "yellow",
-      "result": "В Entrance рендерятся бойцы из сохранения. Вступление кампании требует создания и отображения живых участников.",
-      "report": "testcases/reports/2026-12-10_browser_squad.md",
+      "result": "В Entrance рендерятся трое бойцов из сохранения с исходными нормалями вершин. Фриц приседает и встаёт с оригинальными клипами 685 и 661. Живые участники вступления кампании ещё в работе.",
+      "report": "testcases/reports/2026-12-11_actor_quality_fullscreen.md",
       "partial": [
         "n:Complete/Animations/290",
+        "n:Complete/Animations/661",
         "n:Complete/Animations/685",
         "n:Complete/Animations/687",
         "n:Complete/Binds/1792",
@@ -289,15 +290,16 @@
         "r:Main/GAnimation.cpp",
         "r:Main/GBind.cpp",
         "r:Main/GFileSkin.h",
-        "r:Main/GObjectInfo.h"
+        "r:Main/GObjectInfo.h",
+        "r:Main/wAnimation.cpp"
       ]
     },
     {
       "id": "stance",
       "title": "Смена позы и расход очков действий",
       "status": "yellow",
-      "result": "Проверены приседание и стоимость одного действия для Фрица в Entrance. Другие действия требуют отдельных проверок.",
-      "report": "testcases/reports/2026-12-06_native_stance_ap.md",
+      "result": "Проверены приседание, вставание через клип 661, промежуточные кадры и расход AP у Фрица. Другие действия требуют отдельных проверок.",
+      "report": "testcases/reports/2026-12-11_actor_quality_fullscreen.md",
       "partial": [
         "r:Main/RPGUnit.cpp",
         "r:Main/RPGUnit.h",

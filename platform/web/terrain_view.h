@@ -33,10 +33,13 @@ class TerrainView {
   bool frameTarget(const std::string& name);
   std::map<std::string, std::array<float, 3>> inspectionTargets() const;
   const std::map<int, MissionCamera>& cameraPresets() const { return cameraPresets_; }
+  const std::map<std::string, unsigned>& actorTriangles() const { return actorTriangles_; }
   bool pendingIntroSequence() const;
   int introSequenceRequest() const;
   bool queueIntroInterfaceEvent(int request);
 #ifdef KR_REFERENCE_ACTOR
+  int actorClip() const { return actor_.activeClip(); }
+  float actorProgress() const { return actor_.activeProgress(); }
   void focusActor() {
     inspectionHold_ = false;
     focused_ = !focused_;
@@ -70,6 +73,7 @@ class TerrainView {
   MissionCamera savedCamera_{};
   std::map<int, MissionCamera> cameraPresets_;
   std::map<std::string, std::array<float, 3>> actorTargets_;
+  std::map<std::string, unsigned> actorTriangles_;
   std::array<float, 3> terrainCenter_{};
   CameraLimits cameraLimits_{};
   std::array<float, 2> overviewOffset_{};
@@ -91,7 +95,6 @@ class TerrainView {
   bool focused_ = false;
   StanceState stance_{};
   int displayedAP_ = 0;
-  double clipStart_ = 0;
 #endif
 };
 

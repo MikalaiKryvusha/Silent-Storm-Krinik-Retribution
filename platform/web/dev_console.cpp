@@ -20,6 +20,7 @@ struct Command {
 constexpr Command commands[] = {
     {"help", "help", "List registered engine commands", 0, 0, false},
     {"scene.state", "scene.state", "Read the live mission and campaign checkpoint", 0, 0, false},
+    {"render.info", "render.info", "Read GPU surface dimensions, actor triangle counts and last drawn animation", 0, 0, true},
     {"scene.targets", "scene.targets", "List real camera targets and their world coordinates", 0, 0, true},
     {"camera.get", "camera.get", "Read the active camera; angles are radians", 0, 0, true},
     {"camera.set", "camera.set X Y Z ROD PITCH YAW [ROLL FOV]", "Set a perspective camera pose; FOV is in degrees", 6, 8, true},
@@ -69,7 +70,8 @@ bool number(const std::string& word, float& value) {
 }
 
 std::string runDeveloperMethod(const std::vector<std::string>& words, TerrainView& terrain,
-                               const std::shared_ptr<IntroCampaign>& campaign, bool worldReady, unsigned frames, void (*actorChanged)()) {
+                               const std::shared_ptr<IntroCampaign>& campaign, bool worldReady, unsigned frames,
+                               std::array<unsigned, 2> surface, void (*actorChanged)()) {
   const auto name = words.empty() ? std::string("help") : words.front();
   const auto cmd = std::find_if(std::begin(commands), std::end(commands), [&](const auto& c) { return c.name == name; });
   if (cmd == std::end(commands)) return error("Unknown developer command: " + name);
@@ -93,6 +95,19 @@ std::string runDeveloperMethod(const std::vector<std::string>& words, TerrainVie
       out << ",\"map\":" << s.map << ",\"scenario\":" << s.scenario << ",\"zone\":" << s.zone << ",\"template\":" << s.mission
           << ",\"difficulty\":" << s.difficulty << ",\"hero\":" << campaign->launch.hero << ",\"zonePassed\":" << s.zonePassed;
     }
+    out << '}';
+  } else if (name == "render.info") {
+    out << "{\"surface\":[" << surface[0] << ',' << surface[1] << "],\"actorTriangles\":{";
+    bool first = true;
+    for (const auto& [unit, count] : terrain.actorTriangles()) {
+      if (!first) out << ',';
+      first = false;
+      out << quote(unit) << ':' << count;
+    }
+    out << '}';
+#ifdef KR_REFERENCE_ACTOR
+    if (!campaign) out << ",\"clip\":" << terrain.actorClip() << ",\"progress\":" << terrain.actorProgress();
+#endif
     out << '}';
   } else if (name == "scene.targets") {
     out << '{';

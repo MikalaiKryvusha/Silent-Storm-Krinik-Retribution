@@ -93,7 +93,7 @@ export function prepareWebScene(command, save, { requireActor = false } = {}) {
         const actor = JSON.parse(observed.stdout);
         actorAssets = join(runDir, 'actor');
         for (const [folder, ids] of Object.entries({ Geometries: [1793, 67329, 132865, 198401], Binds: [1793],
-          Skeletons: [8], Animations: [687, 685], Textures: [1882, 6761, 1884, 1885, 2176, 2198, 2197] })) {
+          Skeletons: [8], Animations: [687, 685, 661], Textures: [1882, 6761, 1884, 1885, 2176, 2198, 2197] })) {
           for (const id of ids) {
             const path = folder + '/' + id;
             const dest = join(actorAssets, path);

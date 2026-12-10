@@ -97,13 +97,75 @@ async function host(scene) {
   mkdirSync(output,{recursive:true});
   const web=serveBuild();
   let browser,page,url,current,chain=Promise.resolve(),ready;
+  let emulatedViewport=false, restoreWindow;
   const state=()=>page.evaluate(()=>window.sskrDev.call('scene.state'));
+  const display=()=>page.evaluate(()=>{
+    const canvas=document.getElementById('canvas'), rect=canvas.getBoundingClientRect();
+    const render=window.sskrDev?.call('render.info');
+    return {viewport:[innerWidth,innerHeight],css:[rect.width,rect.height],buffer:[canvas.width,canvas.height],
+      gpu:render?.ok?render.value.surface:null,fullscreen:Boolean(document.fullscreenElement||document.webkitFullscreenElement),
+      screenFilled:Math.abs(innerWidth-screen.width)<=1 && Math.abs(innerHeight-screen.height)<=1,
+      outer:[outerWidth,outerHeight],dpr:devicePixelRatio,screen:[screen.width,screen.height]};
+  });
   async function handle(message) {
     await ready;
     switch(message.op) {
-      case 'status':return {ok:true,value:{session,scene:current,url,state:(await state()).value}};
+      case 'status':return {ok:true,value:{session,scene:current,url,state:(await state()).value,display:await display()}};
+      case 'viewport': {
+        if (message.width!==undefined || message.height!==undefined) {
+          const {width,height}=message, {dpr}=await display();
+          if(![width,height].every(n=>Number.isSafeInteger(n) && n>0 && n*dpr<=8192)) throw Error('Expected positive dimensions within the 8192-pixel WebGPU texture limit');
+          await page.setViewportSize({width,height});
+          emulatedViewport=true;
+          await page.waitForFunction(([w,h])=>{
+            const canvas=document.getElementById('canvas');
+            return innerWidth===w && innerHeight===h && (!window.sskrDev.call('scene.state').value?.worldReady ||
+              (canvas.width===Math.round(w*devicePixelRatio) && canvas.height===Math.round(h*devicePixelRatio)));
+          },[width,height]);
+        }
+        return {ok:true,value:await display()};
+      }
       case 'call':
         return page.evaluate(line=>window.sskrDev.call(line),message.line);
+      case 'fullscreen': {
+        if (!['on','off','status'].includes(message.mode)) throw Error('Use fullscreen on, off or status');
+        const before=await display(), want=message.mode==='on';
+        if(message.mode!=='status' && before.fullscreen!==want) {
+          const button=page.locator('#fullscreen-toggle');
+          const panel=page.locator('#dev-console'), alreadyOpen=await panel.isVisible();
+          if(!alreadyOpen) await page.keyboard.press('F2');
+          try {
+          if(!await button.isEnabled()) throw Error('Fullscreen API is unavailable in this browser');
+          const cdp=emulatedViewport?null:await page.context().newCDPSession(page);
+          let previous;
+          try {
+          if(cdp) previous=await cdp.send('Browser.getWindowForTarget');
+          await button.click();
+          await page.waitForFunction(value=>Boolean(document.fullscreenElement||document.webkitFullscreenElement)===value,want,{timeout:5000});
+          if(cdp && want && !(await display()).screenFilled) {
+            // Some Chromium desktop sessions acknowledge the DOM transition while retaining windowed bounds.
+            await cdp.send('Browser.setWindowBounds',{windowId:previous.windowId,bounds:{windowState:'fullscreen'}});
+            restoreWindow=previous;
+          } else if(cdp && !want && restoreWindow) {
+            await cdp.send('Browser.setWindowBounds',{windowId:restoreWindow.windowId,bounds:{windowState:'normal'}});
+            const bounds=restoreWindow.bounds;
+            await cdp.send('Browser.setWindowBounds',{windowId:restoreWindow.windowId,bounds:bounds.windowState==='normal'?
+              {left:bounds.left,top:bounds.top,width:bounds.width,height:bounds.height}:{windowState:bounds.windowState}});
+            restoreWindow=null;
+          }
+          if(cdp && want) await page.waitForFunction(()=>Math.abs(innerWidth-screen.width)<=1 && Math.abs(innerHeight-screen.height)<=1,undefined,{timeout:5000});
+          } finally {if(cdp) await cdp.detach();}
+          await page.waitForFunction(()=>{
+            const canvas=document.getElementById('canvas'),s=window.sskrDev.call('render.info');
+            return !s.ok || (s.value.surface[0]===canvas.width && s.value.surface[1]===canvas.height &&
+              canvas.width===Math.round(innerWidth*devicePixelRatio) && canvas.height===Math.round(innerHeight*devicePixelRatio));
+          });
+          } finally {
+            if(!alreadyOpen && await panel.isVisible()) await page.keyboard.press('F2');
+          }
+        }
+        return {ok:true,value:await display()};
+      }
       case 'open':
         if (!scenes.includes(message.scene)) throw Error('Unknown scene');
         current='loading';
@@ -154,8 +216,16 @@ async function host(scene) {
       web.listen(0,'127.0.0.1');await once(web,'listening');
       url='http://127.0.0.1:'+web.address().port+'/?dev=1';
       const {chromium}=createRequire(import.meta.url)(tools.playwright);
-      browser=await chromium.launch({channel:'chromium',headless:process.env.KR_DEV_HEADLESS==='1',args:['--enable-unsafe-webgpu','--ignore-gpu-blocklist']});
-      page=await browser.newPage({viewport:{width:1024,height:768}});
+      const headless=process.env.KR_DEV_HEADLESS==='1';
+      browser=await chromium.launch({channel:'chromium',headless,args:['--enable-unsafe-webgpu','--ignore-gpu-blocklist','--start-maximized']});
+      let viewport=headless?{width:1920,height:1080}:null;
+      if(process.env.KR_DEV_VIEWPORT) {
+        const match=/^(\d+)x(\d+)$/.exec(process.env.KR_DEV_VIEWPORT);
+        if(!match || !match.slice(1).every(v=>Number(v)>0 && Number(v)<=8192)) throw Error('Invalid KR_DEV_VIEWPORT, expected WIDTHxHEIGHT');
+        viewport={width:Number(match[1]),height:Number(match[2])};
+      }
+      emulatedViewport=viewport!==null;
+      page=await browser.newPage({viewport});
       await enter(page,url,scene);current=scene;
     })();
     await ready;
@@ -173,9 +243,11 @@ async function cli([op, ...args]) {
   else if(op==='open') result=await request({op,scene:args[0]});
   else if(op==='shot') result=await request({op,name:args[0]||'scene'});
   else if(op==='call') result=await request({op,line:args.join(' ')});
+  else if(op==='fullscreen') result=await request({op,mode:args[0]||'status'});
+  else if(op==='viewport' && [0,2].includes(args.length)) result=await request({op,...(args.length?{width:Number(args[0]),height:Number(args[1])}:{})});
   else if(['status','stop'].includes(op)) result=await request({op});
   else {
-    console.log('game-dev start [axis|allies|entrance|menu] | open SCENE | status | call COMMAND [ARGS] | shot LABEL | stop | mcp');
+    console.log('game-dev start [axis|allies|entrance|menu] | open SCENE | status | viewport [WIDTH HEIGHT] | fullscreen [on|off|status] | call COMMAND [ARGS] | shot LABEL | stop | mcp');
     if(op && op!=='help') process.exitCode=2;
     return;
   }

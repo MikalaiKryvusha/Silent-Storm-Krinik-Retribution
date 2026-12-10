@@ -19,6 +19,8 @@
         max(12px, env(safe-area-inset-left));
       display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none;
     }
+    #fullscreen-toggle { pointer-events:auto; flex-shrink:0; color:#e8edf7; background:#0b1018e8; border:1px solid #526079; border-radius:6px; padding:7px 10px; cursor:pointer }
+    .viewport-bar[hidden] { display:none }
     #status, #render-settings {
       padding: 8px 12px; border: 1px solid #526079; border-radius: 8px;
       background: rgb(8 11 18 / 82%); font-size: 14px;
@@ -35,7 +37,8 @@
 </head>
 <body>
   <canvas id="canvas" tabindex="-1" data-pointer-count="0" aria-label="Interactive WebGPU prototype"></canvas>
-  <div class="viewport-bar">
+  <output id="game-error" role="alert" hidden></output>
+  <div class="viewport-bar" hidden>
     <div id="status" data-state="loading" role="status">Loading WebAssembly…</div>
     <details id="native-hud-tools" hidden lang="ru">
       <summary>Камера</summary>
@@ -46,6 +49,7 @@
       <label for="render-fps">Render limit</label>
       <input id="render-fps" type="number" min="0" step="any" placeholder="Auto" inputmode="decimal">
     </details>
+    <button id="fullscreen-toggle" type="button" aria-pressed="false">Полный экран</button>
   </div>
   <section id="native-mission-top" lang="ru" aria-label="Верхняя панель миссии" hidden></section>
   <section id="native-combat-panel" lang="ru" aria-label="Боевая панель" hidden>
@@ -98,6 +102,7 @@
     <script src="mission-camera-input.js"></script>
     <script type="module" src="engine-main-menu.js"></script>
     <script type="module" src="dev-console.js"></script>
+    <script type="module" src="fullscreen.js"></script>
   <script src="kr.js"></script>
 </body>
 </html>

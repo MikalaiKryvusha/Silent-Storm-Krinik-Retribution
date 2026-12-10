@@ -75,7 +75,7 @@ if(KR_TERRAIN_MESH_SOURCE)
     target_sources(kr PRIVATE actor_view.cpp portrait_view.cpp)
     target_link_libraries(kr PRIVATE kr_actor_geometry kr_actor_pose kr_stance kr_scene_squad)
     set(actorFiles placement.txt stance.txt Geometries/1793 Geometries/67329 Geometries/132865 Geometries/198401
-                 Binds/1793 Skeletons/8 Animations/687 Animations/685 Textures/1882 Textures/6761 Textures/1884 Textures/1885
+                 Binds/1793 Skeletons/8 Animations/687 Animations/685 Animations/661 Textures/1882 Textures/6761 Textures/1884 Textures/1885
                  Fritz/face.geom Fritz/glasses-frame.geom Fritz/glasses-lenses.geom Textures/2176 Textures/2198 Textures/2197
                  ${KR_SQUAD_FILES})
     list(REMOVE_DUPLICATES actorFiles)

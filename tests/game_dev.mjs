@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 
 // Keep smoke tests independent of the visible session that the owner and agent are inspecting.
 process.env.KR_DEV_SESSION = 'smoke-' + process.pid;
+process.env.KR_DEV_VIEWPORT = '1280x720';
 process.env.KR_DEV_HEADLESS = process.env.KR_BROWSER_HEADED === '1' ? '0' : '1';
 const { startGame, request } = await import('../tools/game-dev.mjs');
 const cli = resolve(import.meta.dirname, '../tools/game-dev.mjs');
@@ -60,8 +61,16 @@ try {
   assert.deepEqual(hello.result.capabilities,{tools:{}});
   mcp.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
   const list=await rpc('tools/list',{});
-  assert.equal(list.result.tools.length,5);
+  assert.equal(list.result.tools.length,6);
   const invoke=async(name,args)=>(await rpc('tools/call',{name,arguments:args})).result;
+  for (const mode of ['on','off']) {
+    const full=await invoke('sskr_fullscreen',{mode});
+    assert.equal(full.isError,false,full.content[0].text);
+    const display=JSON.parse(full.content[0].text).value;
+    assert.equal(display.fullscreen,mode==='on');
+    assert.deepEqual(display.buffer,display.gpu);
+    assert.deepEqual(display.buffer,display.css.map(n=>Math.round(n*display.dpr)));
+  }
   assert.equal((await rpc('tools/call',{name:'sskr_screenshot',arguments:{label:'../outside'}})).error.code,-32602);
   const changed=await invoke('sskr_command',{command:'campaign.goal 6'});
   assert.equal(changed.isError,false);
@@ -71,6 +80,7 @@ try {
   assert.deepEqual(Buffer.from(photo.content[1].data,'base64'),readFileSync(JSON.parse(photo.content[0].text).value.path));
   const reopened=await invoke('sskr_open_scene',{scene:'entrance'});
   assert.equal(JSON.parse(reopened.content[0].text).value.variant,3845);
+  assert.deepEqual((await call('render.info')).actorTriangles,{Fritz:2161,Klaus:2133,Rocco:1856});
   const entranceTargets=await call('scene.targets');
   for (const name of ['unit.Fritz','unit.Rocco','unit.Klaus']) {
     assert.deepEqual((await call('camera.frame '+name)).anchor,entranceTargets[name]);
@@ -80,6 +90,21 @@ try {
   const crouch=await invoke('sskr_command',{command:'unit.stance crouch'});
   assert.deepEqual(JSON.parse(crouch.content[0].text).value,{stance:'crouch',ap:52});
   assert.deepEqual(await call('unit.stance crouch'),{stance:'crouch',ap:52});
+  async function awaitClip(id,min,max) {
+    const end=Date.now()+6500;
+    while(Date.now()<end) {
+      const observed=await call('render.info');
+      if(observed.clip===id && observed.progress>=min && observed.progress<=max) return observed;
+      await new Promise(resolve=>setTimeout(resolve,30));
+    }
+    throw Error('Animation did not reach clip '+id+' between '+min+' and '+max);
+  }
+  await awaitClip(685,0.999,1);
+  assert.deepEqual(await call('unit.stance stand'),{stance:'stand',ap:51});
+  const rising=await awaitClip(661,0.1,0.65);
+  const later=await awaitClip(661,0.7,0.99);
+  assert.ok(later.progress>rising.progress);
+  await awaitClip(687,0,1);
   assert.equal((await invoke('sskr_command',{command:'campaign.goal 6'})).isError,true);
   const finished=once(mcp,'close');
   mcp.stdin.end();

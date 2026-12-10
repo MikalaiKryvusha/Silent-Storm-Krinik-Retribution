@@ -1,5 +1,5 @@
 // The panel, Playwright and the external CLI all call the same registered WASM method.
-if (new URLSearchParams(location.search).has('dev')) {
+{
   const call = (line = 'help') => {
     if (typeof line !== 'string' || /[\0\r\n]/.test(line) || line.length > 2048) return { ok:false, error:'Expected one command line (up to 2048 characters)' };
     if (document.documentElement.dataset.devRuntime !== 'ready' || !window.Module?._kr_dev_command)
@@ -7,9 +7,6 @@ if (new URLSearchParams(location.search).has('dev')) {
     return JSON.parse(Module.ccall('kr_dev_command', 'string', ['string'], [line]));
   };
   window.sskrDev = Object.freeze({ call });
-  const toggle = document.createElement('button');
-  toggle.id = 'dev-toggle';
-  toggle.textContent = 'Пульт · F2';
   const panel = document.createElement('section');
   panel.id = 'dev-console';
   panel.hidden = true;
@@ -17,9 +14,19 @@ if (new URLSearchParams(location.search).has('dev')) {
   panel.innerHTML = '<header><strong>Пульт разработчика</strong><button type="button" aria-label="Закрыть">×</button></header>'+
     '<nav aria-label="Инспекция"></nav><form><input aria-label="Команда движка" list="dev-command-names" autocomplete="off" placeholder="help"><datalist id="dev-command-names"></datalist><button>Вызвать</button></form>'+
     '<pre aria-live="polite"></pre>';
-  document.querySelector('.viewport-bar').append(toggle);
   document.body.append(panel);
   const form = panel.querySelector('form'), input = panel.querySelector('input'), output = panel.querySelector('pre');
+  const bar = document.querySelector('.viewport-bar');
+  panel.querySelector('header').after(bar);
+  bar.hidden = false;
+  panel.append(document.getElementById('scene-controls'));
+  const status = document.getElementById('status'), gameError = document.getElementById('game-error');
+  function showError() {
+    gameError.hidden = status.dataset.state !== 'error';
+    gameError.textContent = gameError.hidden ? '' : status.textContent;
+  }
+  new MutationObserver(showError).observe(status,{attributes:true,childList:true,subtree:true});
+  showError();
   const history = [];
   let index = 0;
   function run(line) {
@@ -29,15 +36,12 @@ if (new URLSearchParams(location.search).has('dev')) {
     index = history.length;
   }
   function show(open) {
-    panel.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open;
     if (!open) { document.querySelector('#canvas')?.focus(); return; }
     const result = call('help');
     if (result.ok) panel.querySelector('datalist').replaceChildren(...result.value.map(cmd => new Option(cmd.description, cmd.name)));
     input.focus();
   }
-  toggle.setAttribute('aria-controls',panel.id);
-  toggle.setAttribute('aria-expanded','false');
-  toggle.onclick = () => show(panel.hidden);
   panel.querySelector('header button').onclick = () => show(false);
   form.onsubmit = event => { event.preventDefault();run(input.value.trim() || 'help');input.select(); };
   for (const [label, command] of [['Сцена','scene.state'],['Точки','scene.targets'],['К центру','camera.frame center'],['Камеры','camera.presets']]) {
@@ -55,4 +59,5 @@ if (new URLSearchParams(location.search).has('dev')) {
     index = Math.max(0, Math.min(history.length, index + (event.key === 'ArrowUp' ? -1 : 1)));
     input.value = history[index] || '';
   });
+  if (new URLSearchParams(location.search).get('dev') === 'panel') show(true);
 }

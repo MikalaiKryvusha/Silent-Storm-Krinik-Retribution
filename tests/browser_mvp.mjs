@@ -96,7 +96,7 @@ async function checkNativeHud(browser) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(sceneUrl);
-    await page.locator('#status[data-state=ready]').waitFor();
+    await page.locator('#status[data-state=ready]').waitFor({ state: 'attached' });
     const panel = page.locator('#native-combat-panel');
     assert.equal(await panel.count(), 1, 'there is an original-data combat panel');
     await panel.waitFor({ state: 'visible' });
@@ -175,7 +175,8 @@ async function checkHud(browser) {
     try {
       await page.route('**/native-ui/layout.json', route => route.fulfill({ status: 404 }));
       await page.goto(sceneUrl);
-      await page.locator('#status[data-state=ready]').waitFor();
+      await page.locator('#status[data-state=ready]').waitFor({ state: 'attached' });
+      await page.keyboard.press('F2');
       const state = page.locator('#actor-state');
       const name = state.locator('#hud-actor-name');
       const ap = state.locator('#hud-actor-ap');
@@ -190,9 +191,13 @@ async function checkHud(browser) {
       for (const size of ['standard', 'large']) {
         assert.equal(await page.locator('#scene-controls').getAttribute('data-size'), size);
         const [actor, commands] = await Promise.all(['.hud-actor', '.hud-commands'].map(selector => page.locator(selector).boundingBox()));
-        assert.ok(actor.x >= 0 && actor.x + actor.width < commands.x);
-        assert.ok(commands.x + commands.width <= width);
-        assert.ok(actor.y + actor.height <= height && commands.y + commands.height <= height);
+        assert.ok(actor.x >= 0 && commands.x >= 0);
+        assert.ok(actor.x + actor.width <= width && commands.x + commands.width <= width);
+        assert.ok(actor.x + actor.width <= commands.x || actor.y + actor.height <= commands.y,
+          'actor and commands remain separate when the developer panel wraps');
+        await stance.scrollIntoViewIfNeeded();
+        const reachable = await stance.boundingBox();
+        assert.ok(reachable.y >= 0 && reachable.y + reachable.height <= height);
         const heightOfButton = (await stance.boundingBox()).height;
         const fontSize = await ap.evaluate(element => getComputedStyle(element).fontSize);
         assert.ok(heightOfButton >= (size === 'large' ? 60 : 44));
@@ -207,7 +212,7 @@ async function checkHud(browser) {
       assert.equal(await ap.textContent(), '52');
       assert.deepEqual(errors, []);
       await page.reload({ waitUntil: 'load' });
-      await page.locator('#status[data-state=ready]').waitFor();
+      await page.locator('#status[data-state=ready]').waitFor({ state: 'attached' });
       assert.equal(await scale.getAttribute('aria-pressed'), 'true', 'the HUD scale survives reload');
     } finally {
       await page.close();
@@ -318,7 +323,8 @@ async function checkRenderCadence(browser) {
       };
     });
     await page.goto(sceneUrl);
-    await page.locator('#status[data-state=ready]').waitFor();
+    await page.locator('#status[data-state=ready]').waitFor({ state: 'attached' });
+    await page.keyboard.press('F2');
     await page.locator('#render-settings summary').click();
     for (const target of ['30', '600', '']) {
       await page.getByLabel('Render limit').fill(target);
@@ -398,16 +404,18 @@ async function checkTerrain(browser) {
   });
   try {
     await page.goto(sceneUrl);
-    await page.locator('#status[data-state=ready]').waitFor();
+    await page.locator('#status[data-state=ready]').waitFor({ state: 'attached' });
     assert.match(await page.locator('#status').textContent(), /Entrance|height field/);
     assert.equal(await page.locator('#status').getAttribute('data-engine-startup'), 'mainmenu');
     console.log('Engine startup: the retained loader dispatched mainmenu from start.cfg.');
     if (actorView) {
       await page.locator('#native-combat-panel').waitFor({ state: 'visible' });
+      await page.keyboard.press('F2');
       await page.locator('#native-hud-tools summary').click();
     }
     const overview = page.getByRole('button', { name: 'Обзор', exact: true });
     if (await overview.isVisible()) await overview.click();
+    if (actorView) await page.keyboard.press('F2');
     const read = () => page.locator('#canvas').evaluate(canvas => new Promise(resolve => requestAnimationFrame(() => {
       requestAnimationFrame(async () => {
         const context = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d');
@@ -444,7 +452,7 @@ async function checkTerrain(browser) {
     assert.deepEqual((await read()).hash, initial.hash, 'inverse orbit restores the same surface');
     if (actorView) {
       assert.deepEqual(missionReceipts, ['[KR] Entrance OnEnterZone: PlatformPlace=0 ETStoreState=0 object stage calls=2']);
-      await page.getByRole('button', { name: 'К бойцу' }).click();
+      await clickDevControl(page, 'К бойцу');
       const standing = await read();
       const state = page.locator('#actor-state');
       const startAP = Number(await state.getAttribute('data-ap'));
@@ -463,9 +471,11 @@ async function checkTerrain(browser) {
       await page.screenshot({ path: join(root, 'build', 'entrance-fritz-crouching.png') });
       await page.keyboard.press('x');
       assert.equal(Number(await state.getAttribute('data-ap')), startAP - 2 * cost);
+      await page.waitForFunction(() => window.sskrDev.call('render.info').value?.clip === 661);
+      await page.waitForFunction(() => window.sskrDev.call('render.info').value?.clip === 687);
       assert.deepEqual((await read()).hash, standing.hash, 'return to standing restores the skinned mesh');
-      await page.getByRole('button', { name: 'Показать карту' }).click();
-      await page.getByRole('button', { name: 'Камера миссии' }).click();
+      await clickDevControl(page, 'Показать карту');
+      await clickDevControl(page, 'Камера миссии');
       const nativeView = await read();
       assert.notDeepEqual(nativeView.hash, initial.hash);
       assert.notDeepEqual(nativeView.hash, standing.hash);
@@ -479,7 +489,7 @@ async function checkTerrain(browser) {
       await page.evaluate(() => { sceneryProbe.hidden = false; });
       assert.deepEqual((await read()).hash, nativeView.hash, 'restoring scenery restores the same pixels');
       console.log('Static scenery: 224 instances in 11 batches, visible in the mission camera.');
-      await page.getByRole('button', { name: 'Обзор' }).click();
+      await clickDevControl(page, 'Обзор');
     }
     await page.mouse.move(400, 300);
     await page.mouse.wheel(120, 0);
@@ -515,7 +525,7 @@ async function checkMaterial(browser) {
       if (message.text().includes('[KR] WebGPU error')) errors.push(message.text());
     });
     await page.goto(sceneUrl);
-    await page.locator('#status[data-state=ready]').waitFor();
+    await page.locator('#status[data-state=ready]').waitFor({ state: 'attached' });
     assert.match(await page.locator('#status').textContent(), /1971/);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     // At 1:1 scale the material occupies the center 64 rows. Compare the displayed surface.
@@ -552,7 +562,7 @@ async function checkGraphicsUnavailable(browser, scenario, expected) {
     }, scenario);
     await page.goto(sceneUrl, { waitUntil: 'load' });
     const status = page.locator('#status');
-    await page.locator('#status[data-state="error"]').waitFor({ timeout: 5000 }).catch(async error => {
+    await page.locator('#status[data-state="error"]').waitFor({ state: 'attached', timeout: 5000 }).catch(async error => {
       throw new Error(`${scenario}: ${await status.textContent()}, page errors: ${errors.join(' | ')}`, { cause: error });
     });
     assert.equal(await status.textContent(), expected, scenario);
@@ -772,7 +782,7 @@ async function checkIntroTerrains(browser) {
       }, variant === 6102 ? 94 : 95);
       await page.getByRole('main', { name: 'Character appearance' }).getByRole('button', { name: 'NEXT' }).click();
       const state = page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`);
-      await state.waitFor();
+      await state.waitFor({ state: 'attached' });
       assert.match(await state.textContent(), /sequence pending/);
       const frame = page.locator('#engine-sequence-frame > div');
       assert.equal(await frame.count(), 2);
@@ -784,7 +794,7 @@ async function checkIntroTerrains(browser) {
       assert.ok(top[0] === 0 && Math.abs(top[1] - 25) < cssTolerance && top[2] === 800);
       assert.ok(Math.abs(bottom[0] - 465.625) < cssTolerance &&
         Math.abs(bottom[1] - 134.375) < cssTolerance && bottom[2] === 800);
-      await page.locator('#status[data-intro-interface-event="1"]').waitFor();
+      await page.locator('#status[data-intro-interface-event="1"]').waitFor({ state: 'attached' });
       assert.deepEqual(await page.evaluate(() => [window.foreignIntroEvent, Module._kr_post_intro_interface_event(1)]), [0, 0]);
       assert.match(await state.textContent(), /sequence pending/);
       assert.deepEqual(lookups, [
@@ -913,11 +923,23 @@ async function checkCameraControls(page) {
   console.log('Axis camera: middle and Ctrl+right pan, arrow tap/hold, Ctrl+arrow rotation, Page Up, wheel and edge scrolling passed.');
 }
 
+async function clickDevControl(page, name) {
+  await page.keyboard.press('F2');
+  await page.locator('#dev-console').getByRole('button', { name, exact:true }).click();
+  await page.keyboard.press('F2');
+}
+
 async function checkDeveloperPanel(browser) {
   const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
   try {
     await page.goto(rootUrl + '?scene=entrance&dev=1');
-    await page.locator('#status[data-state=ready]').waitFor();
+    await page.locator('#status[data-state=ready]').waitFor({ state: 'attached' });
+    assert.ok(await page.locator('#dev-console').isHidden());
+    for (const id of ['status','render-settings','native-hud-tools','fullscreen-toggle']) {
+      assert.equal(await page.locator('#dev-console #' + id).count(),1);
+      assert.ok(await page.locator('#' + id).isHidden());
+    }
+    assert.equal(await page.locator('#dev-toggle').count(),0);
     await page.keyboard.press('F2');
     const panel = page.getByRole('region', { name: 'Пульт разработчика' });
     await panel.waitFor();
@@ -931,6 +953,7 @@ async function checkDeveloperPanel(browser) {
     assert.match(await panel.locator('pre').textContent(), /"projection": "perspective"/);
     await page.keyboard.press('Escape');
     assert.ok(await panel.isHidden());
+    assert.ok(await page.locator('#native-combat-panel').isVisible());
     console.log('Developer panel: F2, direct stance call, real AP readback and camera framing passed.');
   } finally { await page.close(); }
 }
@@ -963,7 +986,7 @@ async function checkStartupConfigFailure(browser) {
     await changeStartupConfig(page, null);
     await page.goto(rootUrl);
     const status = page.locator('#status[data-state=error]');
-    await status.waitFor();
+    await status.waitFor({ state: 'attached' });
     assert.equal(await status.textContent(), 'Engine startup did not request the main menu');
     assert.equal(await status.getAttribute('data-engine-startup'), null);
     console.log('Engine startup: a missing start.cfg stopped the normal entry.');
@@ -985,7 +1008,7 @@ async function checkStartupConfigExec(browser) {
     });
     await page.goto(sceneUrl);
     const status = page.locator('#status[data-state=ready]');
-    await status.waitFor();
+    await status.waitFor({ state: 'attached' });
     assert.equal(await status.getAttribute('data-engine-startup'), 'mainmenu');
     assert.deepEqual(scripts, ['Executing /start.cfg', 'Executing /nested-start.cfg']);
     console.log('Engine startup: the original exec handler dispatched the included mainmenu command.');
