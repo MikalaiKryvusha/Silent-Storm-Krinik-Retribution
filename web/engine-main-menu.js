@@ -24,7 +24,7 @@ async function showMainMenu() {
   try {
     const response = await fetch('./main-menu/layout.json');
     if (!response.ok) throw new Error(`Menu data request failed (${response.status})`);
-    const { screen, logo, rows, sideRows, heroRows, presets } = await response.json();
+    const { screen, logo, rows, sideRows, heroRows, presets, faceButtons, facePreview } = await response.json();
     const menu = document.createElement('main');
     menu.id = 'engine-main-menu';
     menu.style.aspectRatio = `${screen[0]} / ${screen[1]}`;
@@ -41,14 +41,34 @@ async function showMainMenu() {
       logoImages.push(image);
     }
     function render(state) {
-      menu.setAttribute('aria-label', state.hero ? 'Character selection' : state.campaign ? 'Campaign options' : 'Silent Storm main menu');
+      const label = state.appearance ? 'Character appearance' : state.hero ? 'Character selection' :
+        state.campaign ? 'Campaign options' : 'Silent Storm main menu';
+      menu.setAttribute('aria-label', label);
       menu.dataset.side = state.sideRecord ?? 0;
       menu.dataset.difficulty = state.difficultyRecord ?? 0;
       menu.dataset.personage = state.personage ?? 0;
       menu.dataset.nationality = state.nationality ?? 0;
+      menu.dataset.globalMap = state.globalMap ?? 0;
+      menu.dataset.scenario = state.scenario ?? 0;
+      menu.dataset.zone = state.zone ?? 0;
+      menu.dataset.mission = state.mission ?? 0;
       const focused = document.activeElement?.dataset.command;
       menu.replaceChildren(...(state.campaign ? [] : logoImages));
-      if (state.hero) {
+      if (state.appearance) {
+        const selected = presets[state.sideRecord].find(item =>
+          item.personage === state.personage && item.nationality === state.nationality);
+        const name = document.createElement('p');
+        name.className = 'engine-hero-name';
+        name.textContent = selected.caption;
+        place(name, facePreview, screen);
+        menu.append(name);
+        for (const item of faceButtons) {
+          const button = commandButton(item, item.command !== 'cancel');
+          button.className = 'engine-face-command';
+          place(button, item.rect, screen);
+          menu.append(button);
+        }
+      } else if (state.hero) {
         for (const item of presets[state.sideRecord]) {
           const button = commandButton(item, false);
           button.className = 'engine-hero-preset';
@@ -57,12 +77,12 @@ async function showMainMenu() {
           menu.append(button);
         }
       }
-      for (const row of state.hero ? heroRows : state.campaign ? sideRows : rows) {
+      for (const row of state.appearance ? [] : state.hero ? heroRows : state.campaign ? sideRows : rows) {
         const buttons = document.createElement('div');
         buttons.className = 'engine-menu-row';
         place(buttons, row.rect, screen);
         for (const item of row.items) {
-          const disabled = state.hero ? item.command !== 'cancel' :
+          const disabled = state.hero ? item.command !== 'cancel' && !(item.command === 'play' && state.personage) :
             state.campaign ? item.command === 'next' && !state.side : item.command !== 'campaign';
           const button = commandButton(item, disabled);
           if (state.campaign && !state.hero && !['next', 'cancel'].includes(item.command)) {

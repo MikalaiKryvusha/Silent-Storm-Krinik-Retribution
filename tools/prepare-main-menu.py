@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT_CONTAINER = 347  # CMainMenuInterface::Initialize
 SIDE_CONTAINER = 353  # CSideMenuInterface::Initialize
 HERO_CONTAINER = 354  # CHeroMenuInterface::Initialize
+FACE_CONTAINER = 361  # CFaceGenMenuInterface::Initialize
 NUMBER = r"(?:0x[0-9a-f]+|\d+)"
 MENU_BUTTON = re.compile(
     rf'pButtonsLine([12]?)->AddHoverButton\(\s*"([^"]+)",\s*{NUMBER},\s*'
@@ -19,6 +20,11 @@ MENU_BUTTON = re.compile(
     re.IGNORECASE,
 )
 SCRIPT_BUTTON = re.compile(r'AddScriptButton\(\s*pButtonsLine([12]),\s*"([^"]+)",\s*(\d+),')
+FACE_BUTTON = re.compile(
+    rf'(?P<widget>p(?:Play|Back|CustomHead)) = new CHoverButton\( sEvent\.pLoader->GetControl\( "(?P<control>[^"]+)" \) \);'
+    rf'[\s\S]*?(?P=widget)->AddTextState\( CHoverButton::STATE_NORMAL,\s*GetDBString\(\s*{NUMBER}\s*\)\s*\+'
+    rf'\s*GetDBString\(\s*({NUMBER})\s*\)',
+)
 
 
 def rect(row, origin=(0, 0)):
@@ -45,6 +51,8 @@ def menu_rows(source, controls, labels, container, patterns, names=("line_1", "l
 def hero_presets(database, raster, controls, labels):
     sides = {row["ID"]: row for row, _ in raster["table_rows"](database, 95)}
     people = {row["ID"]: row for row, _ in raster["table_rows"](database, 0xE0000004)}
+    maps = {row["ID"]: row for row, _ in raster["table_rows"](database, 16)}
+    zones = {row["ID"]: row for row, _ in raster["table_rows"](database, 79)}
     views = {}
     records = []
     for side_id in (1, 2):
@@ -64,7 +72,12 @@ def hero_presets(database, raster, controls, labels):
                     "nationality": nationalities[number - 1],
                     "rect": rect(controls[HERO_CONTAINER, command]),
                 })
-        records.append(" ".join(map(str, [side_id, *nationalities, *personages])))
+        world = maps[side["GlobalMap"]]
+        start = zones[world["StartZoneID"]]
+        if start["Scenario"] != world["Scenario"] or start["TemplateID1"] <= 0:
+            raise ValueError(f"invalid campaign start zone for side {side_id}")
+        values = [side_id, *nationalities, *personages, world["ID"], world["Scenario"], start["ID"], start["TemplateID1"]]
+        records.append(" ".join(map(str, values)))
     return views, "\n".join(records) + "\n"
 
 
@@ -75,6 +88,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--side-source", type=Path, required=True)
     parser.add_argument("--hero-source", type=Path, required=True)
+    parser.add_argument("--face-source", type=Path, required=True)
     args = parser.parse_args()
     raster = runpy.run_path(str(Path(__file__).with_name("extract-raster-assets.py")))
     database = str(args.complete / "game.db")
@@ -90,6 +104,13 @@ def main():
     side_rows = menu_rows(args.side_source, controls, labels, SIDE_CONTAINER, (MENU_BUTTON, SCRIPT_BUTTON))
     hero_rows = menu_rows(args.hero_source, controls, labels, HERO_CONTAINER, (MENU_BUTTON,), ("line",), (3,))
     preset_views, preset_records = hero_presets(database, raster, controls, labels)
+    face_buttons = [
+        {"command": command, "caption": re.sub(r"<[^>]+>", "", labels[int(caption, 0)]),
+         "rect": rect(controls[FACE_CONTAINER, command])}
+        for _, command, caption in FACE_BUTTON.findall(args.face_source.read_text(encoding="latin-1"))
+    ]
+    if {button["command"] for button in face_buttons} != {"play", "cancel", "customhead"}:
+        raise ValueError("unexpected face confirmation controls in the source")
 
     args.output.mkdir(parents=True, exist_ok=True)
     logo = controls[ROOT_CONTAINER, "logo"]
@@ -104,10 +125,11 @@ def main():
         layers.append({"src": filename, "rect": rect(layer, rect(logo)[:2])})
 
     config = {"screen": [container["Width"], container["Height"]], "logo": layers, "rows": rows, "sideRows": side_rows,
-              "heroRows": hero_rows, "presets": preset_views}
+              "heroRows": hero_rows, "presets": preset_views,
+              "faceButtons": face_buttons, "facePreview": rect(controls[FACE_CONTAINER, "unitshow"])}
     (args.output / "layout.json").write_text(json.dumps(config, ensure_ascii=False) + "\n", encoding="utf-8")
     (args.output / "hero-presets.txt").write_text(preset_records, encoding="ascii")
-    print("Engine menu: containers 347, 353 and 354, two logo layers and six presets per side")
+    print("Engine menu: containers 347, 353, 354 and 361, six presets and the start zone per side")
 
 
 if __name__ == "__main__":

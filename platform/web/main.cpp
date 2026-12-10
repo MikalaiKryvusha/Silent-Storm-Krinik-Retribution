@@ -460,12 +460,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command)
   const auto state = kr::startup::dispatchMenuCommand(command);
   EM_ASM({
     window.dispatchEvent(new CustomEvent('kr-engine-menu-state', { detail: {
-      campaign: Boolean($0), hero: Boolean($1),
-      side: UTF8ToString($2), difficulty: UTF8ToString($3),
-      sideRecord: $4, difficultyRecord: $5, personage: $6, nationality: $7
+      campaign: Boolean($0), hero: Boolean($1), appearance: Boolean($2),
+      side: UTF8ToString($3), difficulty: UTF8ToString($4),
+      sideRecord: $5, difficultyRecord: $6, personage: $7, nationality: $8,
+      globalMap: $9, scenario: $10, zone: $11, mission: $12
     } }));
-  }, state.campaign, state.hero, state.side, state.difficulty, state.sideRecord, state.difficultyRecord,
-     state.personage, state.nationality);
+  }, state.campaign, state.hero, state.appearance, state.side, state.difficulty, state.sideRecord,
+     state.difficultyRecord, state.personage, state.nationality, state.globalMap, state.scenario,
+     state.zone, state.mission);
 }
 #endif
 

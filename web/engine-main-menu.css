@@ -41,7 +41,8 @@ body.engine-main-menu-visible {
   align-items: center;
 }
 
-.engine-menu-row button {
+.engine-menu-row button,
+.engine-face-command {
   padding: 0;
   border: 0;
   background: none;
@@ -51,6 +52,7 @@ body.engine-main-menu-visible {
 }
 
 .engine-menu-row button:enabled,
+.engine-face-command:enabled,
 .engine-hero-preset {
   color: #935712;
   cursor: pointer;
@@ -68,6 +70,19 @@ body.engine-main-menu-visible {
 .engine-hero-preset:hover,
 .engine-hero-preset[aria-pressed="true"] {
   color: #db821b;
+}
+
+.engine-face-command,
+.engine-hero-name {
+  position: absolute;
+}
+
+.engine-hero-name {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #db821b;
+  font: normal 3.5cqw Impact, sans-serif;
 }
 
 .engine-menu-row button:enabled:hover,

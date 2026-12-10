@@ -11,15 +11,25 @@
 #include <fstream>
 
 namespace {
-bool loadPresets(int side, kr::startup::HeroPresets& output) {
+struct CampaignStart {
+  int globalMap = 0;
+  int scenario = 0;
+  int zone = 0;
+  int mission = 0;
+};
+
+bool loadPresets(int side, kr::startup::HeroPresets& output, CampaignStart& start) {
   std::ifstream file("/hero-presets.txt");
   int id;
   kr::startup::HeroPresets presets;
+  CampaignStart route;
   while (file >> id >> presets.pNationality1 >> presets.pNationality2 >> presets.pNationality3) {
     for (int& personage : presets.defaultPersesSet) file >> personage;
+    file >> route.globalMap >> route.scenario >> route.zone >> route.mission;
     if (!file) return false;
     if (id == side) {
       output = presets;
+      start = route;
       return true;
     }
   }
@@ -53,29 +63,38 @@ kr::startup::MenuState kr::startup::dispatchMenuCommand(const char* command) {
   static struct Menu {
     bool campaign = false;
     bool hero = false;
+    bool appearance = false;
     CampaignSelection selection;
     HeroPresets presets;
     HeroSelection selectedHero;
+    CampaignStart start;
 
     Menu() {
       for (const char* command : {"campaign", "cancel", "axis", "allies", "easy", "normal", "hard",
-                                  "next", "n1male", "n1female", "n2male", "n2female", "n3male", "n3female"}) {
+                                  "next", "n1male", "n1female", "n2male", "n2female", "n3male", "n3female", "play"}) {
         NGlobal::RegisterCmd(command, [](const std::string& name, const std::vector<std::wstring>&, void* context) {
           auto& menu = *static_cast<Menu*>(context);
           if (name == "campaign") {
             menu.campaign = true;
             menu.hero = false;
+            menu.appearance = false;
             menu.selection = {};
+            menu.start = {};
           } else if (name == "cancel") {
-            if (menu.hero) {
+            if (menu.appearance) {
+              menu.appearance = false;
+            } else if (menu.hero) {
               menu.hero = false;
               menu.selectedHero = {};
+              menu.start = {};
             } else {
               menu.campaign = false;
             }
           } else if (name == "next" && menu.campaign && !menu.hero && menu.selection.eSide != CampaignSelection::SIDE_NONE) {
-            menu.hero = loadPresets(menu.selection.eSide, menu.presets);
+            menu.hero = loadPresets(menu.selection.eSide, menu.presets, menu.start);
             menu.selectedHero = {};
+          } else if (name == "play" && menu.hero && menu.selectedHero.pSelectedPers > 0) {
+            menu.appearance = true;
           } else if (menu.hero) {
             menu.selectedHero.select(name, &menu.presets);
           } else if (menu.campaign) {
@@ -92,9 +111,11 @@ kr::startup::MenuState kr::startup::dispatchMenuCommand(const char* command) {
   return {
     menu.campaign,
     menu.hero,
+    menu.appearance,
     side == CampaignSelection::SIDE_NONE ? "" : side == CampaignSelection::SIDE_AXIS ? "axis" : "allies",
     difficulty == CampaignSelection::DIF_EASY ? "easy" :
       difficulty == CampaignSelection::DIF_NORMAL ? "normal" : "hard",
     side, menu.selection.difficultyRecord(), menu.selectedHero.pSelectedPers, menu.selectedHero.pNationality,
+    menu.start.globalMap, menu.start.scenario, menu.start.zone, menu.start.mission,
   };
 }

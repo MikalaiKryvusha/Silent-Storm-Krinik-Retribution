@@ -8,12 +8,17 @@ bool requestsMainMenu(const char* path);
 struct MenuState {
   bool campaign;
   bool hero;
+  bool appearance;
   const char* side;
   const char* difficulty;
   int sideRecord;
   int difficultyRecord;
   int personage;
   int nationality;
+  int globalMap;
+  int scenario;
+  int zone;
+  int mission;
 };
 
 MenuState dispatchMenuCommand(const char* command);

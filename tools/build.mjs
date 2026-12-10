@@ -79,7 +79,8 @@ if (command === 'check') {
     run('python', ['-B', 'tools/prepare-main-menu.py', join(root, 'upstream/Complete'),
       join(staged, 'Main/iMainMenu.cpp'), mainMenu,
       '--side-source', join(staged, 'Main/iSideMenu-original.cpp'),
-      '--hero-source', join(staged, 'Main/iHeroMenu-original.cpp')]);
+      '--hero-source', join(staged, 'Main/iHeroMenu-original.cpp'),
+      '--face-source', join(staged, 'Main/iFaceGen.cpp')]);
     options.push('-DKR_HERO_PRESETS:FILEPATH=' + join(mainMenu, 'hero-presets.txt'));
   }
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });

@@ -590,6 +590,16 @@ async function checkEngineMainMenu(browser) {
     assert.equal(await heroes.getAttribute('data-personage'), '178');
     assert.equal(await heroes.getAttribute('data-nationality'), '14');
     await page.screenshot({ path: join(root, 'build', 'browser-engine-hero-selection.png') });
+    await heroes.getByRole('button', { name: 'NEXT' }).click();
+    const appearance = page.getByRole('main', { name: 'Character appearance' });
+    await appearance.waitFor();
+    assert.equal(await appearance.getAttribute('data-personage'), '178');
+    assert.equal(await appearance.getAttribute('data-global-map'), '4');
+    assert.equal(await appearance.getAttribute('data-scenario'), '1');
+    assert.equal(await appearance.getAttribute('data-zone'), '122');
+    assert.equal(await appearance.getAttribute('data-mission'), '3646');
+    await appearance.getByRole('button', { name: 'BACK' }).click();
+    assert.equal(await heroes.getAttribute('data-personage'), '178');
     await heroes.getByRole('button', { name: 'BACK' }).click();
     assert.equal(await campaign.getByRole('button', { name: 'ALLIES' }).getAttribute('aria-pressed'), 'true');
     await campaign.getByRole('button', { name: 'BACK' }).click();

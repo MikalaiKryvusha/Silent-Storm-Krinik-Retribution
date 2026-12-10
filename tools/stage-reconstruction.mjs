@@ -28,7 +28,7 @@ const sourceSuites = {
   startup: ['FileIO/BasicChunk1.h', 'FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h',
     'Misc/Basic2.cpp', 'Misc/Basic2.h', 'Misc/BasicFactory.h', 'Misc/StdAfx.h',
     'Misc/StrProc.cpp', 'Misc/StrProc.h', 'MiscDll/Commands.cpp', 'MiscDll/Commands.h',
-    'Main/iMainMenu.cpp', 'Main/iSideMenu.cpp', 'Main/iHeroMenu.cpp'],
+    'Main/iMainMenu.cpp', 'Main/iSideMenu.cpp', 'Main/iHeroMenu.cpp', 'Main/iFaceGen.cpp'],
   lua: luaSources,
   ngfx: ['Main/GfxUtils.cpp', 'Main/GfxUtils.h'],
   terrain: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Main/GPixelFormat.h',

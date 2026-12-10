@@ -20,6 +20,8 @@ Windows 11 and headed Chromium. The menu uses the commands from pinned `Main/iMa
 | 2026-12-10 19:04 | `$env:KR_BROWSER_HEADED='1'` then `node tests/browser_mvp.mjs --entrance` | Campaign opened. The test selected Allies and Impossible, clicked Back and confirmed the defaults after re-entry. |
 | 2026-12-10 19:09 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` | The first hero build exposed a native UI namespace in the staged difficulty selection. The staging rule was corrected. |
 | 2026-12-10 19:11 | `cmake --build build/web-terrain` with the corrected engine source and `node tests/browser_mvp.mjs --entrance` with `KR_BROWSER_HEADED=1` after copying the staged layout | Chromium selected Allies and Impossible, opened the hero screen and read personage 178 and nationality 14 from the original selection statements. |
+| 2026-12-10 19:15 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` | Built the appearance controls and the campaign start records. |
+| 2026-12-10 19:17 | `$env:KR_BROWSER_HEADED='1'` then `node tests/browser_mvp.mjs --entrance` | The appearance screen kept personage 178 and the Allied start records 4, 1, 122 and 3646. Back preserved the hero selection. |
 
 ## 4. Checks
 
@@ -33,7 +35,8 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 | Explicit scene entry | pass | `?scene=entrance` drew 224 scenery instances and terrain. |
 | Campaign side and difficulty | pass | The retained selection statements changed the side and difficulty. Re-entry cleared the side and selected Normal. |
 | Hero entry | pass | Next required a side and opened six presets. The first Allied preset selected personage 178 and nationality 14. |
-| Hero confirmation and menu world | skipped | The 3D worlds and campaign launch are still open. |
+| Appearance entry | pass | Next brought the selected hero and original campaign start records to the appearance screen. Back preserved the hero. |
+| Campaign launch and menu world | skipped | The 3D worlds and campaign launch are still open. |
 
 ## 5. Found
 
@@ -46,7 +49,8 @@ None in the 2D screen and direct scene checks.
 - `build/native-campaign-web-build.log`
 - `build/browser-engine-hero-selection.png`
 - `build/native-hero-web-incremental.log`
+- `build/native-face-menu-web-build.log`
 
 ## 7. Verdict
 
-Pass for the 2D menu entry, campaign options and hero selection. Hero confirmation, campaign launch and the 3D backdrops remain open.
+Pass for the 2D menu entry, campaign options, hero selection and the appearance entry. Campaign launch and the 3D backdrops remain open.
