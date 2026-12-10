@@ -67,6 +67,14 @@ async function mountNativeHud() {
   const frame = place(document.createElement('div'), layout.frame.rect);
   frame.className = 'native-hud-frame';
   showSprite(frame, layout.frame.texture, layout.frame.rect);
+  const portraitSpec = layout.portrait;
+  const [, , portraitWidth, portraitHeight] = portraitSpec.rect;
+  const portrait = place(document.getElementById('native-hud-portrait'), portraitSpec.rect);
+  const active = window.Module._kr_start_portrait?.(
+    ...portraitSpec.anchor, portraitSpec.yaw, portraitSpec.pitch, portraitSpec.distance,
+    ...layout.screen, portraitWidth, portraitHeight,
+  );
+  portrait.hidden = !active;
 
   const tab = place(document.createElement('div'), layout.tab.frame.rect);
   tab.className = 'native-hud-tab';

@@ -57,7 +57,7 @@ if(KR_TERRAIN_MESH_SOURCE)
     # actor_view describes Fritz as a SquadActor; the squad record type lives in port/scene-squad.
     add_subdirectory("${CMAKE_SOURCE_DIR}/port/scene-squad" scene-squad)
     target_compile_definitions(kr PRIVATE KR_REFERENCE_ACTOR)
-    target_sources(kr PRIVATE actor_view.cpp)
+    target_sources(kr PRIVATE actor_view.cpp portrait_view.cpp)
     target_link_libraries(kr PRIVATE kr_actor_geometry kr_actor_pose kr_stance kr_scene_squad)
     foreach(file placement.txt stance.txt Geometries/1793 Geometries/67329 Geometries/132865 Geometries/198401
                  Binds/1793 Skeletons/8 Animations/687 Animations/685 Textures/1882 Textures/6761 Textures/1884 Textures/1885

@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 ROOT_CONTAINER = 123
+PORTRAIT_CAMERA = 5025  # CUnitFace::SetUnitFace
 # The original button slots and state textures come from iUnitIconBar.cpp.
 DISABLED_MAIN = [419, 421, 427, 570, 572, None, 509, 508]
 POSE_ICONS = {"stand": 394, "crouch": 392, "runDisabled": 440, "crawlDisabled": 438, "back": 382}
@@ -47,6 +48,9 @@ def main():
         frame = find(children, "background_single")
         info = find(children, "infopanel_singleunit")
         ap = find(info["NestedUIContainerID"], "ap")
+        face = find(info["NestedUIContainerID"], "face")
+        cameras = {row["ID"]: row for row, _ in raster["table_rows"](db, 88, include_floats=True)}
+        camera = cameras[PORTRAIT_CAMERA]
         tabbar = find(children, "unitstabbar")
         tab = find(tabbar["NestedUIContainerID"], "hero_1")
         tab_template = tab["NestedUIContainerID"]
@@ -85,6 +89,11 @@ def main():
             "panel": rect(panel),
             "frame": image(frame),
             "ap": rect(ap, rect(info)[:2]),
+            "portrait": {
+                "rect": rect(face, rect(info)[:2]),
+                "anchor": [camera["AnchorX"], camera["AnchorY"], camera["AnchorZ"]],
+                "yaw": camera["Yaw"], "pitch": camera["Pitch"], "distance": camera["Distance"],
+            },
             "tab": {"frame": tab_frame, "label": tab_label},
             "turn": turn,
             "header": {"rect": rect(header), "frame": header_frame, "buttons": header_buttons},

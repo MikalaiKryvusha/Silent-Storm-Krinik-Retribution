@@ -18,6 +18,9 @@
 #include "terrain_material.h"
 #elif defined(KR_REFERENCE_TERRAIN)
 #include "terrain_view.h"
+#ifdef KR_REFERENCE_ACTOR
+#include "portrait_view.h"
+#endif
 #endif
 
 namespace {
@@ -35,6 +38,7 @@ kr::web::TerrainMaterial material;
 #elif defined(KR_REFERENCE_TERRAIN)
 kr::web::TerrainView terrain;
 #ifdef KR_REFERENCE_ACTOR
+kr::web::PortraitView portrait;
 void updateActorControls() {
   EM_ASM({
     document.getElementById('scene-controls').hidden = false;
@@ -243,6 +247,9 @@ void renderFrame() {
             selectedCell, unit, *movementRange, kBlockedCells, lastRoute);
 #endif
   pass.End();
+#ifdef KR_REFERENCE_ACTOR
+  portrait.draw(device, queue, encoder);
+#endif
   const wgpu::CommandBuffer commands = encoder.Finish();
   queue.Submit(1, &commands);
 }
@@ -435,6 +442,15 @@ void onAdapter(wgpu::RequestAdapterStatus status, wgpu::Adapter value, wgpu::Str
 }
 
 }  // namespace
+
+#ifdef KR_REFERENCE_ACTOR
+extern "C" EMSCRIPTEN_KEEPALIVE int kr_start_portrait(float x, float y, float z, float yaw, float pitch, float distance,
+                                                      unsigned screenWidth, unsigned screenHeight,
+                                                      unsigned cropWidth, unsigned cropHeight) {
+  const kr::MissionCamera camera{{x, y, z}, distance, pitch, yaw, 0, 60, 0.1F, 300, {0, 0, 1, 1}, {}};
+  return portrait.initialize(instance, adapter, device, camera, {screenWidth, screenHeight}, {cropWidth, cropHeight});
+}
+#endif
 
 int main() {
   if (!kr::web::hasWebGPU()) {

@@ -205,8 +205,8 @@ def ui_texture_names(game_db):
     return names
 
 
-def table_rows(game_db, table_id):
-    """Rows of one columnar game.db table as (ints by column name, strings by column name)."""
+def table_rows(game_db, table_id, *, include_floats=False):
+    """Rows of one columnar game.db table as (numbers by column name, strings by column name)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from native_save import chunks, field, uint32
     data = memoryview(open(game_db, "rb").read())
@@ -222,16 +222,24 @@ def table_rows(game_db, table_id):
             return []
     int_cols, str_cols = names(6), names(8)
     int_rows = list(chunks(field(table, 2)))
+    float_cols = names(7) if include_floats else []
+    float_rows = list(chunks(field(table, 3))) if float_cols else []
+    if float_cols and len(float_rows) != len(int_rows):
+        raise ValueError(f"mismatched float rows in table {table_id}")
     try:
         str_rows = [payload for _, payload in chunks(field(table, 4))]
     except ValueError:
         str_rows = [None] * len(int_rows)
     rows = []
-    for (_, ints), text in zip(int_rows, str_rows):
+    for index, ((_, ints), text) in enumerate(zip(int_rows, str_rows)):
         count = uint32(field(ints, 1))
         values = struct.unpack_from(f"<{count}i", field(ints, 2))
         strings = [bytes(p).decode("utf-16-le") for _, p in chunks(text)] if text is not None else []
-        rows.append((dict(zip(int_cols, values)), dict(zip(str_cols, strings))))
+        numeric = dict(zip(int_cols, values))
+        if float_cols:
+            floats = struct.unpack(f"<{len(float_cols)}f", field(float_rows[index][1], 2))
+            numeric.update(zip(float_cols, floats))
+        rows.append((numeric, dict(zip(str_cols, strings))))
     return rows
 
 

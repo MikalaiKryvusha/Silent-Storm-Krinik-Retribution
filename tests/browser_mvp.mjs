@@ -98,6 +98,23 @@ async function checkNativeHud(browser) {
     assert.ok(await header.getByRole('button', { name: 'Меню', exact: true }).isDisabled());
     assert.ok(await panel.getByRole('button', { name: 'Конец хода', exact: true }).isDisabled());
     assert.equal(await panel.locator('.native-hud-tab img').count(), 1, 'the selected party tab uses the supplied texture');
+    const portrait = panel.locator('#native-hud-portrait');
+    assert.equal(await portrait.count(), 1, 'the original portrait slot contains a render surface');
+    await portrait.waitFor({ state: 'visible' });
+    const rendered = await portrait.evaluate(canvas => new Promise(resolve => requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const context = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d');
+        context.drawImage(canvas, 0, 0);
+        const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let colored = 0;
+        for (let i = 0; i < rgba.length; i += 4) {
+          if (rgba[i + 3] && (rgba[i] || rgba[i + 1] || rgba[i + 2])) colored++;
+        }
+        resolve({ width: canvas.width, height: canvas.height, colored });
+      });
+    })));
+    assert.deepEqual([rendered.width, rendered.height], [82, 106]);
+    assert.ok(rendered.colored > 200, 'the portrait canvas displays the 3D character');
     assert.equal(await panel.locator('#native-hud-ap').textContent(), '53');
     assert.ok(await panel.getByRole('button', { name: 'Атака', exact: true }).isDisabled());
     const poses = panel.getByRole('button', { name: 'Стойка', exact: true });
@@ -306,9 +323,11 @@ async function checkTerrain(browser) {
       if (!globalThis.GPURenderPassEncoder) return;
       const prototype = GPURenderPassEncoder.prototype;
       const { setPipeline, drawIndexed, end } = prototype;
+      const submit = GPUQueue.prototype.submit;
       const active = new WeakMap();
       const draws = new WeakMap();
       const scenery = globalThis.sceneryProbe = { hidden: false, instances: [] };
+      const pending = [];
       prototype.setPipeline = function (pipeline) {
         active.set(this, pipeline.label === 'Static scenery');
         return setPipeline.call(this, pipeline);
@@ -322,8 +341,12 @@ async function checkTerrain(browser) {
         return drawIndexed.apply(this, args);
       };
       prototype.end = function () {
-        scenery.instances = draws.get(this) ?? [];
+        pending.push(...(draws.get(this) ?? []));
         return end.call(this);
+      };
+      GPUQueue.prototype.submit = function (commands) {
+        scenery.instances = pending.splice(0);
+        return submit.call(this, commands);
       };
     });
   }
