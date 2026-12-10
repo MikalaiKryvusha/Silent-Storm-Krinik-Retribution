@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -16,6 +17,9 @@
 #include "webgpu_capability.h"
 #ifdef KR_ENGINE_STARTUP_CONFIG
 #include "startup-config.h"
+#endif
+#ifdef KR_ENTRANCE_SCRIPT
+#include "scene-script.h"
 #endif
 #ifdef KR_REFERENCE_MATERIAL
 #include "terrain_material.h"
@@ -458,16 +462,32 @@ extern "C" EMSCRIPTEN_KEEPALIVE int kr_start_portrait(float x, float y, float z,
 #ifdef KR_ENGINE_STARTUP_CONFIG
 extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command) {
   const auto state = kr::startup::dispatchMenuCommand(command);
+  std::string introError;
+  bool introParsed = false;
+  if (state.prepareIntro) {
+#ifdef KR_ENTRANCE_SCRIPT
+    introParsed = kr::parseCampaignIntro(state.script, introError);
+#else
+    introError = "Campaign Lua VM is unavailable";
+#endif
+  }
   EM_ASM({
     window.dispatchEvent(new CustomEvent('kr-engine-menu-state', { detail: {
       campaign: Boolean($0), hero: Boolean($1), appearance: Boolean($2),
       side: UTF8ToString($3), difficulty: UTF8ToString($4),
       sideRecord: $5, difficultyRecord: $6, personage: $7, nationality: $8,
-      globalMap: $9, scenario: $10, zone: $11, mission: $12
+      globalMap: $9, scenario: $10, zone: $11, mission: $12, variant: $13, script: $14
     } }));
   }, state.campaign, state.hero, state.appearance, state.side, state.difficulty, state.sideRecord,
      state.difficultyRecord, state.personage, state.nationality, state.globalMap, state.scenario,
-     state.zone, state.mission);
+     state.zone, state.mission, state.variant, state.script);
+  if (state.prepareIntro) {
+    EM_ASM({
+      window.dispatchEvent(new CustomEvent('kr-engine-intro-result', { detail: {
+        parsed: Boolean($0), error: UTF8ToString($1)
+      } }));
+    }, introParsed, introError.c_str());
+  }
 }
 #endif
 

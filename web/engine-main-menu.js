@@ -52,6 +52,8 @@ async function showMainMenu() {
       menu.dataset.scenario = state.scenario ?? 0;
       menu.dataset.zone = state.zone ?? 0;
       menu.dataset.mission = state.mission ?? 0;
+      menu.dataset.variant = state.variant ?? 0;
+      menu.dataset.script = state.script ?? 0;
       const focused = document.activeElement?.dataset.command;
       menu.replaceChildren(...(state.campaign ? [] : logoImages));
       if (state.appearance) {
@@ -63,7 +65,7 @@ async function showMainMenu() {
         place(name, facePreview, screen);
         menu.append(name);
         for (const item of faceButtons) {
-          const button = commandButton(item, item.command !== 'cancel');
+          const button = commandButton(item, item.command === 'customhead');
           button.className = 'engine-face-command';
           place(button, item.rect, screen);
           menu.append(button);
@@ -99,6 +101,13 @@ async function showMainMenu() {
     }
     render({ campaign: false });
     window.addEventListener('kr-engine-menu-state', event => render(event.detail));
+    window.addEventListener('kr-engine-intro-result', ({ detail }) => {
+      const output = document.createElement('output');
+      output.className = 'engine-intro-status';
+      output.dataset.introState = detail.parsed ? 'parsed' : 'error';
+      output.textContent = detail.parsed ? 'First mission script checked' : detail.error;
+      menu.append(output);
+    });
     document.body.append(menu);
     document.body.classList.add('engine-main-menu-visible');
     status.dataset.state = 'menu';

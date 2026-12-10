@@ -20,4 +20,7 @@ struct EntranceScriptState {
 // Execute the trusted Entrance script exported from the pinned database. Commit
 // the resulting data only after both top-level execution and OnEnterZone finish.
 bool runEntranceStartup(const std::string& code, EntranceScriptState& state, std::string& error);
+
+// Parse the stock intro chunk before the world and its Lua bindings are ready.
+bool parseCampaignIntro(int scriptId, std::string& error);
 }

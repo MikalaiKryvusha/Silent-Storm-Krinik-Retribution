@@ -48,11 +48,15 @@ def menu_rows(source, controls, labels, container, patterns, names=("line_1", "l
     return rows
 
 
-def hero_presets(database, raster, controls, labels):
+def hero_presets(database, raster, controls, labels, output):
     sides = {row["ID"]: row for row, _ in raster["table_rows"](database, 95)}
     people = {row["ID"]: row for row, _ in raster["table_rows"](database, 0xE0000004)}
     maps = {row["ID"]: row for row, _ in raster["table_rows"](database, 16)}
     zones = {row["ID"]: row for row, _ in raster["table_rows"](database, 79)}
+    variants = [row for row, _ in raster["table_rows"](database, 5)]
+    scripts = {row["ID"]: text.get("CodeText", "") for row, text in raster["table_rows"](database, 0xE000000C)}
+    intro = output / "intro"
+    intro.mkdir(parents=True, exist_ok=True)
     views = {}
     records = []
     for side_id in (1, 2):
@@ -76,7 +80,14 @@ def hero_presets(database, raster, controls, labels):
         start = zones[world["StartZoneID"]]
         if start["Scenario"] != world["Scenario"] or start["TemplateID1"] <= 0:
             raise ValueError(f"invalid campaign start zone for side {side_id}")
-        values = [side_id, *nationalities, *personages, world["ID"], world["Scenario"], start["ID"], start["TemplateID1"]]
+        choices = [variant for variant in variants if variant["TemplateID"] == start["TemplateID1"]]
+        if len(choices) != 1 or not scripts[choices[0]["ScriptID"]]:
+            raise ValueError(f"expected a single authored intro variant for side {side_id}")
+        variant = choices[0]
+        script_id = variant["ScriptID"]
+        (intro / f"{script_id}.lua").write_bytes(scripts[script_id].encode("utf-8"))
+        values = [side_id, *nationalities, *personages, world["ID"], world["Scenario"], start["ID"],
+                  start["TemplateID1"], variant["ID"], script_id]
         records.append(" ".join(map(str, values)))
     return views, "\n".join(records) + "\n"
 
@@ -103,7 +114,7 @@ def main():
     rows = menu_rows(args.source, controls, labels, ROOT_CONTAINER, (MENU_BUTTON,))
     side_rows = menu_rows(args.side_source, controls, labels, SIDE_CONTAINER, (MENU_BUTTON, SCRIPT_BUTTON))
     hero_rows = menu_rows(args.hero_source, controls, labels, HERO_CONTAINER, (MENU_BUTTON,), ("line",), (3,))
-    preset_views, preset_records = hero_presets(database, raster, controls, labels)
+    preset_views, preset_records = hero_presets(database, raster, controls, labels, args.output)
     face_buttons = [
         {"command": command, "caption": re.sub(r"<[^>]+>", "", labels[int(caption, 0)]),
          "rect": rect(controls[FACE_CONTAINER, command])}

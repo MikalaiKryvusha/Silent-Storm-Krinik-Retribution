@@ -3,6 +3,8 @@
 #include "lua-compat.h"
 #include "Script/lua.h"
 #include <cmath>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -165,6 +167,34 @@ bool runEntranceStartup(const std::string& code, EntranceScriptState& state, std
     }
     ctx.working.variables = std::move(ctx.campaign.globalVars);
     state = std::move(ctx.working);
+    return true;
+}
+
+bool parseCampaignIntro(int scriptId, std::string& error) {
+    // [TESTED: 2026-12-10 · both original intro scripts and syntax failure through the browser menu · testcases/reports/2026-12-10_browser_main_menu.md]
+    const std::string path = "/campaign-intro/" + std::to_string(scriptId) + ".lua";
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        error = "First mission script is missing";
+        return false;
+    }
+    const std::string source((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    if (source.empty() || file.bad()) {
+        error = "Cannot read the first mission script";
+        return false;
+    }
+
+    std::unique_ptr<lua_State, decltype(&lua_close)> vm(lua_open(0), lua_close);
+    if (!vm) {
+        error = "Cannot initialize the campaign Lua VM";
+        return false;
+    }
+    NScript::luaLastError.szError.clear();
+    if (lua_parsebuffer(vm.get(), source.data(), source.size(), path.c_str()) != 0) {
+        error = NScript::luaLastError.szError;
+        if (error.empty()) error = "Cannot parse the first mission script";
+        return false;
+    }
     return true;
 }
 }

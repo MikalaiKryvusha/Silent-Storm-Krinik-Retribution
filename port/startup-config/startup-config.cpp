@@ -16,6 +16,8 @@ struct CampaignStart {
   int scenario = 0;
   int zone = 0;
   int mission = 0;
+  int variant = 0;
+  int script = 0;
 };
 
 bool loadPresets(int side, kr::startup::HeroPresets& output, CampaignStart& start) {
@@ -25,7 +27,7 @@ bool loadPresets(int side, kr::startup::HeroPresets& output, CampaignStart& star
   CampaignStart route;
   while (file >> id >> presets.pNationality1 >> presets.pNationality2 >> presets.pNationality3) {
     for (int& personage : presets.defaultPersesSet) file >> personage;
-    file >> route.globalMap >> route.scenario >> route.zone >> route.mission;
+    file >> route.globalMap >> route.scenario >> route.zone >> route.mission >> route.variant >> route.script;
     if (!file) return false;
     if (id == side) {
       output = presets;
@@ -64,6 +66,7 @@ kr::startup::MenuState kr::startup::dispatchMenuCommand(const char* command) {
     bool campaign = false;
     bool hero = false;
     bool appearance = false;
+    bool prepareIntro = false;
     CampaignSelection selection;
     HeroPresets presets;
     HeroSelection selectedHero;
@@ -94,6 +97,7 @@ kr::startup::MenuState kr::startup::dispatchMenuCommand(const char* command) {
             menu.hero = loadPresets(menu.selection.eSide, menu.presets, menu.start);
             menu.selectedHero = {};
           } else if (name == "play" && menu.hero && menu.selectedHero.pSelectedPers > 0) {
+            menu.prepareIntro = menu.appearance;
             menu.appearance = true;
           } else if (menu.hero) {
             menu.selectedHero.select(name, &menu.presets);
@@ -105,6 +109,7 @@ kr::startup::MenuState kr::startup::dispatchMenuCommand(const char* command) {
     }
   } menu;
 
+  menu.prepareIntro = false;
   NGlobal::ProcessCommand(NStr::ToUnicode(command));
   const auto side = menu.selection.eSide;
   const auto difficulty = menu.selection.eDifficulty;
@@ -117,5 +122,6 @@ kr::startup::MenuState kr::startup::dispatchMenuCommand(const char* command) {
       difficulty == CampaignSelection::DIF_NORMAL ? "normal" : "hard",
     side, menu.selection.difficultyRecord(), menu.selectedHero.pSelectedPers, menu.selectedHero.pNationality,
     menu.start.globalMap, menu.start.scenario, menu.start.zone, menu.start.mission,
+    menu.start.variant, menu.start.script, menu.prepareIntro,
   };
 }

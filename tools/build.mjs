@@ -82,6 +82,7 @@ if (command === 'check') {
       '--hero-source', join(staged, 'Main/iHeroMenu-original.cpp'),
       '--face-source', join(staged, 'Main/iFaceGen.cpp')]);
     options.push('-DKR_HERO_PRESETS:FILEPATH=' + join(mainMenu, 'hero-presets.txt'));
+    options.push('-DKR_CAMPAIGN_INTRO:PATH=' + join(mainMenu, 'intro'));
   }
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });

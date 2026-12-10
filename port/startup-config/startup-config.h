@@ -19,6 +19,9 @@ struct MenuState {
   int scenario;
   int zone;
   int mission;
+  int variant;
+  int script;
+  bool prepareIntro;
 };
 
 MenuState dispatchMenuCommand(const char* command);

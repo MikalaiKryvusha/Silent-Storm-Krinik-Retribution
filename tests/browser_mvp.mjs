@@ -598,6 +598,15 @@ async function checkEngineMainMenu(browser) {
     assert.equal(await appearance.getAttribute('data-scenario'), '1');
     assert.equal(await appearance.getAttribute('data-zone'), '122');
     assert.equal(await appearance.getAttribute('data-mission'), '3646');
+    assert.equal(await appearance.getAttribute('data-variant'), '6102');
+    assert.equal(await appearance.getAttribute('data-script'), '94');
+    await appearance.getByRole('button', { name: 'NEXT' }).click();
+    const intro = appearance.locator('[data-intro-state]');
+    await intro.waitFor();
+    assert.equal(await intro.getAttribute('data-intro-state'), 'parsed', await intro.textContent());
+    await page.evaluate(() => window.FS.writeFile('/campaign-intro/94.lua', 'function broken('));
+    await appearance.getByRole('button', { name: 'NEXT' }).click();
+    await appearance.locator('[data-intro-state="error"]').waitFor();
     await appearance.getByRole('button', { name: 'BACK' }).click();
     assert.equal(await heroes.getAttribute('data-personage'), '178');
     await heroes.getByRole('button', { name: 'BACK' }).click();
@@ -606,7 +615,17 @@ async function checkEngineMainMenu(browser) {
     await menu.getByRole('button', { name: 'CAMPAIGN' }).click();
     assert.equal(await campaign.getByRole('button', { name: 'ALLIES' }).getAttribute('aria-pressed'), 'false');
     assert.equal(await campaign.getByRole('button', { name: 'NORMAL' }).getAttribute('aria-pressed'), 'true');
+    await campaign.getByRole('button', { name: 'AXIS' }).click();
+    await campaign.getByRole('button', { name: 'NEXT' }).click();
+    await heroes.locator('[data-command="n1male"]').click();
+    await heroes.getByRole('button', { name: 'NEXT' }).click();
+    assert.equal(await appearance.getAttribute('data-variant'), '6213');
+    assert.equal(await appearance.getAttribute('data-script'), '95');
+    await appearance.getByRole('button', { name: 'NEXT' }).click();
+    await intro.waitFor();
+    assert.equal(await intro.getAttribute('data-intro-state'), 'parsed', await intro.textContent());
     console.log('Engine campaign menu: original side and difficulty reach the hero screen, and a preset selects nation and personage.');
+    console.log('Engine intro scripts: the game parser accepted Allied script 94 and Axis script 95, and rejected the invalid control.');
   } finally {
     await page.close();
   }
