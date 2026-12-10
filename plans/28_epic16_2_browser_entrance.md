@@ -19,3 +19,14 @@ Start from the [Win32 Entrance trace](../testcases/reports/2026-12-06_native_ent
 - [ ] Load the authored scenario through the ported mission entry. Verify script 60, named objects, variant 3845 and template 2292. Keep the saved-terrain reader available for comparison with the live loader.
 
 The terrain inspection camera and diagnostic lighting have their own tests. Comparing the complete mission requires matching native camera state, materials, animation and simulation.
+
+## Player entry
+
+**Goal.** Start a playable Krinik session from the game's main menu. [Owner decision](../MASTER_PLAN.md#журнал-решений)
+
+**Acceptance.** The standard browser build opens the main menu at its root. Activating «Новая игра» opens the authored tactical scene at cell (3, 2) with 3 AP. Moving once, returning to the main menu and starting again restores that initial state. The terrain and material diagnostics keep their direct startup.
+
+- [ ] Serve the menu as the root of the standard build. Wire «Новая игра» to a fresh WASM session on the existing authored board.
+- [ ] Run `npm run build:web` and `npm run test:browser` with `KR_BROWSER_HEADED=1`. Read the menu, starting state and state after a move and restart. Check the existing terrain entry separately.
+
+**Risk.** The browser may resume a cached scene when navigating through history. Verify a new session by returning through the menu and activating «Новая игра» again in the same tab.
