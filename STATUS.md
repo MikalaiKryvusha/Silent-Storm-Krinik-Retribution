@@ -21,7 +21,7 @@
 
 ## Где мы сейчас
 
-KAIF 2.11-rc1 установлен из локального пакета 10 декабря 2026 года. `update-verify` прошёл, результат записан в `.kaif/last-update.json`. [Полевой отчёт](reports/KAIF_UPDATES/KRINIK_RETRIBUTION_KAIF_2.11-rc1_UPDATE_REPORT.md).
+KAIF обновлён до стабильного релиза 2.11 от 10 декабря 2026 года. [Полевой отчёт](reports/KAIF_UPDATES/KRINIK_RETRIBUTION_KAIF_2.11_UPDATE_REPORT.md).
 Владелец настроил дочерние потоки Codex. Проектный `.codex/config.toml` повторяет пользовательские значения: Sol 6.2, усилие high, один дочерний поток на сессию.
 
 **Срез на 10 декабря.** В Chromium отрисовываются Entrance, сохранённый отряд, 224 объекта окружения и

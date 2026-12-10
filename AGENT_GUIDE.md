@@ -631,15 +631,15 @@ nothing in the tree says so.
 
 1. **The first word of the owner's message is `resume` (`resume`, `/skill:resume`, its Russian
    shorthand) → run `/skill:resume` FIRST, in full, then read the rest as the task.** The ritual is not
-   shortened because a task waits under it. An explicit cancellation of the resume command cancels
-   the ritual. A constraint on the task below the command keeps its own scope. Other skills keep their
-   own trigger rules: a first-word
+   shortened because a task waits under it. Other skills keep their own trigger rules: a first-word
    "continue" is the kick's word (`/kaif-go`), and an alias shared by two skills is resolved by the
    skill whose rule names it.
 2. **The same word mid-sentence stays prose** ("keep reading resume.log") — position decides; an imperative before it is still
    the order ("run resume", its Russian mirror — how two field sessions were opened), the Russian noun as a heading ("Summary:"
    in that language, a colon after it) stays prose. Run the ritual on the other leading aliases when
-   the owner asks for it.
+   the owner asks for it. `resume — cancel` cancels the ritual. The first nonblank line below can
+   also cancel it by naming the skill, as in `cancel resume`. A constraint on the task, such as
+   `Do not run tests`, keeps its own scope and the entry ritual still runs.
 3. **The mechanical half — `.kaif/hooks/prompt-resume-word.mjs`** (optional refresh-hooks module,
    wiring in its README) reads the first word of every prompt and injects the order; silent on all
    other messages. The rule is complete without it; the hook makes it hard to forget. `/fable-judge`

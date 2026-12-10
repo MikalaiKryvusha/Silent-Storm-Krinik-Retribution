@@ -1,72 +1,35 @@
 {
-  "from": "2.10",
-  "to": "2.11-rc1",
+  "from": "2.11-rc1",
+  "to": "2.11",
   "route": "core-update",
-  "source": "F:/Temp/KAIF-2.11-RC1-2026-12-10/dist",
+  "source": "F:/Temp/kr-kaif-211-b79ac51058ed4e5198686d0c8bd22fdb",
   "counters": {
-    "replaced": 2,
-    "mergedModules": 15,
-    "added": 5,
-    "kept": 114
+    "replaced": 3,
+    "mergedModules": 2,
+    "added": 0,
+    "kept": 118
   },
   "diverged": [
-    ".kaif/hooks/context-window.mjs",
-    ".kaif/hooks/prompt-resume-word.mjs",
-    ".kaif/hooks/test-after-code.mjs"
+    ".kaif/hooks/prompt-resume-word.mjs"
   ],
   "divergedModules": {
     "AGENT_GUIDE.md": [
-      "### Context refresh — the re-read rule and its witness"
+      "### A leading skill word is an order — the first word of the owner's message"
     ],
-    ".kaif/skills-canonical/autoloop/SKILL.md": [
-      "<preamble>",
-      "## 🔁 Self-invoke and self-restart (the agent starts itself)",
-      "## The cycle (repeat per task)",
-      "## Self-pacing (so the loop runs LONG)",
-      "## When to STOP the loop (and report to the human)",
-      "# /autoloop — autonomous work"
-    ],
-    ".kaif/skills-canonical/dayloop/SKILL.md": [
-      "<preamble>",
-      "## 🛑 STOP CONDITIONS (check at the START of each iteration)",
-      "## 🔁 The cycle (one iteration)",
-      "## ⚙️ Practice",
-      "# /dayloop — compatibility entry for /autoloop"
-    ],
-    ".kaif/skills-canonical/guarded-loop/SKILL.md": [
-      "<preamble>",
-      "## Step 2 — the HEARTBEAT: pulse = finished work, never a timer",
-      "## Step 3 — the loop itself",
-      "## Step 4 — waking up: restart policy",
-      "## Step 5 — end of the run",
-      "# /guarded-loop — compatibility entry for /autoloop"
-    ],
-    ".kaif/skills-canonical/nightloop/SKILL.md": [
-      "<preamble>",
-      "## 🛑 STOP CONDITIONS (check at the START of each iteration)",
-      "## 🔁 The cycle (one iteration)",
-      "## ⚙️ Practice",
-      "## Finishing (when a stop condition fired)",
-      "# /nightloop — compatibility entry for /autoloop"
+    ".kaif/skills-canonical/owner-reviews/SKILL.md": [
+      "## The invariants (normative — a contour without them falls apart)"
     ]
   },
   "ownerConvention": [],
   "verdicts": {},
-  "newModules": {
-    ".kaif/KAIF_REFERENCE.md": [
-      "### Choosing an autonomous run"
-    ],
-    ".kaif/skills-canonical/nightloop/SKILL.md": [
-      "## 🔁 The cycle"
-    ]
-  },
+  "newModules": {},
   "translatedFiles": [],
   "deprecations": {
     "retired": 0,
     "kept": 0
   },
-  "date": "2026-12-10T14:23:32+03:00",
-  "core": "9a69aed38aeea67bef87b74b5400ad502481ec2d39f0fd8416f9b229e709ae9e",
-  "judgeVerdict": "VERIFIED WITH CAVEATS — The local 2.10 → 2.11-rc1 migration preserved the owner’s settings and files in the pre-update snapshot. I reproduced 123 managed files and 244 agent artifacts passing the manifest check, 40 passing Kimi skill files, the configured full-window Kimi behavior, Claude’s 75% refresh latch and observe-only mode, Codex-shaped test debt surviving Stop and clearing after a matching shell event, and CRLF tolerance with detection of a text mutation. The cancellation replay passed 34/34 against the deployed hook and failed 14/34 against the unmodified RC1 hook. I verified the Codex agent defaults on disk and reviewed the shared loop and its entry points against R4. Fresh-session hook execution in the native clients and external watchdog recovery were outside this pass. Final update checkpoints and update-verify belong to the main execution.",
-  "verifiedAt": "2026-12-10T14:36:03+03:00"
+  "date": "2026-12-10T17:56:00+03:00",
+  "core": "95995274321abf3926ad1ec83fef1590c3da7a11a1dec73802f5a391e9665ea9",
+  "judgeVerdict": "VERIFIED WITH CAVEATS. Verified stable migration 2.11/build 0f17a58cd57c against efeff31. Core check 123 files + 244 artifacts, Kimi 40 files, audit 20 unchanged test kinds/11 matching receipt fields and pre-update SHA-256 for 6 images/3 app configs, resume 34/34 with 10 RC1 failures, no-sound direct call named Krinik-Retribution, git diff --check clean. R6 section unchanged, owner-reviews cites it, /skill:resume emitted. No game/package/test files or effective test-hook changes; inline voice assertions track the new spec and retain precise phrases/counts. Manifest drops test-after-code from `kept` only, still required/in hashed paths and still referenced by unchanged hook config. Scope caveats: live hook trust/activation and audible playback were not independently exercised, and final report/update-verify are pending in the main session.",
+  "verifiedAt": "2026-12-10T18:01:50+03:00"
 }

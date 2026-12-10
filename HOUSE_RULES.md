@@ -126,7 +126,7 @@
 
 | Инструмент | Где / команда | Для чего |
 |---|---|---|
-| KAIF 2.11-rc1 | `node .kaif/kaif-core.mjs <команда>` · `npm run kaif:check` · `npm run kimi:skills` | навыки в `.kaif/skills-canonical/`; валидатор читает YAML и команды в копиях для Kimi из `.kimi-code/skills/` |
+| KAIF 2.11 | `node .kaif/kaif-core.mjs <команда>` · `npm run kaif:check` · `npm run kimi:skills` | навыки в `.kaif/skills-canonical/`; валидатор читает YAML и команды в копиях для Kimi из `.kimi-code/skills/` |
 | Kimi Code | проектный `AGENTS.md` · `.kimi-code/mcp.json` · `.kaif/hooks/context-window.mjs --selftest` | основная агентская среда; вход `/skill:resume`, мягкое закрытие `/skill:end-chat-soft`; окно меряется по `token_counting.measured` во время хода |
 | Emscripten SDK 7.0.0 | `D:\work\ai_sandbox\_tools\emsdk` (`upstream\emscripten\emcc.exe`, конфиг `.emscripten`) | C++ → WebAssembly |
 | EmdawnWebGPU (Dawn v20260423.175430) | флаг `--use-port=emdawnwebgpu` (порт кешируется в emsdk) | WebGPU из C++ (`webgpu.h` / `webgpu_cpp.h`) |

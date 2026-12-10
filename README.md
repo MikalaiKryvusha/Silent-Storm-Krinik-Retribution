@@ -86,7 +86,7 @@ The new project code is licensed under [MIT](LICENSE). Silent Storm belongs to N
 third-party source trees keep their own licences and are not relicensed by this repository. The native reference
 checkouts are separate repositories and are not distributed as part of Krinik-Retribution.
 
-Author: Mikalai Kryvusha (Krinik). The project uses KAIF 2.11-rc1 and Superpowers. Start a Codex session with
+Author: Mikalai Kryvusha (Krinik). The project uses KAIF 2.11 and Superpowers. Start a Codex session with
 `$resume` or a Kimi Code session with `/skill:resume`.
 
 ---
@@ -179,5 +179,5 @@ KR_BROWSER_HEADED=1 npm run test:browser
 сторонние деревья исходников сохраняют собственные лицензии; этот репозиторий не меняет их условия. Эталонные
 нативные проекты хранятся в отдельных репозиториях и не входят в поставку Krinik-Retribution.
 
-Автор — Николай Кривуша (Krinik). В проекте используются KAIF 2.11-rc1 и Superpowers. Начни сеанс Codex
+Автор — Николай Кривуша (Krinik). В проекте используются KAIF 2.11 и Superpowers. Начни сеанс Codex
 командой `$resume`, а сеанс Kimi Code — командой `/skill:resume`.

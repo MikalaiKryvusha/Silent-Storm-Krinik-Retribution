@@ -1,6 +1,6 @@
 {
   "framework": "KAIF",
-  "version": "2.11-rc1",
+  "version": "2.11",
   "released": "2026-12-10",
   "origin": "https://github.com/MikalaiKryvusha/KAIF",
   "tracking": "origin",
@@ -15,7 +15,7 @@
   ],
   "language": "ru",
   "canonArtifacts": [],
-  "build": "9b81de175b86",
+  "build": "0f17a58cd57c",
   "projectName": "Krinik-Retribution",
   "contextWindow": {
     "tokens": 1048576
@@ -115,7 +115,12 @@
       "to": "2.11-rc1",
       "route": "core-update",
       "date": "2026-12-10T14:23:32+03:00"
+    },
+    {
+      "from": "2.11-rc1",
+      "to": "2.11",
+      "route": "core-update",
+      "date": "2026-12-10T17:56:00+03:00"
     }
-  ],
-  "prerelease": "2.11"
+  ]
 }
