@@ -33,6 +33,7 @@ function stageScenery(save, dir) {
 
 export function prepareWebScene(command, save, { requireActor = false } = {}) {
   const options = [];
+  let nativeUi = '';
   if (command !== 'web') {
     const { runDir, staged } = stageReconstruction('terrain', ['platform/web/terrain_material.cpp',
       'port/terrain-texture/terrain-texture.cpp', 'port/terrain-texture/terrain-storage.h']);
@@ -101,6 +102,9 @@ export function prepareWebScene(command, save, { requireActor = false } = {}) {
           s.cheatFlags, +s.hasCheapPose, s.cheapPoseParameter, +s.baseCostPresent, s.baseCostAP].join(' ') + '\n');
         bakeNativeHead(join(actorAssets, 'Fritz'), prepared);
         options.push(`-DKR_ACTOR_POSE_SOURCE:PATH=${stageActorPose().staged}`, `-DKR_STANCE_SOURCE:PATH=${stageStance().staged}`);
+        nativeUi = join(runDir, 'native-ui');
+        execFileSync('python', ['-B', 'tools/prepare-mission-ui.py', join(root, 'upstream/Complete'), nativeUi],
+          { cwd: root, stdio: 'inherit' });
       } else if (requireActor) {
         throw new Error(`Cannot build playable Entrance: ${observed.stderr.trim()}`);
       } else {
@@ -114,5 +118,5 @@ export function prepareWebScene(command, save, { requireActor = false } = {}) {
       `-DKR_TERRAIN_LAYOUT_SOURCE:PATH=${layout.staged}`, `-DKR_TERRAIN_HOLES_SOURCE:PATH=${holesStage.staged}`,
       `-DKR_PROJECTION_SOURCE:PATH=${stageNativeProjection().staged}`);
   }
-  return options;
+  return { options, nativeUi };
 }

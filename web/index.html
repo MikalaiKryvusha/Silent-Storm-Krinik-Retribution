@@ -21,6 +21,7 @@
       padding: 8px 12px; border: 1px solid #526079; border-radius: 8px;
       background: rgb(8 11 18 / 82%); font-size: 14px;
     }
+    #status { margin-inline-end: auto; }
     #render-settings { flex-shrink: 0; pointer-events: auto; }
     #render-settings summary { cursor: pointer; }
     #render-settings label { display: block; margin-top: 8px; }
@@ -34,12 +35,17 @@
   <canvas id="canvas" data-pointer-count="0" aria-label="Interactive WebGPU prototype"></canvas>
   <div class="viewport-bar">
     <div id="status" data-state="loading" role="status">Loading WebAssembly…</div>
+    <details id="native-hud-tools" hidden lang="ru">
+      <summary>Камера</summary>
+      <div></div>
+    </details>
     <details id="render-settings">
       <summary>FPS</summary>
       <label for="render-fps">Render limit</label>
       <input id="render-fps" type="number" min="0" step="any" placeholder="Auto" inputmode="decimal">
     </details>
   </div>
+  <section id="native-combat-panel" lang="ru" aria-label="Боевая панель" hidden></section>
   <section id="scene-controls" lang="ru" aria-label="Боевые команды" data-size="standard" hidden>
     <div class="hud-actor">
       <output id="actor-state" aria-live="polite" aria-atomic="true">
@@ -83,6 +89,7 @@
       status.textContent = event.message;
     });
   </script>
+  <script type="module" src="native-hud.js"></script>
   <script src="kr.js"></script>
 </body>
 </html>

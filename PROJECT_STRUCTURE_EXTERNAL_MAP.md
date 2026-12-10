@@ -53,6 +53,7 @@ Krinik-Retribution/
 | `platform/web/webgpu_capability.*` | shared availability guard before adapter acquisition in both WASM entry points | Emscripten macro and browser `navigator.gpu` |
 | `tools/export-native-props.py`, `platform/web/scenery_view.*`, `port/static-geometry/` | export saved ordinary scenery and draw the textured mesh instances with the terrain camera | local KRP1 list, pinned unskinned geometry and textures, shared `platform/web/scene_gpu_resources.*` |
 | `port/scene-squad/`, `tools/test-scene-squad.mjs` | parse a saved party manifest and run matching Win32 and browser WASM metadata cases | authored text fixtures and the shared WASM probe runner |
+| `tools/prepare-mission-ui.py`, `web/native-hud.js` | stage and present the original lower mission panel in the local browser build | mission UI templates in `game.db`, local Nival textures, shared actor state and stance command |
 | `.kimi-code/mcp.json` | four Kimi MCP servers | KUIPS, REA, Context7, Serena; requires a trusted workspace |
 | `design/flow-map/` | KUIPS manifest of screens and transitions | KUIPS 1.3.1 |
 | `design/concepts/` | verbatim local copies of the five SSKR design issues | [GitHub Issues #1–#5](https://github.com/MikalaiKryvusha/Silent-Storm-Krinik-Retribution/issues) |

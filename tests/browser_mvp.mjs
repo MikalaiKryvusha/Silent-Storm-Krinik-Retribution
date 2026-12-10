@@ -15,10 +15,14 @@ const material = process.argv[2] === '--material';
 const actorView = process.argv[2] === '--entrance';
 const cadence = process.argv[2] === '--cadence';
 const hud = process.argv[2] === '--hud';
-const terrainView = actorView || cadence || hud || process.argv[2] === '--terrain';
+const nativeHud = process.argv[2] === '--native-hud';
+const terrainView = actorView || cadence || hud || nativeHud || process.argv[2] === '--terrain';
 assert.ok(process.argv.length === 2 || ((material || terrainView) && process.argv.length === 3));
 const dist = join(root, 'build', material ? 'web-material' : terrainView ? 'web-terrain' : 'web');
-const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const mime = {
+  '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm',
+  '.json': 'application/json', '.png': 'image/png',
+};
 
 for (const file of ['index.html', 'kr.js', 'kr.wasm']) {
   if (!existsSync(join(dist, file))) throw new Error(`missing web artifact: ${file}`);
@@ -52,6 +56,8 @@ try {
     await checkRenderCadence(browser);
   } else if (hud) {
     await checkHud(browser);
+  } else if (nativeHud) {
+    await checkNativeHud(browser);
   } else if (terrainView) {
     await checkTerrain(browser);
   } else {
@@ -71,6 +77,43 @@ try {
   await new Promise((resolveClose) => server.close(resolveClose));
 }
 
+async function checkNativeHud(browser) {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 1 });
+  try {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.locator('#status[data-state=ready]').waitFor();
+    const panel = page.locator('#native-combat-panel');
+    assert.equal(await panel.count(), 1, 'there is an original-data combat panel');
+    await panel.waitFor({ state: 'visible' });
+    const frame = panel.locator('[data-texture="1994"] img');
+    await frame.evaluate(image => image.decode());
+    assert.equal(await frame.evaluate(image => image.naturalWidth), 1024);
+    assert.deepEqual(await panel.boundingBox(), { x: 0, y: 596, width: 1024, height: 172 });
+    assert.equal(await panel.locator('#native-hud-ap').textContent(), '53');
+    assert.ok(await panel.getByRole('button', { name: 'Атака', exact: true }).isDisabled());
+    const poses = panel.getByRole('button', { name: 'Стойка', exact: true });
+    const standingIcon = await poses.getAttribute('data-texture');
+    await poses.click();
+    assert.equal(await panel.getByRole('button', { name: 'Встать', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.ok(await panel.getByRole('button', { name: 'Лечь', exact: true }).isDisabled());
+    await panel.getByRole('button', { name: 'Присесть', exact: true }).click();
+    assert.equal(await panel.locator('#native-hud-ap').textContent(), '52');
+    assert.equal(await page.locator('#change-stance').getAttribute('data-target-pose'), 'stand');
+    assert.notEqual(await poses.getAttribute('data-texture'), standingIcon, 'the main menu shows the selected stance');
+    await page.screenshot({ path: join(root, 'build', 'entrance-native-combat-panel.png') });
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const wide = await panel.boundingBox();
+    assert.ok(Math.abs(wide.width / wide.height - 1024 / 172) < 0.01, 'the original art keeps its aspect ratio');
+    assert.ok(wide.x >= 0 && wide.x + wide.width <= 1600 && wide.y + wide.height <= 900.1);
+    assert.deepEqual(errors, []);
+    console.log('Original combat panel: texture 1994, native bounds, stance 53 to 52 AP, wide aspect preserved.');
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkHud(browser) {
   for (const [width, height] of [[1920, 1080], [3840, 2160]]) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
@@ -80,6 +123,7 @@ async function checkHud(browser) {
       if (message.text().includes('[KR] WebGPU error')) errors.push(message.text());
     });
     try {
+      await page.route('**/native-ui/layout.json', route => route.fulfill({ status: 404 }));
       await page.goto(`http://127.0.0.1:${port}/`);
       await page.locator('#status[data-state=ready]').waitFor();
       const state = page.locator('#actor-state');
@@ -287,6 +331,10 @@ async function checkTerrain(browser) {
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.locator('#status[data-state=ready]').waitFor();
     assert.match(await page.locator('#status').textContent(), /Entrance|height field/);
+    if (actorView) {
+      await page.locator('#native-combat-panel').waitFor({ state: 'visible' });
+      await page.locator('#native-hud-tools summary').click();
+    }
     const overview = page.getByRole('button', { name: 'Обзор', exact: true });
     if (await overview.isVisible()) await overview.click();
     const read = () => page.locator('#canvas').evaluate(canvas => new Promise(resolve => requestAnimationFrame(() => {
@@ -318,7 +366,8 @@ async function checkTerrain(browser) {
       assert.equal(startAP, 53, 'Entrance reference starts Fritz at 53 AP');
       assert.notDeepEqual(standing.hash, initial.hash);
       await page.screenshot({ path: join(root, 'build', 'entrance-fritz-standing.png') });
-      await page.getByRole('button', { name: 'Присесть' }).click();
+      await page.locator('#native-combat-panel').getByRole('button', { name: 'Стойка', exact: true }).click();
+      await page.locator('#native-combat-panel').getByRole('button', { name: 'Присесть', exact: true }).click();
       assert.equal(Number(await state.getAttribute('data-ap')), startAP - cost);
       await page.keyboard.press('c');
       assert.equal(Number(await state.getAttribute('data-ap')), startAP - cost, 'repeat crouch is free');

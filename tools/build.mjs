@@ -1,7 +1,7 @@
 // Native and web builds for the vertical slice; all machine paths come from toolchain.mjs.
 // [TESTED: 2026-11-21 · native/web build commands · testcases/reports/2026-11-21_browser_mvp.md]
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { emscriptenEnv, tools } from './toolchain.mjs';
 
@@ -62,12 +62,12 @@ if (command === 'check') {
     const receipt = readFileSync(join(directory, 'entrance-slot.json'), 'utf8').replace(/^\uFEFF/, '');
     sourceSave = join(directory, JSON.parse(receipt).file);
   }
-  const options = command === 'web' ? [] : (await import('./prepare-web-scene.mjs')).prepareWebScene(command, sourceSave,
+  const { options, nativeUi } = command === 'web' ? { options: [] } : (await import('./prepare-web-scene.mjs')).prepareWebScene(command, sourceSave,
     { requireActor: captureEntrance });
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });
-  // The page and the combat HUD stylesheet it links (web/entrance-hud.css) ship together.
-  for (const file of ['index.html', 'entrance-hud.css']) copyFileSync(join(root, 'web', file), join(output, file));
+  for (const file of ['index.html', 'entrance-hud.css', 'native-hud.js']) copyFileSync(join(root, 'web', file), join(output, file));
+  if (nativeUi) cpSync(nativeUi, join(output, 'native-ui'), { recursive: true });
 } else {
   console.error('usage: node tools/build.mjs check|native|web|web-material|web-terrain <native game.sav>');
   process.exit(2);

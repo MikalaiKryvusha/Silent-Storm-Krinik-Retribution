@@ -21,6 +21,8 @@
 }
 
 #scene-controls[hidden] { display: none; }
+#scene-controls.native-panel-active { display: none; }
+#scene-controls.native-panel-loading { visibility: hidden; }
 
 #scene-controls[data-size="large"] {
   --hud-type: 21px;
@@ -126,4 +128,42 @@
 }
 @media (max-height: 420px) and (min-width: 571px) {
   #scene-controls, #scene-controls[data-size="large"] { --hud-gap: 4px; --hud-pad: 5px; --hud-inset: 5px; }
+}
+
+#native-hud-tools {
+  padding: 8px 12px;
+  border: 1px solid #526079;
+  border-radius: 8px;
+  background: rgb(8 11 18 / 82%);
+  font-size: 14px;
+  pointer-events: auto;
+}
+
+#native-hud-tools div, #native-hud-tools .hud-camera { display: grid; gap: 4px; }
+#native-hud-tools summary { cursor: pointer; }
+
+#native-combat-panel {
+  --native-ui-scale: 1;
+  position: fixed;
+  z-index: 1;
+  bottom: env(safe-area-inset-bottom, 0);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100vw, calc(100dvh * var(--native-screen-ratio) * var(--native-ui-scale)));
+  container-type: inline-size;
+  color: #e7d4a9;
+  font-family: system-ui, sans-serif;
+}
+
+#native-combat-panel[data-size="large"] { --native-ui-scale: 1.16; }
+#native-combat-panel > * { position: absolute; overflow: hidden; }
+#native-combat-panel img { display: block; max-width: none; height: auto; }
+.native-hud-frame { pointer-events: none; }
+.native-hud-name { padding: .5cqw .8cqw; font-size: 1cqw; }
+#native-hud-ap { font-size: 2.8cqw; font-weight: 800; line-height: 1.05; }
+.native-hud-command { border: 0; padding: 0; background: transparent; cursor: pointer; }
+.native-hud-command:disabled { cursor: default; }
+.native-hud-command:focus-visible, .native-hud-command[aria-pressed="true"] {
+  outline: 2px solid #f0bf68;
+  outline-offset: -2px;
 }
