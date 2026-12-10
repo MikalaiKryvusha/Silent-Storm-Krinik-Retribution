@@ -131,9 +131,11 @@ Krinik собирает собственную оболочку и адапте�
 
 `[OWNER]` · 15:47 +03:00: текущая задача — порт в браузер. Пять документов о будущем SSKR скачаны из Issues в `design/concepts/`; их полный текст совпадает с Issues #1–#5. [Мастер-план](MASTER_PLAN.md#контекст-будущего-sskr)
 
+`[OWNER]` · 15:59 +03:00: продолжать автономно. Когда нужна помощь или решение владельца, звать голосом. [R6](HOUSE_RULES.md#r6-зови-владельца-голосом-когда-требуется-его-участие)
+
 **Долги владельца на новый чат** (`[OWNER]` 2026-12-06 13:26 +03:00: «долги на новый чат: — подключить голосовой движок; — собрать MVP конвеер апскейла, принести Николаю на отсмотр увеличенную текстуру какой-нибудь травы, или дерева, или лица, чтобы николай посмотрел, как разные модели справляются»):
 
-- [ ] **Голосовой движок.** `node .kaif/tools/contour/voice-soft.mjs --file <файл> --play` сейчас отвечает «no engine rendered the phrase (neither KAIF_VOICE_RENDER nor KAIF_VOICE_BASE_TOOL is set)». Движок есть: Silero + Glass, `D:\work\ai_sandbox\tools\silero_tts\venv\Scripts\pythonw.exe -I D:\work\ai_sandbox\tools\silero_tts\say.py --file <фраза.txt>` (`HOUSE_RULES.md` §6). Подключить его к KAIF и проверить: фраза прозвучала.
+- [x] **Голосовой вызов.** Codex вызывает Silero + Glass через `node tools/call-owner.mjs --file <фраза.txt> --play`. Проверен вывод WAV. Голос предназначен для обращения за помощью или решением уровня владельца. [R6](HOUSE_RULES.md#r6-зови-владельца-голосом-когда-требуется-его-участие) · [Прогон](testcases/reports/2026-12-10_owner_voice.md)
 - [ ] **MVP конвейера апскейла** ([план 30](plans/30_upscale_pipeline.md)). Взять одну текстуру травы, дерева или лица из `assets-local/raster/png/Textures/` (например, портрет 5890 «Abala» — лицо, 195×233), увеличить ×4 несколькими моделями (Upscayl: ultrasharp-4x, ultramix-balanced-4x, digital-art-4x, remacri-4x; KARTUN NCNN: NMKD-Siax; PyTorch: UltraSharpV2), собрать одну HTML-страницу сравнения со слепыми метками и ключом отдельно и открыть её владельцу. Движок: `C:\Program Files\Upscayl\resources\bin\upscayl-bin.exe -i <in> -o <out> -s 4 -m <папка моделей> -n <модель> -f png`.
 
 0. **Правило R4 (`HOUSE_RULES.md`): экономно по токенам, один поток.** Codex запустил работу 10 декабря,
