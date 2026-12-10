@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { emscriptenEnv, tools } from './toolchain.mjs';
+import { stageReconstruction } from './stage-reconstruction.mjs';
 
 
 const root = resolve(import.meta.dirname, '..');
@@ -64,6 +65,15 @@ if (command === 'check') {
   }
   const { options, nativeUi } = command === 'web' ? { options: [] } : (await import('./prepare-web-scene.mjs')).prepareWebScene(command, sourceSave,
     { requireActor: captureEntrance });
+  if (command === 'web-terrain') {
+    const config = join(root, 'upstream/Complete/start.cfg');
+    if (!existsSync(config)) throw new Error(`Missing engine startup config: ${config}`);
+    const { staged } = stageReconstruction('startup', [
+      'port/startup-config/CMakeLists.txt', 'port/startup-config/startup-config.cpp',
+      'port/startup-config/startup-config.h', 'port/fileio-probe/compat.h',
+    ]);
+    options.push(`-DKR_STARTUP_SOURCE:PATH=${staged}`, `-DKR_STARTUP_CONFIG:FILEPATH=${config}`);
+  }
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });
   for (const file of ['index.html', 'entrance-hud.css', 'native-hud.js']) copyFileSync(join(root, 'web', file), join(output, file));

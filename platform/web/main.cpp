@@ -14,6 +14,9 @@
 #include "grid_renderer.h"
 #include "kr_core.h"
 #include "webgpu_capability.h"
+#ifdef KR_ENGINE_STARTUP_CONFIG
+#include "startup-config.h"
+#endif
 #ifdef KR_REFERENCE_MATERIAL
 #include "terrain_material.h"
 #elif defined(KR_REFERENCE_TERRAIN)
@@ -457,6 +460,15 @@ int main() {
     setStatus("error", "WebGPU API is unavailable");
     return 0;
   }
+#ifdef KR_ENGINE_STARTUP_CONFIG
+  // The retained startup loader must request the menu before scene initialization.
+  // [TESTED: 2026-12-10 · normal entry and missing-config control · testcases/reports/2026-12-10_browser_startup_config.md]
+  if (!kr::startup::requestsMainMenu("/start.cfg")) {
+    setStatus("error", "Engine startup did not request the main menu");
+    return 0;
+  }
+  EM_ASM({ document.getElementById('status').dataset.engineStartup = 'mainmenu'; });
+#endif
   setStatus("loading", "Requesting WebGPU…");
   instance.RequestAdapter(nullptr, wgpu::CallbackMode::AllowSpontaneous, onAdapter);
   return 0;

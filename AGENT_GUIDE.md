@@ -497,6 +497,11 @@ successes). Living reference — never DONE-tagged.
 
 ## Goal of the project
 
+Krinik-Retribution is a noncommercial browser port of Silent Storm. Use the published engine source
+and the pinned Reconstruction revision. The first player path starts at engine boot, continues to the
+main menu and creates a new campaign. Follow the platform boundaries in the master plan and the
+project's recorded terms for source and game data. [Owner decision](interviews/interview_001_original_ui_license.md) · [Nival license](https://github.com/nival/Silent-Storm/blob/main/LICENSE.md)
+
 The owner's vision is `GOAL.md` and the path to it is `MASTER_PLAN.md` — both in the re-read core; read the goal
 there, in its one copy.
 

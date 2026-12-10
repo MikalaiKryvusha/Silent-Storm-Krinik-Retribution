@@ -26,6 +26,9 @@ The terrain inspection camera and diagnostic lighting have their own tests. Comp
 
 **Acceptance.** Observe a cold start from the normal browser entry, a usable main menu, and creation of a fresh campaign from that menu. Read the resulting campaign state before accepting mission startup.
 
+- [x] Read the local `start.cfg` through the retained `NGlobal::LoadConfig` and FileIO in the existing browser build. Chromium observed dispatch of `mainmenu` before scene startup and stopped when the file was removed. [Run report](../testcases/reports/2026-12-10_browser_startup_config.md)
+- [ ] Connect the engine's main-menu handler and observe its first frame and player input on a cold browser start.
+
 **Source review.** In Reconstruction `37357c5`, `Game/Main.cpp` initializes the platform services, reads `cfg/autoexec.cfg`, initializes the loading UI and queues `CICInterMission` with `start.cfg`. The local Complete data's `start.cfg` invokes `mainmenu`, registered in `Main/iInterMission.cpp`, which queues `CICMainMenu`. The campaign branch in `Main/iMainMenu.cpp` opens the side and difficulty selection. `Main/iSideMenu.cpp` forwards those choices to the hero selection, and `Main/iHeroMenu.cpp` dispatches character creation.
 
 **Observed baseline.** The old startup data root lacked `res/Effects`. A 10 December rerun reached `CMainMenuInterface::Step` and failed in the particle loader on that layout. With `res/Effects` mounted, the normal startup kept a live window and exited with code 0 on the harness `quit` command with both the Complete and GOG databases. Menu interaction and campaign creation remain unverified. [Run report](../testcases/reports/2026-12-10_native_main_menu_startup.md) · [Bug 01](../bugs/01_reconstruction_native_runtime.md)

@@ -51,6 +51,7 @@ try {
   });
   await checkGraphicsUnavailable(browser, 'missing-api', 'WebGPU API is unavailable');
   await checkGraphicsUnavailable(browser, 'missing-adapter', 'No WebGPU adapter is available');
+  if (terrainView) await checkStartupConfigFailure(browser);
   if (material) {
     await checkMaterial(browser);
   } else if (cadence) {
@@ -388,6 +389,8 @@ async function checkTerrain(browser) {
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.locator('#status[data-state=ready]').waitFor();
     assert.match(await page.locator('#status').textContent(), /Entrance|height field/);
+    assert.equal(await page.locator('#status').getAttribute('data-engine-startup'), 'mainmenu');
+    console.log('Engine startup: the retained loader dispatched mainmenu from start.cfg.');
     if (actorView) {
       await page.locator('#native-combat-panel').waitFor({ state: 'visible' });
       await page.locator('#native-hud-tools summary').click();
@@ -544,6 +547,33 @@ async function checkGraphicsUnavailable(browser, scenario, expected) {
     assert.equal(await status.textContent(), expected, scenario);
     assert.deepEqual(errors, [], scenario);
     console.log(`Graphics ${scenario} pass: ${expected}`);
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkStartupConfigFailure(browser) {
+  const page = await browser.newPage();
+  try {
+    await page.addInitScript(() => {
+      let module;
+      Object.defineProperty(window, 'Module', {
+        configurable: true,
+        get: () => module,
+        set(value) {
+          if (value?.canvas && value !== module) {
+            value.onRuntimeInitialized = () => window.FS.unlink('/start.cfg');
+          }
+          module = value;
+        },
+      });
+    });
+    await page.goto(`http://127.0.0.1:${port}/`);
+    const status = page.locator('#status[data-state=error]');
+    await status.waitFor();
+    assert.equal(await status.textContent(), 'Engine startup did not request the main menu');
+    assert.equal(await status.getAttribute('data-engine-startup'), null);
+    console.log('Engine startup: a missing start.cfg stopped the normal entry.');
   } finally {
     await page.close();
   }

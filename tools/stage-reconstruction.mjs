@@ -25,6 +25,8 @@ const luaSources = [
 ].sort();
 const sourceSuites = {
   fileio: fileioSources,
+  startup: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Misc/Basic2.h',
+    'Misc/StrProc.cpp', 'Misc/StrProc.h', 'MiscDll/Commands.cpp'],
   lua: luaSources,
   ngfx: ['Main/GfxUtils.cpp', 'Main/GfxUtils.h'],
   terrain: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Main/GPixelFormat.h',
@@ -70,6 +72,23 @@ function transform(name, original) {
   }
 
   switch (name) {
+    case 'MiscDll/Commands.cpp': {
+      const loader = retain('NGlobal::LoadConfig', /^void LoadConfig\( const string &szFileName \)\n\{[\s\S]*?^\}\n/gm);
+      text = `#include "compat.h"\n#include "startup-config.h"\n#include "FileIO/Streams.h"\n#include "Misc/StrProc.h"\nnamespace NGlobal {\n${loader}}\n`;
+      apply('portable-config-log-and-read-failure', [
+        [/csSystem << "Executing " << szFileName << endl;/g,
+          'std::printf("Executing %s\\n", szFileName.c_str());'],
+        [/csSystem << "Can't open " << szFileName << endl;/g,
+          'std::fprintf(stderr, "Can\'t open %s\\n", szFileName.c_str());\n\t\treturn;'],
+      ]);
+      break;
+    }
+    case 'Misc/StrProc.cpp': {
+      const split = retain('NStr::SplitString', /^void NStr::SplitString\( const std::string &szString, std::vector<std::string> &szVector, const char cSeparator \)\n\{[\s\S]*?^\}\n/gm);
+      const trim = retain('NStr::TrimRight', /^void NStr::TrimRight\( std::string &szString, const char \*pszTrim \)\n\{[\s\S]*?^\}\n/gm);
+      text = `#include "compat.h"\n#include "StrProc.h"\n${split}${trim}`;
+      break;
+    }
     case 'FileIO/StdAfx.h':
     case 'Misc/StdAfx.h':
       // These preambles pull in desktop compiler/OS headers and unrelated engine subsystems.
