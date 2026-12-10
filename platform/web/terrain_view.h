@@ -1,4 +1,5 @@
 #pragma once
+#include "../../port/scene-script/intro-campaign.h"
 
 #include <webgpu/webgpu_cpp.h>
 #include "mission-projection.h"
@@ -15,19 +16,9 @@
 
 namespace kr::web {
 
-struct CampaignLaunch {
-  int side, difficulty, hero, nationality;
-  int globalMap, scenario, zone, mission, variant, script;
-
-  bool complete() const {
-    return side > 0 && difficulty > 0 && hero > 0 && nationality > 0 && globalMap > 0 && scenario > 0 &&
-           zone > 0 && mission > 0 && variant > 0 && script > 0;
-  }
-};
-
 class TerrainView {
  public:
-  bool initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, const CampaignLaunch* launch);
+  bool initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, const std::shared_ptr<IntroCampaign>& campaign);
   void resize(const wgpu::Device& device, unsigned width, unsigned height);
   wgpu::TextureView depth() const { return depth_; }
   void draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, unsigned width, unsigned height);

@@ -46,7 +46,7 @@ GridRenderer grid;
 kr::web::TerrainMaterial material;
 #elif defined(KR_REFERENCE_TERRAIN)
 kr::web::TerrainView terrain;
-std::optional<kr::web::CampaignLaunch> activeCampaign;
+std::shared_ptr<kr::IntroCampaign> activeCampaign;
 #ifdef KR_REFERENCE_ACTOR
 kr::web::PortraitView portrait;
 void updateActorControls() {
@@ -348,7 +348,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   configureSurface(canvasCssSize());
   setStatus("ready", "Terrain tile 79 · diffuse texture 1971");
 #elif defined(KR_REFERENCE_TERRAIN)
-  if (!terrain.initialize(device, surfaceFormat, activeCampaign ? &*activeCampaign : nullptr)) {
+  if (!terrain.initialize(device, surfaceFormat, activeCampaign)) {
     setStatus("error", "Could not read the mission height field");
     return;
   }
@@ -368,7 +368,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   setStatus("ready", "Mission height field · drag to rotate · pinch or scroll to zoom");
   if (activeCampaign) {
     setStatus("ready", terrain.pendingIntroSequence() ? "Campaign intro terrain · sequence pending" : "Campaign intro terrain");
-    EM_ASM({ document.getElementById('status').dataset.introVariant = String($0); }, activeCampaign->variant);
+    EM_ASM({ document.getElementById('status').dataset.introVariant = String($0); }, activeCampaign->launch.variant);
     if (terrain.pendingIntroSequence()) {
       EM_ASM({ window.dispatchEvent(new CustomEvent('kr-engine-sequence-ready', {detail : $0})); },
              terrain.introSequenceRequest());
@@ -454,15 +454,19 @@ extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command)
 #endif
   const auto state = kr::startup::dispatchMenuCommand(command);
 #ifdef KR_REFERENCE_TERRAIN
-  const kr::web::CampaignLaunch launch{state.sideRecord, state.difficultyRecord, state.personage, state.nationality,
-                                       state.globalMap, state.scenario, state.zone, state.mission, state.variant, state.script};
+  const kr::CampaignLaunch launch{state.sideRecord, state.difficultyRecord, state.personage, state.nationality,
+                                  state.globalMap, state.scenario, state.zone, state.mission, state.variant, state.script};
 #endif
   std::string introError;
   bool introParsed = false;
+#ifdef KR_REFERENCE_TERRAIN
+  std::shared_ptr<kr::IntroCampaign> campaign;
+#endif
   if (state.prepareIntro) {
 #ifdef KR_ENTRANCE_SCRIPT
     if (launch.complete()) {
-      introParsed = kr::parseCampaignIntro(launch.script, introError);
+      campaign = kr::beginIntroCampaign(launch, introError);
+      introParsed = campaign && kr::parseCampaignIntro(launch.script, introError);
     } else {
       introError = "Campaign start is incomplete";
     }
@@ -499,7 +503,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command)
   }
 #ifdef KR_REFERENCE_TERRAIN
   if (introParsed && std::ifstream("/campaign-intro/" + std::to_string(launch.variant) + "/mission.sav")) {
-    activeCampaign = launch;
+    activeCampaign = std::move(campaign);
     EM_ASM({ window.dispatchEvent(new Event('kr-engine-enter-world')); });
     setStatus("loading", "Loading campaign intro terrain…");
     instance.RequestAdapter(nullptr, wgpu::CallbackMode::AllowSpontaneous, onAdapter);

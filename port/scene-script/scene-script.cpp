@@ -117,6 +117,7 @@ public:
 
 struct IntroLookups {
     const SavedWorldIndex& world;
+    std::shared_ptr<IntroCampaign> campaign;
     std::unordered_map<std::uint32_t, CObj<IntroUnit>> units;
     std::unordered_map<int, CObj<IntroGroup>> groups;
     std::vector<CObj<IntroUnit>> party;
@@ -217,6 +218,13 @@ int introFloor(lua_State* lua) {
     return 0;
 }
 
+int introScenarioAddGoal(lua_State* lua) {
+    const double id = lua_tonumber(lua, 1);
+    if (lua_type(lua, 1) == LUA_TNUMBER && id > 0 && id <= std::numeric_limits<int>::max())
+        addIntroGoal(*introLookups->campaign, static_cast<int>(id));
+    return 0;
+}
+
 int introLeaveZone(lua_State* lua) {
     const auto allowed = lua_tonumber(lua, 1) != 0;
     const auto reason = lua_isnumber(lua, 2) ? static_cast<int>(lua_tonumber(lua, 2)) : -1;
@@ -273,7 +281,8 @@ bool readIntroScript(const std::string& path, std::string& source, std::string& 
 }
 
 struct IntroScriptSession {
-    explicit IntroScriptSession(SavedWorldIndex index) : world(std::move(index)), bindings{world, {}, {}, {}, {}} {}
+    IntroScriptSession(SavedWorldIndex index, std::shared_ptr<IntroCampaign> game)
+        : world(std::move(index)), bindings{world, std::move(game), {}, {}, {}, {}} {}
 
     ~IntroScriptSession() {
         const std::lock_guard<std::mutex> lock(entryMutex);
@@ -377,10 +386,13 @@ bool parseCampaignIntro(int scriptId, std::string& error) {
     return true;
 }
 
-std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int variant, int scriptId,
-                                                    int selectedPersonage, IntroPrelude& result) {
+std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, std::shared_ptr<IntroCampaign> campaign,
+                                                    IntroPrelude& result) {
     // [TESTED: 2026-12-10 · the authored Lua intro waits for its first interface command in both browser worlds · testcases/reports/2026-12-10_browser_main_menu.md]
-    auto session = std::make_shared<IntroScriptSession>(std::move(world));
+    if (!campaign) return {};
+    const auto& launch = campaign->launch;
+    const int variant = launch.variant, scriptId = launch.script, selectedPersonage = launch.hero;
+    auto session = std::make_shared<IntroScriptSession>(std::move(world), std::move(campaign));
     const std::lock_guard<std::mutex> lock(entryMutex);
     if ((variant != 6102 && variant != 6213) || selectedPersonage <= 0 || !session->world.heroDeployPlace) return {};
     const auto path = "/campaign-intro/" + std::to_string(scriptId) + ".lua";
@@ -435,6 +447,7 @@ std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, int 
     lua_register(vm.get(), "GetHero", getIntroHero);
     lua_register(vm.get(), "GroupGetUnit", getIntroGroupUnit);
     lua_register(vm.get(), "Floor", introFloor);
+    lua_register(vm.get(), "ScenarioAddGoal", introScenarioAddGoal);
     lua_register(vm.get(), "SetLeaveZoneMode", introLeaveZone);
     lua_register(vm.get(), "out", introOutput);
     lua_register(vm.get(), "DelayGameStartEx", freezeIntroStart);

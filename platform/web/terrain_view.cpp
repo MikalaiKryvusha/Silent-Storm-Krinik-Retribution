@@ -76,8 +76,9 @@ wgpu::Buffer upload(const wgpu::Device& device, wgpu::BufferUsage usage, const v
 }
 }
 
-bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, const CampaignLaunch* launch) {
+bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, const std::shared_ptr<IntroCampaign>& campaign) {
   // [TESTED: 2026-12-10 · both intro terrains and Entrance in Chromium · testcases/reports/2026-12-10_browser_main_menu.md]
+  const auto* launch = campaign ? &campaign->launch : nullptr;
   introTerrain_ = launch != nullptr;
   const std::string scene = launch ? "/campaign-intro/" + std::to_string(launch->variant) : "/terrain";
 #ifdef KR_ENTRANCE_SCRIPT
@@ -115,9 +116,21 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
     const auto player = world.playerUnits.find(2);
     if (!allied && player == world.playerUnits.end()) return false;
     const auto playerCount = allied ? 0 : player->second.size();
-    introScript_ = startIntroScript(std::move(world), introVariant, launch->script, launch->hero, prelude);
+    introScript_ = startIntroScript(std::move(world), campaign, prelude);
     if (!pendingIntroSequence() || prelude.memberCount < 0 ||
         static_cast<std::size_t>(prelude.memberCount) != memberCount) return false;
+    const auto state = campaignCheckpoint(*campaign);
+    std::printf("[KR] Intro world %d: current map=%d scenario=%d difficulty=%d zone=%d passed=%d template=%d\n",
+                introVariant, state.map, state.scenario, state.difficulty, state.zone, state.zonePassed, state.mission);
+    for (const auto& goal : currentIntroGoals(*campaign)) {
+      std::string tasks;
+      for (const auto& task : goal.tasks) {
+        if (!tasks.empty()) tasks += ",";
+        tasks += std::to_string(task.record) + (task.visible ? ":visible" : ":hidden");
+      }
+      std::printf("[KR] Intro world %d: zone %d goal %d state=%d tasks=%s\n", introVariant, state.zone,
+                  goal.record, goal.state, tasks.c_str());
+    }
     std::printf("[KR] Intro world %d: local party size=%d hero=%d UnitHero=(%u,%u)\n",
                 introVariant, prelude.partySize, prelude.heroPersonage,
                 prelude.heroDeployPlace & 255U, (prelude.heroDeployPlace >> 8) & 255U);

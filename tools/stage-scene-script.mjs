@@ -36,9 +36,26 @@ export function stageSceneScript() {
     const rpg = original('Main/RPGObject.cpp', /^void CObject::SetDestroyStage\([^\n]*\n\{[\s\S]*?^\}\n/gm);
     writeFileSync(join(dir, 'global-vars.inc'), globals, 'latin1');
     writeFileSync(join(dir, 'rpg-stage.inc'), rpg, 'latin1');
+    const zones = [
+      original('Main/scFlowChartItems.cpp', /^int CScenarioZone::GetDefaultTemplateID\(\)\n\{[\s\S]*?^\}\n/gm),
+      original('Main/scFlowChart.cpp', /^CScenarioZone \*CScenarioFlowChartBase::GetZoneByDBZone\([^\n]*\n\{[\s\S]*?^\}\n/gm),
+      original('Main/scScenarioTracker.cpp', /^CScenarioZone\* CScenarioTracker::GetZoneByDBZone\([^\n]*\n\{[\s\S]*?^\}\n/gm),
+    ];
+    writeFileSync(join(dir, 'intro-zone-native.inc'), zones.join('\n'), 'latin1');
+    const goal = original('Main/scFlowChartItems.cpp', /^CScenarioGoal::CScenarioGoal\([^\n]*\n\{[\s\S]*?^\}\n/gm);
+    const task = original('Main/scFlowChartItems.h', /^\tCScenarioTask\( NDb::CScenarioTask [^\n]*\n/gm);
+    const states = original('Main/scFlowChartItems.h', /^enum ETaskState\n\{[\s\S]*?^\};\n/gm);
+    const tags = original('DBFormat/DataScenario.h', /^enum ETaskTag\n\{[\s\S]*?^\};\n/gm);
+    const importTag = original('DBFormat/DataScenario.cpp', /^\tif \( szTag == "Find item" \)[\s\S]*?^\telse\n\t\teTag = TT_FIND_ITEM;\n/gm);
+    writeFileSync(join(dir, 'intro-goal-native.inc'), goal, 'latin1');
+    writeFileSync(join(dir, 'intro-task-native.inc'), task, 'latin1');
+    writeFileSync(join(dir, 'intro-goal-states.inc'), states, 'latin1');
+    writeFileSync(join(dir, 'intro-task-tags.inc'), tags, 'latin1');
+    writeFileSync(join(dir, 'intro-import-tag.inc'), importTag, 'latin1');
     const adapters = [
       'port/scene-script/CMakeLists.txt', 'port/scene-script/scene-script.h',
-      'port/scene-script/scene-script.cpp', 'port/scene-script/probe.cpp', 'tools/export-scene-script.py',
+      'port/scene-script/scene-script.cpp', 'port/scene-script/intro-campaign.cpp', 'port/scene-script/intro-campaign.h',
+      'port/scene-script/probe.cpp', 'tools/export-scene-script.py',
       'tools/test-scene-script.mjs', 'tools/stage-scene-script.mjs', 'tools/native_save.py'
     ];
     return {

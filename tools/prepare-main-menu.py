@@ -58,6 +58,11 @@ def hero_presets(database, raster, controls, labels, output):
     scripts = {row["ID"]: text.get("CodeText", "") for row, text in raster["table_rows"](database, 0xE000000C)}
     intro = output / "intro"
     intro.mkdir(parents=True, exist_ok=True)
+    tasks = [f"{row['ID']} {row['Description']} {text['Tag']}" for row, text in raster["table_rows"](database, 0x6E)]
+    goals = [" ".join(str(row[k]) for k in ("ID", "GoalName", *(f"Task{i}" for i in range(1, 7))))
+             for row, _ in raster["table_rows"](database, 0x6F)]
+    (intro / "tasks.txt").write_text("\n".join(tasks) + "\n", encoding="utf-8", newline="\n")
+    (intro / "goals.txt").write_text("\n".join(goals) + "\n", encoding="ascii")
     views = {}
     records = []
     for side_id in (1, 2):
@@ -89,6 +94,11 @@ def hero_presets(database, raster, controls, labels, output):
         (intro / f"{script_id}.lua").write_bytes(scripts[script_id].encode("utf-8"))
         scene = intro / str(variant["ID"])
         scene.mkdir(exist_ok=True)
+        scenario_rows = [f"{side_id} {world['ID']} {world['Scenario']} {start['ID']} {start['TemplateID1']} {variant['ID']} {script_id}"]
+        for zone in zones.values():
+            if zone["Scenario"] == world["Scenario"]:
+                scenario_rows.append(" ".join(str(zone[k]) for k in ("ID", "Scenario", "TemplateID1", "TemplateID2", "TemplateID3")))
+        (scene / "scenario.txt").write_text("\n".join(scenario_rows) + "\n", encoding="ascii")
         hero_names = [f"{personage} {people[personage][1]['UserName']}" for personage in personages]
         (scene / "heroes.txt").write_text("\n".join(hero_names) + "\n", encoding="utf-8")
         (scene / "floors.txt").write_text(f"{variant['MinCutFloor']} {variant['MaxCutFloor']}\n", encoding="ascii")

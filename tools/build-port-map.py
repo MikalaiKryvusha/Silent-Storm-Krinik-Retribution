@@ -134,7 +134,8 @@ def make_map():
                 entry[0] = max(entry[0], state)
                 entry[1].append(i)
         key = "mechanic:" + item["id"]
-        row(key, 0, "Работа в игре", item["title"], item["result"], links=item.get("partial", []) + item.get("complete", []))
+        related = item.get("partial", []) + item.get("complete", []) + e["mechanicSources"].get(item["title"], [])
+        row(key, 0, "Работа в игре", item["title"], item["result"], links=list(dict.fromkeys(related)))
         facts[key] = [{"red": 0, "yellow": 1, "green": 2}[item["status"]], [i]]
     for title, description in e["unstarted"].items():
         row("mechanic:" + title, 0, "Работа в игре", title, description, links=e["mechanicSources"][title])

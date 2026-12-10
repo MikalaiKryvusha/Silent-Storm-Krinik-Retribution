@@ -634,6 +634,22 @@ async function checkEngineMainMenu(browser) {
     await appearance.getByRole('button', { name: 'NEXT' }).click();
     await intro.waitFor();
     assert.equal(await intro.getAttribute('data-intro-state'), 'parsed', await intro.textContent());
+    const zoneDb = '/campaign-intro/6213/scenario.txt';
+    const zoneSource = await page.evaluate(path => window.FS.readFile(path, { encoding: 'utf8' }), zoneDb);
+    for (const [replacement, message] of [
+      ['', 'Start zone is absent from the scenario'],
+      ['123 2 3646 0 0', 'Start zone has a different default mission'],
+    ]) {
+      const changed = zoneSource.replace(/^123 2 3689 0 0$/m, replacement);
+      assert.notEqual(changed, zoneSource);
+      await page.evaluate(([path, text]) => window.FS.writeFile(path, text), [zoneDb, changed]);
+      await appearance.getByRole('button', { name: 'NEXT' }).click();
+      await appearance.locator('[data-intro-state="error"]').waitFor();
+      assert.equal(await intro.textContent(), message);
+    }
+    await page.evaluate(([path, text]) => window.FS.writeFile(path, text), [zoneDb, zoneSource]);
+    await appearance.getByRole('button', { name: 'NEXT' }).click();
+    await appearance.locator('[data-intro-state="parsed"]').waitFor();
 
     await appearance.getByRole('button', { name: 'BACK' }).click();
     await heroes.getByRole('button', { name: 'BACK' }).click();
@@ -743,6 +759,9 @@ async function checkIntroTerrains(browser) {
           'if GroupGetSize(initialParty) ~= 1 or GetHero() == nil or GroupGetUnit(initialParty, 0) ~= GetHero()',
           '  or GroupGetUnit(initialParty, 1) ~= nil or GetUnit(" AxisMedicFemale ") ~= GetHero()',
           '  or GetUnit("Fritz") or GetUnit("Rocco") or GetUnit("Klaus") then invalid_campaign_party() end',
+          'ScenarioAddGoal(6)',
+          'ScenarioAddGoal(249)',
+          'ScenarioAddGoal(999999)',
         ].join('\n');
         window.FS.writeFile(path, check + '\n' + original);
         const materials = '/campaign-intro/6213/spots/materials.txt';
@@ -770,6 +789,12 @@ async function checkIntroTerrains(browser) {
       assert.deepEqual(lookups, [
         `[KR] Intro world ${variant}: ${expectedLaunch}`,
         `[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`,
+        variant === 6213 ? '[KR] Intro world 6213: current map=3 scenario=2 difficulty=1 zone=123 passed=1 template=3689' :
+          '[KR] Intro world 6102: current map=4 scenario=1 difficulty=3 zone=122 passed=1 template=3646',
+        ...(preset === 'n2female' ? [
+          '[KR] Intro world 6213: zone 123 goal 6 state=0 tasks=15:visible,16:visible,17:visible',
+          '[KR] Intro world 6213: zone 123 goal 249 state=0 tasks=22:visible,351:hidden,24:visible,678:visible',
+        ] : []),
         `[KR] Intro world ${variant}: local party size=1 hero=${hero} UnitHero=(${variant === 6213 ? 2 : 13},13)`,
         `[KR] Intro Lua ${variant}: authored prelude resolved 3 group members`,
         ...(variant === 6213 ? ['[KR] Intro Lua 6213: PlayerGetUnits(2) resolved 4 units'] : []),

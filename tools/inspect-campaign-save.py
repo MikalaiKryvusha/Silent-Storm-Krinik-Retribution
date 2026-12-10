@@ -28,9 +28,13 @@ def campaign_state(path):
             roster.append(db_id(unit, 5))
         players.append({"side": db_id(global_player, 4), "mercs": roster})
     current_zone = uint32(field(campaign, 9))
+    active_zone = body(current_zone, zone) if current_zone else None
+    passed = bytes(field(active_zone, 14)) if active_zone is not None else b"\0"
+    if passed not in (b"\x00", b"\x01"):
+        raise ValueError("invalid zone passed flag")
     template = int.from_bytes(field(campaign, 8), "little", signed=True)
     return {"map": uint32(field(campaign, 4)), "difficulty": db_id(campaign, 12),
-            "zone": db_id(body(current_zone, zone), 10) if current_zone else None,
+            "zone": db_id(active_zone, 10) if active_zone is not None else None, "zonePassed": passed == b"\x01",
             "mission": template, "variant": uint32(field(mission, 3)), "players": players}
 
 
