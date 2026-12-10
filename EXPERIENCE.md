@@ -60,7 +60,8 @@
 >      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing,
 >      pass-overwritten-before-readback, density-change-without-css-resize, cross-target-lint-flags,
 >      emulated-density-drift, inline-javascript-tokenization, missing-browser-capability-before-bridge,
->      parallel-full-context-threads, orientation-not-checked, windows-command-length, wasm-inline-call-arity -->
+>      parallel-full-context-threads, orientation-not-checked, windows-command-length, wasm-inline-call-arity,
+>      loose-mesh-excluded-by-package-lookup -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -90,6 +91,7 @@
 > | `parallel-full-context-threads` | parallel agent threads each carry the whole conversation, so one hour costs N hours of a long context |
 > | `orientation-not-checked` | decoded pictures handed over without checking which way is up |
 > | `windows-command-length` | repeated command arguments outgrow the Windows shell command line |
+> | `loose-mesh-excluded-by-package-lookup` | the renderer skips an unpacked mesh because the package index lacks its key |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -104,6 +106,7 @@ class: loose-mesh-excluded-by-package-lookup
 **Context:** The native cinematic showed a head above the pavement while the save contained a live unit and its body geometry IDs.
 **Result:** An archive of the playable hero's parts did not restore the figure in the camera view. Indexing the parts for all units in the saved world restored the body. Adding the hero-selection map's six animated-object meshes restored the lineup.
 **Lesson:** For this Win32 build, inspect the package lookup that decides whether to add a skinned part. Resolve the visible scene's bodies from `CWorld::units` before trusting a package built from just the local player. [Run and source](bugs/13_native_campaign_body_parts.md)
+mechanized: tools/package-static-geometry.py --units-from-save
 
 ### EXP-0026 · 2026-12-10 · ❌→✅ · #wasm #browser
 class: wasm-inline-call-arity

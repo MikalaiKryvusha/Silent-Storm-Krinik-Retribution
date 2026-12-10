@@ -34,11 +34,11 @@ the original interface frames, stance icons and cursor, and renders the selected
 Crouching changes Fritz's AP from 53 to 52. The browser checks that the current stance command and its
 animation give the same result at render targets of 30 and 600 FPS on a controlled timeline.
 In the Win32 Entrance mission, a step to an adjacent cell cost one action point. With local game data,
-the browser build reads the original startup config and opens the main menu. After hero selection and appearance confirmation,
-WebGPU renders the terrain and submits scenery for both campaign introductions. Chromium shows the
-cinematic bars and queues interface event 1. The original Lua script waits for the engine to process
-the event. Resuming the script requires the campaign's starting zone.
-[Browser startup and campaign introduction](testcases/reports/2026-12-10_browser_main_menu.md)
+the browser build reads the original startup config and opens the main menu. The scene loader receives
+the confirmed hero, difficulty and starting zone records for both campaigns. The browser draws the intro
+terrain and submits scenery draws to WebGPU while Lua waits for the engine to process interface event 1.
+The Win32 Axis reference reached the opening dialogue. Its hero selection screen showed all six figures on the pavement, with the wall and flags behind them.
+[Browser campaign startup](testcases/reports/2026-12-10_browser_main_menu.md) · [Win32 dialogue](bugs/12_native_campaign_start_lua_names.md) · [Hero selection](bugs/14_native_hero_selection_floor.md)
 
 [Status](STATUS.md) · [Original interface](testcases/reports/2026-12-10_native_cursor_shortcuts.md) · [Party](testcases/reports/2026-12-10_native_party_tabs.md) · [Frame cadence](testcases/reports/2026-12-10_browser_render_cadence.md) · [Native movement test](testcases/reports/2026-12-10_native_movement_control.md) · [SSKR concepts](design/concepts)
 
@@ -132,11 +132,11 @@ Chromium рисует рельеф, окружение и трёх бойцов 
 При приседании очки действия Фрица меняются с 53 на 52. На управляемой временной шкале браузерный тест
 подтверждает одинаковый результат команды и анимации при лимитах 30 и 600 FPS.
 В миссии Entrance в Win32 шаг в соседнюю клетку стоил одного очка действия. Браузерная сборка с локальными
-данными игры читает исходную конфигурацию запуска и открывает главное меню. После выбора героя и подтверждения внешности
-WebGPU отрисовывает рельеф и отправляет на отрисовку окружение вступления обеих кампаний. Chromium
-показывает полосы заставки и ставит событие интерфейса 1 в очередь. Исходный Lua-скрипт ждёт, пока движок
-обработает событие. Для возобновления скрипта нужна стартовая зона кампании.
-[Загрузка и вступление кампании в браузере](testcases/reports/2026-12-10_browser_main_menu.md)
+данными игры читает исходную конфигурацию запуска и открывает главное меню. Для обеих кампаний
+загрузчик получает выбранного героя, сложность и запись стартовой зоны. Браузер рисует рельеф вступления
+и передаёт команды отрисовки окружения в WebGPU, пока Lua ждёт обработки события интерфейса 1. В контрольном запуске Win32 за Ось
+на экране выбора героя появились все шесть фигур на площадке. За ними видны стена и флаги. Кампания дошла до вступительного диалога.
+[Запуск кампании в браузере](testcases/reports/2026-12-10_browser_main_menu.md) · [Диалог в Win32](bugs/12_native_campaign_start_lua_names.md) · [Выбор героя](bugs/14_native_hero_selection_floor.md)
 
 [Статус](STATUS.md) · [Оригинальный интерфейс](testcases/reports/2026-12-10_native_cursor_shortcuts.md) · [Отряд](testcases/reports/2026-12-10_native_party_tabs.md) · [Частота кадров](testcases/reports/2026-12-10_browser_render_cadence.md) · [Проба движения в Win32](testcases/reports/2026-12-10_native_movement_control.md) · [Концепции SSKR](design/concepts)
 
