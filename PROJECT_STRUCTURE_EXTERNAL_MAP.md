@@ -55,6 +55,7 @@ Krinik-Retribution/
 | `port/scene-squad/`, `tools/test-scene-squad.mjs` | parse a saved party manifest and run matching Win32 and browser WASM metadata cases | authored text fixtures and the shared WASM probe runner |
 | `.kimi-code/mcp.json` | four Kimi MCP servers | KUIPS, REA, Context7, Serena; requires a trusted workspace |
 | `design/flow-map/` | KUIPS manifest of screens and transitions | KUIPS 1.3.1 |
+| `design/concepts/` | verbatim local copies of the five SSKR design issues | [GitHub Issues #1–#5](https://github.com/MikalaiKryvusha/Silent-Storm-Krinik-Retribution/issues) |
 | `design/layout-comparison/`, `tools/test-virtual-layout.mjs` | authored fixed and responsive UI comparison with bounds and input measurements | headless Chromium and Canvas 2D fixture |
 | `tools/codex_token_usage.py` | per-session Codex token receipt for a day: model, calls, context per request (owner rule R4) | `~/.codex/sessions/YYYY/MM/DD/*.jsonl` `token_count` events |
 | `bugs/KAIF/` | tickets about defects of KAIF itself, delivered to the KAIF origin by `node .kaif/kaif-core.mjs report` | `.kaif/kaif.json` → `tracking: origin` |
