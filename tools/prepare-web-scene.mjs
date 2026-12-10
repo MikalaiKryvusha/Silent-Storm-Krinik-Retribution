@@ -16,6 +16,7 @@ import { stageSceneScript } from './stage-scene-script.mjs';
 import { stageSavedScene } from './stage-saved-scene.mjs';
 
 const root = resolve(import.meta.dirname, '..');
+const partyNames = { Fritz: 'Фриц', Rocco: 'Рокко', Klaus: 'Клаус' };
 
 function stageScenery(save, dir) {
   const manifest = join(dir, 'props.json');
@@ -103,14 +104,19 @@ export function prepareWebScene(command, save, { requireActor = false } = {}) {
         writeFileSync(join(actorAssets, 'stance.txt'), [s.pose, s.currentAP, s.maxAP, +s.frozenToMax, +s.realTime,
           s.cheatFlags, +s.hasCheapPose, s.cheapPoseParameter, +s.baseCostPresent, s.baseCostAP].join(' ') + '\n');
         bakeNativeHead(join(actorAssets, 'Fritz'), prepared);
+        const members = [{ ...actor, slot: 0 }];
         try {
-          squadFiles = prepareNativeSquad(save, actorAssets, prepared).files;
+          const squad = prepareNativeSquad(save, actorAssets, prepared);
+          squadFiles = squad.files;
+          members.push(...squad.members);
         } catch (error) {
           console.warn('Companion assets unavailable:', error.message);
         }
         options.push(`-DKR_ACTOR_POSE_SOURCE:PATH=${stageActorPose().staged}`, `-DKR_STANCE_SOURCE:PATH=${stageStance().staged}`);
         nativeUi = join(runDir, 'native-ui');
-        execFileSync('python', ['-B', 'tools/prepare-mission-ui.py', join(root, 'upstream/Complete'), nativeUi],
+        const roster = members.map(({ name, slot, health, maxHealth }) => ({ name: partyNames[name] ?? name, slot, health, maxHealth }));
+        execFileSync('python', ['-B', 'tools/prepare-mission-ui.py', join(root, 'upstream/Complete'), nativeUi,
+          '--roster', JSON.stringify(roster)],
           { cwd: root, stdio: 'inherit' });
       } else if (requireActor) {
         throw new Error(`Cannot build playable Entrance: ${observed.stderr.trim()}`);

@@ -98,7 +98,7 @@ async function checkNativeHud(browser) {
     assert.equal(await header.locator('[data-texture="2020"] img').evaluate(image => image.naturalWidth), 1024);
     assert.ok(await header.getByRole('button', { name: 'Меню', exact: true }).isDisabled());
     assert.ok(await panel.getByRole('button', { name: 'Конец хода', exact: true }).isDisabled());
-    assert.equal(await panel.locator('.native-hud-tab img').count(), 1, 'the selected party tab uses the supplied texture');
+    assert.equal(await panel.locator('.native-hud-tab[data-slot="0"] img').count(), 1, 'the selected party tab uses the supplied texture');
     const portrait = panel.locator('#native-hud-portrait');
     assert.equal(await portrait.count(), 1, 'the original portrait slot contains a render surface');
     await portrait.waitFor({ state: 'visible' });
@@ -397,6 +397,13 @@ async function checkTerrain(browser) {
     assert.ok(initial.visible > 15000, 'expected a visible terrain mesh');
     if (squadView) {
       assert.deepEqual(await page.evaluate(() => sceneryProbe.companions), ['Klaus', 'Rocco']);
+      const roster = page.locator('#native-combat-panel .native-hud-name');
+      assert.deepEqual(await roster.allTextContents(), ['Фриц', 'Рокко', 'Клаус']);
+      for (const [slot, hp] of [137, 147, 104].entries()) {
+        const health = page.locator(`#native-combat-panel [data-health-slot="${slot}"]`);
+        assert.equal(await health.getAttribute('aria-valuenow'), String(hp));
+        assert.equal(await health.getAttribute('aria-valuemax'), String(hp));
+      }
       await page.evaluate(() => { sceneryProbe.companionsHidden = true; });
       assert.notDeepEqual((await read()).hash, initial.hash, 'the saved companions affect the rendered overview');
       await page.evaluate(() => { sceneryProbe.companionsHidden = false; });

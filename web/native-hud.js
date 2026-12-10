@@ -76,12 +76,27 @@ async function mountNativeHud() {
   );
   portrait.hidden = !active;
 
-  const tab = place(document.createElement('div'), layout.tab.frame.rect);
-  tab.className = 'native-hud-tab';
-  showSprite(tab, layout.tab.frame.texture, layout.tab.frame.rect);
-  const name = place(document.createElement('span'), layout.tab.label);
-  name.className = 'native-hud-name';
-  name.textContent = document.getElementById('hud-actor-name').textContent;
+  for (const member of layout.tabs) {
+    const tab = place(document.createElement('div'), member.frame.rect);
+    tab.className = 'native-hud-tab';
+    tab.dataset.slot = member.slot;
+    showSprite(tab, member.frame.texture, member.frame.rect);
+    const name = place(document.createElement('span'), member.label);
+    name.className = 'native-hud-name';
+    name.textContent = member.name;
+    const bar = place(document.createElement('div'), member.bar.rect);
+    showSprite(bar, member.bar.texture, member.bar.rect);
+    const health = place(document.createElement('div'), member.life.rect);
+    health.dataset.healthSlot = member.slot;
+    health.setAttribute('role', 'progressbar');
+    health.setAttribute('aria-label', `Здоровье: ${member.name}`);
+    const value = Math.max(0, Math.min(member.health, member.maxHealth));
+    health.setAttribute('aria-valuemin', '0');
+    health.setAttribute('aria-valuenow', value);
+    health.setAttribute('aria-valuemax', member.maxHealth);
+    showSprite(health, member.life.texture, member.life.rect);
+    health.firstElementChild.style.clipPath = `inset(0 ${100 * (1 - value / member.maxHealth)}% 0 0)`;
+  }
   const ap = place(document.createElement('output'), layout.ap);
   ap.id = 'native-hud-ap';
   ap.setAttribute('aria-label', 'Очки действия');

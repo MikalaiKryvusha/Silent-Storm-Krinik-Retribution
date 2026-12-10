@@ -27,6 +27,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("complete", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--roster", type=json.loads, default=[])
     args = parser.parse_args()
     raster = runpy.run_path(str(Path(__file__).with_name("extract-raster-assets.py")))
     db = str(args.complete / "game.db")
@@ -52,11 +53,23 @@ def main():
         cameras = {row["ID"]: row for row, _ in raster["table_rows"](db, 88, include_floats=True)}
         camera = cameras[PORTRAIT_CAMERA]
         tabbar = find(children, "unitstabbar")
-        tab = find(tabbar["NestedUIContainerID"], "hero_1")
-        tab_template = tab["NestedUIContainerID"]
-        tab_origin = rect(tab, rect(tabbar)[:2])[:2]
-        tab_frame = image(find(tab_template, "ut_selected"), tab_origin)
-        tab_label = rect(find(tab_template, "name"), tab_origin)
+        tabs = []
+        seen_slots = set()
+        for member in sorted(args.roster, key=lambda actor: actor["slot"]):
+            slot = member["slot"]
+            if slot in seen_slots or not 0 <= slot < 7 or member["maxHealth"] <= 0:
+                raise ValueError(f"invalid squad tab {slot}")
+            seen_slots.add(slot)
+            tab = find(tabbar["NestedUIContainerID"], f"hero_{slot + 1}")
+            template = tab["NestedUIContainerID"]
+            origin = rect(tab, rect(tabbar)[:2])[:2]
+            tabs.append({
+                **member,
+                "frame": image(find(template, "ut_selected" if slot == 0 else "ut_unselected"), origin),
+                "label": rect(find(template, "name"), origin),
+                "bar": image(find(template, "bar_background"), origin),
+                "life": image(find(template, "life"), origin),
+            })
         turn = image(find(children, "endofturn"), texture_slot=1)
         icons = find(children, "uniticonbar")
         slots = [rect(find(icons["NestedUIContainerID"], f"icon_{index}"), rect(icons)[:2])
@@ -70,9 +83,10 @@ def main():
         header_buttons = [image(find(header_children, name), texture_slot=1) for name in header_names]
         image_dir = args.output / "textures"
         image_dir.mkdir(parents=True, exist_ok=True)
-        texture_ids = {frame["Texture0"], tab_frame["texture"], turn["texture"], header_frame["texture"],
+        texture_ids = {frame["Texture0"], turn["texture"], header_frame["texture"],
                        *(button["texture"] for button in header_buttons), *POSE_ICONS.values(),
                        *(icon for icon in DISABLED_MAIN if icon is not None)}
+        texture_ids.update(tab[key]["texture"] for tab in tabs for key in ("frame", "bar", "life"))
         textures = {}
         for texture_id in sorted(texture_ids):
             file_id = file_ids[texture_id]
@@ -94,7 +108,7 @@ def main():
                 "anchor": [camera["AnchorX"], camera["AnchorY"], camera["AnchorZ"]],
                 "yaw": camera["Yaw"], "pitch": camera["Pitch"], "distance": camera["Distance"],
             },
-            "tab": {"frame": tab_frame, "label": tab_label},
+            "tabs": tabs,
             "turn": turn,
             "header": {"rect": rect(header), "frame": header_frame, "buttons": header_buttons},
             "slots": slots,

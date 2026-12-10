@@ -57,17 +57,23 @@ def actor_graph(data, slot=0):
     if len(skills) <= 10:
         raise ValueError("no action point cell")
     ap = body(skills[10], SKILL)
+    hp = body(skills[9], SKILL)  # ST_VP immediately precedes ST_AP in ESkillType.
     cap, = struct.unpack("<i", field(ap, 5))
     current, = struct.unpack("<i", field(ap, 6))
+    max_health, = struct.unpack("<i", field(hp, 5))
+    health, = struct.unpack("<i", field(hp, 6))
     frozen = bytes(field(ap, 8))
-    if frozen not in (b"\x00", b"\x01"):
-        raise ValueError("invalid action point freeze flag")
+    health_frozen = bytes(field(hp, 8))
+    if frozen not in (b"\x00", b"\x01") or health_frozen not in (b"\x00", b"\x01"):
+        raise ValueError("invalid dynamic skill freeze flag")
     result = {
         "name": bytes(field(field(rpg, 3), 2)).decode("utf-16le"), "persona": dbref(rpg, 5),
         "geometry": dbref(model, 2), "materials": [dbref(model, k) for k in range(3, 7)],
         "skeleton": dbref(model, 10), "gridPose": position >> 30,
         "gridCell": [position & 255, (position >> 8) & 255], "gridDirection": (position >> 27) & 7,
         "actionPoints": cap if frozen == b"\x01" else min(current, cap),
+        "health": max_health if health_frozen == b"\x01" else min(health, max_health),
+        "maxHealth": max_health,
         "stance": saved_stance(mission, rpg, body, current, cap, frozen == b"\x01", position >> 30),
     }
     identities = [("Fritz",54,1793,8), ("Rocco",53,1857,8), ("Klaus",14,1792,8)]
