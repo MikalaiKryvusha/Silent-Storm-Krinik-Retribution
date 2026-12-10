@@ -94,6 +94,10 @@
         "files": ["^tools/(?:doctor|mcp-probe)\\.mjs$", "^tests/doctor_mcp\\.mjs$"],
         "runs": ["^\\s*npm\\s+run\\s+doctor\\s*$", "^\\s*node\\s+--test\\s+(?:\\./)?tests/doctor_mcp\\.mjs\\s*$"]
       },
+      "scene-squad": {
+        "files": ["^port/scene-squad/.*\\.(?:cpp|h)$", "^tools/test-scene-squad\\.mjs$"],
+        "runs": ["^\\s*node\\s+(?:\\./)?tools/test-scene-squad\\.mjs\\s*$"]
+      },
       "code": {
         "files": ["\\.(?:m?[jt]sx?|cjs|py|go|rs|java|kt|cs|c|cc|cpp|h|hpp|rb|php|swift|sh|ps1|sql|vue|svelte|html|css)$"]
       }

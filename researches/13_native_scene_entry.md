@@ -56,6 +56,8 @@ The settled Entrance captures have stored place `0x9c010535`, layer 0 and cell (
 
 `CUnitMission` field 30 is a database-reference record with the ID in its inner field 1. Observed ID `0xffffffff` denotes no Panzerklein. `CLayersGroup` readiness and job counts remain separate checks, as do the unit's independently indexed static and dynamic cell locks. [Run report](../testcases/reports/2026-12-10_native_navigation.md)
 
+The export records RPGAP row 26 as absent for this pinned database. `GetBaseActionAP` in `Main/RPGUnitMission.cpp` uses zero for an absent row. Its ordinary standing or crouching step branch then floors the result at one AP, for both cardinal and diagonal steps in this save. `Main/wMainMoves.cpp` classifies the transition before pricing it. This is a source-derived cost and still needs an observed native click and route before browser movement acceptance.
+
 ## Default mission on the Complete dataset
 
 Reconstruction `37357c5` and upstream `ae92317` use the default world for `console map -1`. On the old intermission fixture the main thread reached the hidden first frame inside CMission::Initialize (iMission.cpp:469). Samples repeatedly found CHeadMeshLoader::Recalc (LSHead.cpp:74) opening the missing Heads resource. The console had already emitted the OnEnterZone warning. The same warning is present in working runs.
