@@ -353,47 +353,46 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
     return;
   }
   configureSurface(canvasCssSize());
-  EM_ASM({
-    window.dispatchEvent(new Event('kr-camera-ready'));
+  EM_ASM({ window.dispatchEvent(new Event('kr-camera-ready'));
   });
 #ifdef KR_REFERENCE_ACTOR
   emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, false,
-      [](int, const EmscriptenKeyboardEvent* key, void*) -> EM_BOOL {
-        const std::string_view code(key->code);
-        if (activeCampaign || (code != "KeyC" && code != "KeyX")) return EM_FALSE;
-        terrain.setCrouched(code == "KeyC");
-        updateActorControls();
-        return EM_TRUE;
-      });
+                                  [](int, const EmscriptenKeyboardEvent* key, void*) -> EM_BOOL {
+                                    const std::string_view code(key->code);
+                                    if (activeCampaign || (code != "KeyC" && code != "KeyX")) return EM_FALSE;
+                                    terrain.setCrouched(code == "KeyC");
+                                    updateActorControls();
+                                    return EM_TRUE;
+                                  });
 #endif
   setStatus("ready", "Mission height field · drag to rotate · pinch or scroll to zoom");
   if (activeCampaign) {
     setStatus("ready", terrain.pendingIntroSequence() ? "Campaign intro terrain · sequence pending" : "Campaign intro terrain");
     EM_ASM({ document.getElementById('status').dataset.introVariant = String($0); }, activeCampaign->variant);
     if (terrain.pendingIntroSequence()) {
-      EM_ASM({ window.dispatchEvent(new CustomEvent('kr-engine-sequence-ready', { detail: $0 })); },
+      EM_ASM({ window.dispatchEvent(new CustomEvent('kr-engine-sequence-ready', {detail : $0})); },
              terrain.introSequenceRequest());
     }
   }
 #ifdef KR_REFERENCE_ACTOR
   if (!activeCampaign) {
-  setStatus("ready", "Entrance · drag to rotate · pinch or scroll to zoom");
-  emscripten_set_click_callback("#focus-actor", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
-    terrain.focusActor();
+    setStatus("ready", "Entrance · drag to rotate · pinch or scroll to zoom");
+    emscripten_set_click_callback("#focus-actor", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
+      terrain.focusActor();
+      updateActorControls();
+      return EM_TRUE;
+    });
+    emscripten_set_click_callback("#change-stance", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
+      terrain.setCrouched(!terrain.crouching());
+      updateActorControls();
+      return EM_TRUE;
+    });
+    emscripten_set_click_callback("#mission-camera", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
+      terrain.toggleMissionCamera();
+      updateActorControls();
+      return EM_TRUE;
+    });
     updateActorControls();
-    return EM_TRUE;
-  });
-  emscripten_set_click_callback("#change-stance", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
-    terrain.setCrouched(!terrain.crouching());
-    updateActorControls();
-    return EM_TRUE;
-  });
-  emscripten_set_click_callback("#mission-camera", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
-    terrain.toggleMissionCamera();
-    updateActorControls();
-    return EM_TRUE;
-  });
-  updateActorControls();
   }
 #endif
 #else
@@ -456,7 +455,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command)
   const auto state = kr::startup::dispatchMenuCommand(command);
 #ifdef KR_REFERENCE_TERRAIN
   const kr::web::CampaignLaunch launch{state.sideRecord, state.difficultyRecord, state.personage, state.nationality,
-                                      state.globalMap, state.scenario, state.zone, state.mission, state.variant, state.script};
+                                       state.globalMap, state.scenario, state.zone, state.mission, state.variant, state.script};
 #endif
   std::string introError;
   bool introParsed = false;
@@ -471,21 +470,31 @@ extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command)
     introError = "Campaign Lua VM is unavailable";
 #endif
   }
-  EM_ASM({
-    window.dispatchEvent(new CustomEvent('kr-engine-menu-state', { detail: {
-      campaign: Boolean($0), hero: Boolean($1), appearance: Boolean($2),
-      side: UTF8ToString($3), difficulty: UTF8ToString($4),
-      sideRecord: $5, difficultyRecord: $6, personage: $7, nationality: $8,
-      globalMap: $9, scenario: $10, zone: $11, mission: $12, variant: $13, script: $14
-    } }));
+  EM_ASM({ window.dispatchEvent(new CustomEvent('kr-engine-menu-state', {detail : {
+                                                  campaign : Boolean($0),
+                                                  hero : Boolean($1),
+                                                  appearance : Boolean($2),
+                                                  side : UTF8ToString($3),
+                                                  difficulty : UTF8ToString($4),
+                                                  sideRecord : $5,
+                                                  difficultyRecord : $6,
+                                                  personage : $7,
+                                                  nationality : $8,
+                                                  globalMap : $9,
+                                                  scenario : $10,
+                                                  zone : $11,
+                                                  mission : $12,
+                                                  variant : $13,
+                                                  script : $14
+                                                }}));
   }, state.campaign, state.hero, state.appearance, state.side, state.difficulty, state.sideRecord,
      state.difficultyRecord, state.personage, state.nationality, state.globalMap, state.scenario,
      state.zone, state.mission, state.variant, state.script);
   if (state.prepareIntro) {
-    EM_ASM({
-      window.dispatchEvent(new CustomEvent('kr-engine-intro-result', { detail: {
-        parsed: Boolean($0), error: UTF8ToString($1)
-      } }));
+    EM_ASM({ window.dispatchEvent(new CustomEvent('kr-engine-intro-result', {detail : {
+                                                    parsed : Boolean($0),
+                                                    error : UTF8ToString($1)
+                                                  }}));
     }, introParsed, introError.c_str());
   }
 #ifdef KR_REFERENCE_TERRAIN
@@ -512,7 +521,7 @@ int main() {
     return 0;
   }
   EM_ASM({ document.getElementById('status').dataset.engineStartup = 'mainmenu'; });
-  if (!EM_ASM_INT({ return new URLSearchParams(location.search).get('scene') === 'entrance'; })) {
+  if (!EM_ASM_INT({ return new URLSearchParams(location.search).get('scene') == 'entrance'; })) {
     setStatus("menu-loading", "Loading the main menu…");
     EM_ASM({ window.dispatchEvent(new Event('kr-engine-main-menu')); });
     return 0;

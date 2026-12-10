@@ -293,7 +293,8 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
           limits.softMinRod >> limits.softMaxRod >> limits.softMinPitch >> limits.softMaxPitch >>
           limits.scrollAcceleration >> limits.scrollSpeed >> limits.zoomAcceleration >> limits.zoomSpeed >>
           limits.yawSpeed >> limits.yawAcceleration >> limits.pitchSpeed)) return false;
-    for (auto& bound : limits.zone) if (!(cameraFile >> bound)) return false;
+    for (auto& bound : limits.zone)
+      if (!(cameraFile >> bound)) return false;
     if (!(limits.minRod > 0 && limits.minRod <= limits.softMinRod && limits.softMinRod < limits.softMaxRod &&
           limits.softMaxRod <= limits.maxRod && limits.minPitch <= limits.softMinPitch &&
           limits.softMinPitch <= limits.softMaxPitch && limits.softMaxPitch <= limits.maxPitch &&
@@ -412,13 +413,18 @@ void TerrainView::moveCamera(CameraMotion motion, float elapsedMs) {
   if (!motion.strafe && !motion.forward) return;
   float x = centerX_, y = centerY_;
 #ifdef KR_REFERENCE_ACTOR
-  if (focused_) { x = spawn_[0]; y = spawn_[1]; }
+  if (focused_) {
+    x = spawn_[0];
+    y = spawn_[1];
+  }
 #endif
   const float cs = std::cos(angle_), sn = std::sin(angle_);
   overviewOffset_[0] = std::clamp(x + overviewOffset_[0] + (cs * motion.strafe - sn * motion.forward) / zoom_,
-                                  cameraLimits_.zone[0], cameraLimits_.zone[2]) - x;
+                                  cameraLimits_.zone[0], cameraLimits_.zone[2]) -
+                       x;
   overviewOffset_[1] = std::clamp(y + overviewOffset_[1] + (sn * motion.strafe + cs * motion.forward) / zoom_,
-                                  cameraLimits_.zone[1], cameraLimits_.zone[3]) - y;
+                                  cameraLimits_.zone[1], cameraLimits_.zone[3]) -
+                       y;
 }
 
 bool TerrainView::pendingIntroSequence() const {
