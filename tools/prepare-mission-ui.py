@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT_CONTAINER = 123
 PORTRAIT_CAMERA = 5025  # CUnitFace::SetUnitFace
+DEFAULT_CURSOR = 2  # N_DEFAULT_CURSOR in UIInterface.cpp
 # The original button slots and state textures come from iUnitIconBar.cpp.
 DISABLED_MAIN = [419, 421, 427, 570, 572, None, 509, 508]
 POSE_ICONS = {"stand": 394, "crouch": 392, "runDisabled": 440, "crawlDisabled": 438, "back": 382}
@@ -81,10 +82,20 @@ def main():
         header_frame = image(find(player_strip["NestedUIContainerID"], ""), rect(player_strip)[:2])
         header_names = ("gamemenu", "endmission", "objectives", "clues")
         header_buttons = [image(find(header_children, name), texture_slot=1) for name in header_names]
+        # CMissionUI assigns these disabled-state textures after the template loads.
+        shortcuts = []
+        for name, texture in (("character", 428), ("inventory", 647)):
+            control = find(ROOT_CONTAINER, name)
+            origin = (-panel["Left"], -panel["Top"])
+            shortcuts.append({"rect": rect(control, origin), "texture": texture})
+        cursors = {row["ID"]: row for row, _ in raster["table_rows"](db, 0x71)}
+        normal = cursors[DEFAULT_CURSOR]
+        cursor = {"texture": normal["UITexture"], "hotspot": [normal["CenterX"], normal["CenterY"]]}
         image_dir = args.output / "textures"
         image_dir.mkdir(parents=True, exist_ok=True)
-        texture_ids = {frame["Texture0"], turn["texture"], header_frame["texture"],
+        texture_ids = {frame["Texture0"], turn["texture"], header_frame["texture"], cursor["texture"],
                        *(button["texture"] for button in header_buttons), *POSE_ICONS.values(),
+                       *(shortcut["texture"] for shortcut in shortcuts),
                        *(icon for icon in DISABLED_MAIN if icon is not None)}
         texture_ids.update(tab[key]["texture"] for tab in tabs for key in ("frame", "bar", "life"))
         textures = {}
@@ -111,6 +122,8 @@ def main():
             "tabs": tabs,
             "turn": turn,
             "header": {"rect": rect(header), "frame": header_frame, "buttons": header_buttons},
+            "shortcuts": shortcuts,
+            "cursor": cursor,
             "slots": slots,
             "disabledMain": DISABLED_MAIN,
             "pose": POSE_ICONS,

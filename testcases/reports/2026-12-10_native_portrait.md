@@ -35,7 +35,7 @@ Functional run: Opened the mission, inspected the portrait pixels and the saved 
 
 ## 5. Found
 
-The scenery assertion used to observe the last pass instead of the full WebGPU submission. The added portrait pass exposed that assumption, and the test now collects the submitted frame's scenery draws.
+- The scenery assertion observed the last pass instead of the full WebGPU submission. The test now collects the submitted frame's scenery draws.
 
 ## 6. Traces
 

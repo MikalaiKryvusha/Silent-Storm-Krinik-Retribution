@@ -58,6 +58,10 @@ The settled Entrance captures have stored place `0x9c010535`, layer 0 and cell (
 
 The export records RPGAP row 26 as absent for this pinned database. `GetBaseActionAP` in `Main/RPGUnitMission.cpp` uses zero for an absent row. Its ordinary standing or crouching step branch then floors the result at one AP, for both cardinal and diagonal steps in this save. `Main/wMainMoves.cpp` classifies the transition before pricing it. This is a source-derived cost and still needs an observed native click and route before browser movement acceptance.
 
+The Win32 movement stand reached the player turn and saved cell (53, 5) with 53 AP. The native projection maps unlocked adjacent cell (52, 5) to client pixel (532, 363) at 1024×768. The calibration uses the real DPI-aware client rectangle. The probe checks the foreground PID before every synthetic mouse or keyboard action. Saved calibration runs: `build/native-reference-79585336b45e49c79a7bfb964d2a6d49` and `build/native-reference-eeb1e75272604deaa6f0372b7df2d774`.
+
+The local projection run did not observe a move. Windows declined the foreground request. A follow-up run played the owner call, waited up to 55 seconds for the native window and exited after the focus timeout. The next repeat uses `build/native-movement-control.ps1`. Its target and cleanup are guarded by the launched game's PID.
+
 ## Default mission on the Complete dataset
 
 Reconstruction `37357c5` and upstream `ae92317` use the default world for `console map -1`. On the old intermission fixture the main thread reached the hidden first frame inside CMission::Initialize (iMission.cpp:469). Samples repeatedly found CHeadMeshLoader::Recalc (LSHead.cpp:74) opening the missing Heads resource. The console had already emitted the OnEnterZone warning. The same warning is present in working runs.

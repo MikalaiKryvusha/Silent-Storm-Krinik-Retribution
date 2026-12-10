@@ -99,6 +99,13 @@ async function checkNativeHud(browser) {
     assert.ok(await header.getByRole('button', { name: 'Меню', exact: true }).isDisabled());
     assert.ok(await panel.getByRole('button', { name: 'Конец хода', exact: true }).isDisabled());
     assert.equal(await panel.locator('.native-hud-tab[data-slot="0"] img').count(), 1, 'the selected party tab uses the supplied texture');
+    const pointer = await page.locator('#canvas').evaluate(canvas => getComputedStyle(canvas).cursor);
+    assert.match(pointer, /\/native-ui\/textures\/5590\.png"\) 0 0, auto/);
+    for (const [label, x] of [['Персонаж', 16], ['Инвентарь', 961]]) {
+      const shortcut = panel.getByRole('button', { name: label, exact: true });
+      assert.ok(await shortcut.isDisabled());
+      assert.deepEqual(await shortcut.boundingBox(), { x, y: 534, width: 47, height: 47 });
+    }
     const portrait = panel.locator('#native-hud-portrait');
     assert.equal(await portrait.count(), 1, 'the original portrait slot contains a render surface');
     await portrait.waitFor({ state: 'visible' });
@@ -132,6 +139,12 @@ async function checkNativeHud(browser) {
     const wide = await panel.boundingBox();
     assert.ok(Math.abs(wide.width / wide.height - 1024 / 172) < 0.01, 'the original art keeps its aspect ratio');
     assert.ok(wide.x >= 0 && wide.x + wide.width <= 1600 && wide.y + wide.height <= 900.1);
+    await page.setViewportSize({ width: 3840, height: 2160 });
+    const uhd = await panel.boundingBox();
+    assert.ok(Math.abs(uhd.width / uhd.height - 1024 / 172) < 0.01);
+    assert.ok(uhd.x >= 0 && uhd.x + uhd.width <= 3840 && uhd.y + uhd.height <= 2160.1);
+    await page.waitForFunction(() => document.getElementById('canvas').width === 3840);
+    await page.screenshot({ path: join(root, 'build', 'entrance-native-combat-panel-4k.png') });
     assert.deepEqual(errors, []);
     console.log('Original combat panel: texture 1994, native bounds, stance 53 to 52 AP, wide aspect preserved.');
   } finally {

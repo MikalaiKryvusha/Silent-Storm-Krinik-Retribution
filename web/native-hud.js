@@ -67,6 +67,14 @@ async function mountNativeHud() {
   const frame = place(document.createElement('div'), layout.frame.rect);
   frame.className = 'native-hud-frame';
   showSprite(frame, layout.frame.texture, layout.frame.rect);
+  const shortcutLabels = ['Персонаж', 'Инвентарь'];
+  for (const [index, shortcut] of layout.shortcuts.entries()) {
+    const button = place(document.createElement('button'), shortcut.rect);
+    button.className = 'native-hud-passive';
+    button.disabled = true;
+    button.setAttribute('aria-label', shortcutLabels[index]);
+    showSprite(button, shortcut.texture, shortcut.rect);
+  }
   const portraitSpec = layout.portrait;
   const [, , portraitWidth, portraitHeight] = portraitSpec.rect;
   const portrait = place(document.getElementById('native-hud-portrait'), portraitSpec.rect);
@@ -171,6 +179,8 @@ async function mountNativeHud() {
   document.body.style.setProperty('--native-screen-ratio', layout.screen[0] / layout.screen[1]);
   document.body.style.setProperty('--native-header-ratio', layout.header.rect[3] / layout.header.rect[2]);
   document.body.classList.add('native-mission-ui');
+  const cursor = new URL(layout.textures[layout.cursor.texture].src, source);
+  document.getElementById('canvas').style.cursor = `url("${cursor.href}") ${layout.cursor.hotspot.join(' ')}, auto`;
   header.hidden = false;
   panel.hidden = false;
   diagnosticHud.classList.add('native-panel-active');

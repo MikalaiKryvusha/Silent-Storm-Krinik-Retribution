@@ -33,7 +33,7 @@ Functional run: Opened the produced browser scene, read the WebGPU companion dra
 
 ## 5. Found
 
-The per-file preload flags made the Windows link command too long. A staged directory mapping resolves the packaging failure.
+- The per-file preload flags made the Windows link command too long. A staged directory mapping resolves the packaging failure.
 
 ## 6. Traces
 
