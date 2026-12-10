@@ -5,6 +5,7 @@ param(
     [Parameter(ParameterSetName='SavedState')][switch]$SaveTrace,
     [switch]$TurnBased,
     [switch]$StaticProps,
+    [switch]$RequireActorPose,
     # Play: open the mission and leave the game running for a person (desktop shortcut).
     [switch]$Play,
     # GameDb: a game.db of the same v1.2 format to use instead of upstream/Complete's English one,
@@ -13,6 +14,7 @@ param(
 )
 if ($TurnBased -and $Scene -ne 'Entrance') { throw 'TurnBased requires the authored Entrance scene' }
 if ($StaticProps -and $Scene -ne 'Entrance') { throw 'StaticProps requires the authored Entrance scene' }
+if ($RequireActorPose -and ($Scene -ne 'Entrance' -or $Play)) { throw 'RequireActorPose requires an Entrance capture' }
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -206,6 +208,24 @@ try {
                 camera = ($result | ConvertFrom-Json).activePlayerCamera
             }
         }
+        function Save-EntranceSlot {
+            # Mission and turn receipts can precede the renderer's first cached actor pose.
+            foreach ($attempt in 1..3) {
+                $label = if ($attempt -eq 1) { 'entrance' } else { "entrance_$attempt" }
+                $candidate = Save-TraceSlot $label
+                if (!$RequireActorPose) { return $candidate }
+                $candidatePath = Join-Path $run $candidate.file
+                $pose = & {
+                    $ErrorActionPreference = 'Continue'
+                    $result = & python -B (Join-Path $PSScriptRoot 'export-native-actor.py') $candidatePath --complete $complete 2>&1
+                    [pscustomobject]@{ code = $LASTEXITCODE; detail = ($result | Out-String).Trim() }
+                }
+                if ($pose.code -eq 0) { return $candidate }
+                if ($pose.code -ne 3) { throw "Cannot validate the Entrance actor in ${candidatePath}: $($pose.detail)" }
+                Write-Warning "Actor pose not ready in $($candidate.file)"
+            }
+            throw 'Entrance actor pose was empty in three captures'
+        }
     }
     if ($Scene -eq 'Entrance') {
         if ($TurnBased) {
@@ -226,7 +246,7 @@ try {
             [Math]::Abs($actor.position[2] - 4.656) -gt 0.001) {
             throw 'Unexpected Entrance party or spawn position'
         }
-        $slot = Save-TraceSlot 'entrance'
+        $slot = Save-EntranceSlot
         $anchor = $slot.camera.anchor
         # Terrain following adjusts Z between frames; retain the measured float in the slot.
         if ($anchor[0] -ne 32.5 -or $anchor[1] -ne 3.125) {

@@ -1,6 +1,6 @@
 # Bug 09 — Fresh Entrance capture can save an empty actor pose
 
-**Status:** Mitigated at build time. The native capture can still produce an empty cache.
+**Status:** Capture retries an empty pose and verifies the selected save before building.
 
 **Build:** `bae81d0` plus the scenery changes · **When/context:** 2026-12-10, browser scenery
 
@@ -27,7 +27,7 @@ Fresh `web-entrance` captures the player with a complete pose consistently. The 
 
 Before the guard, the build printed `Terrain-only build: Cannot export actor: empty native terrain-adjusted pose cache` and returned zero. Headed Chromium timed out waiting for the actor focus button.
 
-With the guard, step 1 returns a build error before linking. `web-terrain` still supports a terrain diagnostic.
+The dedicated build rejects an explicitly supplied empty save before linking. Fresh native captures now retry up to three named slots, accept only a slot with a readable pose, and pass that exact slot to the build. `web-terrain` still supports a terrain diagnostic.
 
 ## Forensics
 
@@ -35,9 +35,9 @@ With the guard, step 1 returns a build error before linking. `web-terrain` still
 - A second fresh capture produced a populated pose, and the same exporter accepted it.
 - The pinned `CAPoseMemorizer::GetFrame` populates `memory` lazily. Its serializer writes the current vector as field 4. The mission and turn receipts do not observe that field.
 
-## Remaining work
+## Verification
 
-Determine what prevents the native renderer from requesting the memorized pose in the empty-cache capture. Validate the capture before calling it complete.
+With two recorded saves, the capture rejected the empty pose and selected the populated second slot. Three empty slots produced a capture error and malformed input stopped after one attempt. A fresh capture built the complete scene and the browser started with 53 AP. Win32 can still serialize an empty cache outside the verified capture path. [Capture run](../testcases/reports/2026-12-10_entrance_pose_capture.md)
 
 ## Links
 

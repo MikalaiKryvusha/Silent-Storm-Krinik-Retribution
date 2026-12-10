@@ -52,14 +52,15 @@ if (command === 'check') {
     }
     run(tools.cmake, ['--build', native, '--target', 'Game', '--config', 'RelWithDebInfo']);
     const capture = spawnSync('powershell', ['-NoProfile', '-File', 'tools/native-reference-scene.ps1',
-      '-Scene', 'Entrance', '-TurnBased', '-StaticProps'], { cwd: root, encoding: 'utf8' });
+      '-Scene', 'Entrance', '-TurnBased', '-StaticProps', '-RequireActorPose'], { cwd: root, encoding: 'utf8' });
     if (capture.stdout) process.stdout.write(capture.stdout);
     if (capture.stderr) process.stderr.write(capture.stderr);
     if (capture.error) throw capture.error;
     if (capture.status !== 0) throw new Error('The native Entrance capture failed');
     const directory = /^Run directory (.+)\r?$/m.exec(capture.stdout)?.[1]?.trim();
     if (!directory) throw new Error('The native Entrance capture did not report its run directory');
-    sourceSave = join(directory, 'save/default/kr_entrance/game.sav');
+    const receipt = readFileSync(join(directory, 'entrance-slot.json'), 'utf8').replace(/^\uFEFF/, '');
+    sourceSave = join(directory, JSON.parse(receipt).file);
   }
   const options = command === 'web' ? [] : (await import('./prepare-web-scene.mjs')).prepareWebScene(command, sourceSave,
     { requireActor: captureEntrance });

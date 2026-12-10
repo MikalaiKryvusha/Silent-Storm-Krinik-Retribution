@@ -174,6 +174,8 @@ def main():
             result["stance"].update(stance_costs(args.complete / "game.db"))
         else:
             result = export_actor(data, args.complete)
+    except MissingPoseCache as error:
+        parser.exit(3, f"Cannot export actor: {error}\n")
     except (OSError, ValueError, struct.error) as error:
         parser.exit(1, f"Cannot export actor: {error}\n")
     print(json.dumps(result, allow_nan=False))
