@@ -22,11 +22,10 @@ The terrain inspection camera and diagnostic lighting have their own tests. Comp
 
 ## Player entry
 
-**Goal.** Start a playable Krinik session from the game's main menu. [Owner decision](../MASTER_PLAN.md#журнал-решений)
+**Goal.** The player opens the game in the browser, reaches its main menu through the engine startup path, and creates a new game before entering the first playable mission. [Owner decision](../MASTER_PLAN.md#журнал-решений)
 
-**Acceptance.** The standard browser build opens the main menu at its root. Activating «Новая игра» opens the authored tactical scene at cell (3, 2) with 3 AP. Moving once, returning to the main menu and starting again restores that initial state. The terrain and material diagnostics keep their direct startup.
+**Acceptance.** Observe a cold start from the normal browser entry, a usable main menu, and creation of a fresh campaign from that menu. Read the resulting campaign state before accepting mission startup.
 
-- [ ] Serve the menu as the root of the standard build. Wire «Новая игра» to a fresh WASM session on the existing authored board.
-- [ ] Run `npm run build:web` and `npm run test:browser` with `KR_BROWSER_HEADED=1`. Read the menu, starting state and state after a move and restart. Check the existing terrain entry separately.
+**Source review.** In Reconstruction `37357c5`, `Game/Main.cpp` initializes the platform services, reads `cfg/autoexec.cfg`, initializes the loading UI and queues `CICInterMission` with `start.cfg`. The local Complete data's `start.cfg` invokes `mainmenu`, registered in `Main/iInterMission.cpp`, which queues `CICMainMenu`. The campaign branch in `Main/iMainMenu.cpp` opens the side and difficulty selection. `Main/iSideMenu.cpp` forwards those choices to the hero selection, and `Main/iHeroMenu.cpp` dispatches character creation.
 
-**Risk.** The browser may resume a cached scene when navigating through history. Verify a new session by returning through the menu and activating «Новая игра» again in the same tab.
+**Observed baseline.** The old startup data root lacked `res/Effects`. A 10 December rerun reached `CMainMenuInterface::Step` and failed in the particle loader on that layout. With `res/Effects` mounted, the normal startup kept a live window and exited with code 0 on the harness `quit` command with both the Complete and GOG databases. Menu interaction and campaign creation remain unverified. [Run report](../testcases/reports/2026-12-10_native_main_menu_startup.md) · [Bug 01](../bugs/01_reconstruction_native_runtime.md)

@@ -1,6 +1,6 @@
 # Bug 01 — Reconstruction собирается, но runtime на текущих данных не принят
 
-**Status:** 🔬 research-only · **Severity:** S2 · **Version/build:** `ae4c7f2`, Win32 Release ·
+**Status:** 🟡 Штатный запуск удерживает окно при наличии `res/Effects`. Действия в меню ещё не проверены · **Severity:** S2 · **Version/build:** `37357c5`, Win32 RelWithDebInfo ·
 **When/context:** 2026-11-21, первая проверка исходных деревьев
 
 ## Goal vector / done when
@@ -54,3 +54,8 @@
 - С `res/Fonts` в отдельном стенде окно `INTERMISSION` держалось и принимало `quit`. После подключения `res/Textures` и `res/LRTextures` контрольный экран отрисовал читаемый текст и курсор. [Кадр](../build/native-reconstruction-rendered.png)
 - Обычное меню на этом стенде прошло прежний сбой шрифтов и завершилось с новым `0xC0000005`. После подключения `Scripts/` загрузились общие скрипты. Свежий стек завершения содержит кадры `RtlFreeHeap`, `FreeLibraryAndExitThread` и `nvspcap!QueryShadowPlayDdiShimStatus`. Наблюдение не устанавливает причину новой аварии.
 - Для приёмки игрового меню нужен воспроизводимый прогон на совместимых данных. README Reconstruction указывает Steam-версию оригинальной игры. Не меняли исходники Reconstruction и настройки NVIDIA. [Отчёт запуска](../testcases/reports/2026-12-06_native_source_baseline.md)
+
+## Повтор штатной загрузки 2026-12-10
+
+- 18:29 +03:00. На английской базе Complete и прежних ресурсах штатный `start.cfg` запустился, процесс завершился с `0xC0000374`. С русской базой GOG на том же наборе ресурсов получен `0xC0000005`. Стек идёт от `CMainMenuInterface::Step` до `CParticlesLoader::RecalcValue` (`Main/GParticleFormat.cpp:116` в PDB).
+- 18:30 +03:00. С добавленным `res/Effects` окно оставалось открыто до `quit` на обеих базах. Оба процесса вернули `0`. Прогон проверил штатную загрузку и завершение. [Протокол четырёх запусков](../testcases/reports/2026-12-10_native_main_menu_startup.md)
