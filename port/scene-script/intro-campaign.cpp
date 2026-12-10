@@ -176,11 +176,12 @@ CampaignCheckpoint campaignCheckpoint(const IntroCampaign& campaign) {
     return {game.nGlobalMapID, game.scenarioID, game.difficultyID, game.pCurrentZone->GetDBZone()->record,
             game.nCurrentTemplateID, game.pCurrentZone->bPassed};
 }
-void addIntroGoal(IntroCampaign& campaign, int record) {
+bool addIntroGoal(IntroCampaign& campaign, int record) {
     auto& game = *campaign.world;
     const auto found = game.goals.find(record);
-    if (game.pCurrentZone && found != game.goals.end())
-        game.pCurrentZone->scriptGoals.emplace_back(new scenario::CScenarioGoal(found->second.GetPtr()));
+    if (!game.pCurrentZone || found == game.goals.end()) return false;
+    game.pCurrentZone->scriptGoals.emplace_back(new scenario::CScenarioGoal(found->second.GetPtr()));
+    return true;
 }
 
 std::vector<IntroGoal> currentIntroGoals(const IntroCampaign& campaign) {

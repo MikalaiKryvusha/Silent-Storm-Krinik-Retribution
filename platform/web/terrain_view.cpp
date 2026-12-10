@@ -80,6 +80,7 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   // [TESTED: 2026-12-10 · both intro terrains and Entrance in Chromium · testcases/reports/2026-12-10_browser_main_menu.md]
   const auto* launch = campaign ? &campaign->launch : nullptr;
   introTerrain_ = launch != nullptr;
+  actorTargets_.clear();
   const std::string scene = launch ? "/campaign-intro/" + std::to_string(launch->variant) : "/terrain";
 #ifdef KR_ENTRANCE_SCRIPT
   if (!introTerrain_ && !startEntrance(scriptState_)) return false;
@@ -159,6 +160,7 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
                 introVariant, prelude.sequenceRequest, prelude.sequenceSkipsFadeOut);
 #endif
   }
+  variant_ = saved.variant;
   const int width = saved.width, height = saved.height;
   if (width % terrainGroupCells || height % terrainGroupCells) return false;
   const auto& heights = saved.heights;
@@ -239,6 +241,7 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   centerX_ = (left->x + right->x) / 2;
   centerY_ = (near->y + far->y) / 2;
   centerZ_ = (high->z + low->z) / 2;
+  terrainCenter_ = {centerX_, centerY_, heights[(height / 2) * (width + 1) + width / 2] / 64.0F};
   radius_ = std::hypot(std::hypot(centerX_, centerY_), (high->z - low->z) / 2);
   vertices_ = upload(device, wgpu::BufferUsage::Vertex, vertices.data(), vertices.size() * sizeof(Vertex));
   indices_ = upload(device, wgpu::BufferUsage::Index, indices.data(), indices.size() * sizeof(indices[0]));
@@ -313,6 +316,21 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
     if (!(cameraFile >> value)) return false;
   for (auto& value : c.shake)
     if (!(cameraFile >> value)) return false;
+  cameraPresets_.clear();
+  if (introTerrain_) {
+    std::ifstream presets(scene + "/cameras.txt");
+    if (!presets) return false;
+    for (;;) {
+      presets >> std::ws;
+      if (presets.eof()) break;
+      int id;
+      MissionCamera pose = c;
+      if (!(presets >> id >> pose.anchor[0] >> pose.anchor[1] >> pose.anchor[2] >> pose.rod >>
+            pose.pitch >> pose.yaw >> pose.roll >> pose.fov) ||
+          id <= 0 || !cameraPresets_.emplace(id, pose).second)
+        return false;
+    }
+  }
   auto& limits = cameraLimits_;
   limits.zone = {left->x, near->y, right->x, far->y};
   cameraFile >> std::ws;
@@ -354,12 +372,14 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   displayedAP_ = initial.displayedAP;
   clipStart_ = emscripten_get_now() - (crouching() ? progress * (35000.0 / 30.0) : 0);
   if (!actor_.initialize(device, surfaceFormat, camera_, spawn_, yaw)) return false;
+  actorTargets_.emplace("unit.Fritz", spawn_);
   if (std::ifstream squadFile("/squad.txt"); squadFile) {
     std::vector<SquadActor> members;
     if (!readSquad(squadFile, members)) return false;
     companions_.resize(members.size());
     for (std::size_t i = 0; i < members.size(); ++i) {
       if (!companions_[i].initialize(device, surfaceFormat, camera_, members[i])) return false;
+      actorTargets_.emplace("unit." + members[i].name, members[i].position);
     }
   }
   missionCamera_ = true;
@@ -431,6 +451,11 @@ bool TerrainView::canChangeStance() const {
 #endif
 
 void TerrainView::moveCamera(CameraMotion motion, float elapsedMs) {
+  if (inspectionHold_) {
+    // An explicitly placed debug shot must survive idle frames, including inside the soft zoom band.
+    if (!motion.strafe && !motion.forward && !motion.yaw && !motion.pitch && !motion.zoom) return;
+    inspectionHold_ = false;
+  }
   if (missionCamera_) {
     moveMissionCamera(savedCamera_, cameraLimits_, motion, elapsedMs);
     return;
@@ -453,6 +478,60 @@ void TerrainView::moveCamera(CameraMotion motion, float elapsedMs) {
   overviewOffset_[1] = std::clamp(y + overviewOffset_[1] + (sn * motion.strafe + cs * motion.forward) / zoom_,
                                   cameraLimits_.zone[1], cameraLimits_.zone[3]) -
                        y;
+}
+
+MissionCamera TerrainView::inspectionCamera() const {
+  auto pose = savedCamera_;
+  if (missionCamera_) return pose;
+  pose.anchor = {centerX_, centerY_, centerZ_};
+#ifdef KR_REFERENCE_ACTOR
+  if (focused_) {
+    pose.anchor = spawn_;
+    pose.anchor[2] += 0.85F;
+  }
+#endif
+  pose.anchor[0] += overviewOffset_[0];
+  pose.anchor[1] += overviewOffset_[1];
+  pose.yaw = angle_;
+  pose.pitch = overviewPitch_;
+  pose.roll = 0;
+  return pose;
+}
+
+bool TerrainView::setInspectionCamera(const MissionCamera& pose) {
+  if (!std::all_of(pose.anchor.begin(), pose.anchor.end(), [](float v) { return std::isfinite(v); }) ||
+      !std::isfinite(pose.rod) || !(pose.rod > 0) || !std::isfinite(pose.yaw) || !std::isfinite(pose.pitch) ||
+      !std::isfinite(pose.roll) || !(pose.fov > 0 && pose.fov < 180)) return false;
+  std::array<float, 16> projection;
+  if (!missionViewProjection(pose, 1024, 768, projection)) return false;
+  savedCamera_ = pose;
+  missionCamera_ = true;
+  inspectionHold_ = true;
+  return true;
+}
+
+std::map<std::string, std::array<float, 3>> TerrainView::inspectionTargets() const {
+  auto targets = actorTargets_;
+  targets.emplace("center", terrainCenter_);
+#ifdef KR_ENTRANCE_SCRIPT
+  if (introScript_) {
+    for (const auto& entry : introWorld(*introScript_).waypointPositions)
+      targets.emplace("waypoint." + entry.first, entry.second);
+  }
+#endif
+#ifdef KR_REFERENCE_ACTOR
+  if (!introTerrain_) targets.emplace("hero", spawn_);
+#endif
+  return targets;
+}
+
+bool TerrainView::frameTarget(const std::string& name) {
+  const auto targets = inspectionTargets();
+  const auto found = targets.find(name);
+  if (found == targets.end()) return false;
+  auto pose = savedCamera_;
+  pose.anchor = found->second;
+  return setInspectionCamera(pose);
 }
 
 bool TerrainView::pendingIntroSequence() const {

@@ -38,8 +38,8 @@
       "id": "start",
       "title": "Запуск игры и консольные команды",
       "status": "yellow",
-      "result": "Штатный загрузчик читает start.cfg, обрабатывает вложенный exec и открывает меню. Полный цикл запуска ещё в работе.",
-      "report": "testcases/reports/2026-12-10_browser_startup_config.md",
+      "result": "Штатный загрузчик читает start.cfg, обрабатывает exec и открывает меню. Через реестр NGlobal пульт разработчика вызывает методы живой игры из CLI, MCP и панели F2. Полный цикл запуска ещё в работе.",
+      "report": "testcases/reports/2026-12-11_game_dev_console.md",
       "partial": [
         "r:Misc/StrProc.cpp",
         "r:Misc/StrProc.h",

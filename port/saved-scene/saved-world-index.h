@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cctype>
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -15,6 +16,7 @@ struct SavedWorldIndex {
     std::unordered_map<int, std::vector<std::uint32_t>> unitGroups;
     std::unordered_map<int, std::vector<std::uint32_t>> playerUnits;
     std::optional<std::uint32_t> heroDeployPlace;
+    std::unordered_map<std::string, std::array<float, 3>> waypointPositions;
 
     static std::string unitKey(const std::string& name) {
         const auto first = name.find_first_not_of(" \t\r\n");

@@ -19,6 +19,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mcpToolCount } from './mcp-probe.mjs';
+import { fileURLToPath } from 'node:url';
 import { tools, emscriptenEnv } from './toolchain.mjs';
 
 // Run a command and return the first non-empty output line (stdout first, then stderr).
@@ -42,6 +43,8 @@ const checks = [
   ['REA (MCP)', tools.rea, () => mcpToolCount(tools.node24, [tools.rea, 'mcp'], { GHIDRA_INSTALL_DIR: tools.ghidra || '' })],
   ['Ghidra', tools.ghidra, () => ({ ok: true, line: 'present' })],
   ['KUIPS (MCP)', tools.kuips, () => mcpToolCount(process.execPath, [tools.kuips, 'mcp', '--root', process.cwd()])],
+  ['SSKR game (MCP)', fileURLToPath(new URL('./game-dev.mjs', import.meta.url)),
+    () => mcpToolCount(process.execPath, [fileURLToPath(new URL('./game-dev.mjs', import.meta.url)), 'mcp'], {})],
   ['Superpowers plugin', tools.superpowers, () => ({ ok: existsSync(`${tools.superpowers}/.claude-plugin/marketplace.json`), line: 'marketplace.json' })],
   ['Playwright', tools.playwright, () => ({ ok: existsSync(`${tools.playwright}/package.json`), line: 'package.json' })],
   ['vcpkg', tools.vcpkg, () => firstLine(tools.vcpkg, ['--version'])],

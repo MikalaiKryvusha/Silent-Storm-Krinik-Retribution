@@ -56,6 +56,7 @@ def hero_presets(database, raster, controls, labels, output):
     zones = {row["ID"]: row for row, _ in raster["table_rows"](database, 79)}
     variants = [row for row, _ in raster["table_rows"](database, 5)]
     scripts = {row["ID"]: text.get("CodeText", "") for row, text in raster["table_rows"](database, 0xE000000C)}
+    cameras = {row["ID"]: row for row, _ in raster["table_rows"](database, 88, include_floats=True)}
     intro = output / "intro"
     intro.mkdir(parents=True, exist_ok=True)
     tasks = [f"{row['ID']} {row['Description']} {text['Tag']}" for row, text in raster["table_rows"](database, 0x6E)]
@@ -94,6 +95,11 @@ def hero_presets(database, raster, controls, labels, output):
         (intro / f"{script_id}.lua").write_bytes(scripts[script_id].encode("utf-8"))
         scene = intro / str(variant["ID"])
         scene.mkdir(exist_ok=True)
+        used_cameras = sorted({int(key) for key in re.findall(r"\bGetCamera\s*\(\s*(\d+)\s*\)", scripts[script_id])})
+        camera_rows = [" ".join(str(cameras[key][col]) for col in
+                       ("ID", "AnchorX", "AnchorY", "AnchorZ", "Distance", "Pitch", "Yaw", "Roll", "FOV"))
+                       for key in used_cameras]
+        (scene / "cameras.txt").write_text("\n".join(camera_rows) + "\n", encoding="ascii")
         scenario_rows = [f"{side_id} {world['ID']} {world['Scenario']} {start['ID']} {start['TemplateID1']} {variant['ID']} {script_id}"]
         for zone in zones.values():
             if zone["Scenario"] == world["Scenario"]:

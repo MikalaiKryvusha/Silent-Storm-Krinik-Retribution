@@ -72,7 +72,7 @@ if (command === 'check') {
     if (!existsSync(config)) throw new Error(`Missing engine startup config: ${config}`);
     const { runDir, staged } = stageReconstruction('startup', [
       'port/startup-config/CMakeLists.txt', 'port/startup-config/startup-config.cpp',
-      'port/startup-config/startup-config.h', 'port/startup-config/console-compat.h',
+      'port/startup-config/startup-config.h', 'port/startup-config/console-compat.h', 'port/startup-config/dev-commands.h',
       'port/startup-config/campaign-selection.h', 'port/startup-config/hero-selection.h', 'port/fileio-probe/compat.h',
     ]);
     options.push(`-DKR_STARTUP_SOURCE:PATH=${staged}`, `-DKR_STARTUP_CONFIG:FILEPATH=${config}`);
@@ -98,7 +98,8 @@ if (command === 'check') {
   }
   run(tools.cmake, ['-S', '.', '-B', output, '-G', 'Ninja', `-DCMAKE_TOOLCHAIN_FILE=${tools.emToolchainFile}`, `-DCMAKE_MAKE_PROGRAM=${tools.ninja}`, '-DCMAKE_BUILD_TYPE=Release', ...options], { env: emscriptenEnv() });
   run(tools.cmake, ['--build', output], { env: emscriptenEnv() });
-  for (const file of ['index.html', 'entrance-hud.css', 'native-hud.js', 'engine-main-menu.js', 'engine-main-menu.css', 'mission-camera-input.js']) {
+  for (const file of ['index.html', 'entrance-hud.css', 'native-hud.js', 'engine-main-menu.js', 'engine-main-menu.css',
+    'mission-camera-input.js', 'dev-console.js', 'dev-console.css']) {
     copyFileSync(join(root, 'web', file), join(output, file));
   }
   if (nativeUi) cpSync(nativeUi, join(output, 'native-ui'), { recursive: true });

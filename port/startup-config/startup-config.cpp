@@ -1,6 +1,7 @@
 // Accept the engine's menu command from the retained loader at browser startup.
 // [TESTED: 2026-12-10 · browser startup config and missing-file control · testcases/reports/2026-12-10_browser_startup_config.md]
 #include "startup-config.h"
+#include "dev-commands.h"
 
 #include "campaign-selection.h"
 #include "console-compat.h"
@@ -59,6 +60,25 @@ bool kr::startup::requestsMainMenu(const char* path) {
   }, &requests);
   NGlobal::LoadConfig(path);
   return requests == 1;
+}
+
+const char* kr::startup::dispatchDeveloperCommand(const char* line, DeveloperHandler handler) {
+  struct Console {
+    DeveloperHandler execute = nullptr;
+    std::string result;
+    NGlobal::CCmd command;
+    Console() : command("sskrdev", [](const std::string&, const std::vector<std::wstring>& args, void* context) {
+      auto& console = *static_cast<Console*>(context);
+      std::vector<std::string> words;
+      for (const auto& arg : args) words.push_back(NStr::ToAscii(arg));
+      console.result = console.execute(words);
+    }, this) {}
+  };
+  static Console console;
+  console.execute = handler;
+  console.result = R"({"ok":false,"error":"Command was not dispatched"})";
+  NGlobal::ProcessCommand(NStr::ToUnicode(std::string("sskrdev ") + (line ? line : "")));
+  return console.result.c_str();
 }
 
 kr::startup::MenuState kr::startup::dispatchMenuCommand(const char* command) {

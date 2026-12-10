@@ -2,6 +2,8 @@
   "name": "krinik-retribution",
   "scripts": {
     "doctor": "node tools/doctor.mjs",
+    "dev:game": "node tools/game-dev.mjs",
+    "test:game-dev": "node tests/game_dev.mjs",
     "lint": "node tools/lint-adapters.mjs",
     "check:core": "node tools/build.mjs check",
     "test:native": "node tools/build.mjs native",

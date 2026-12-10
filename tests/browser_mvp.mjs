@@ -62,6 +62,7 @@ try {
   }
   if (introTerrain) {
     await checkIntroTerrains(browser);
+    await checkDeveloperPanel(browser);
   } else if (material) {
     await checkMaterial(browser);
   } else if (cadence) {
@@ -910,6 +911,28 @@ async function checkCameraControls(page) {
   assert.deepEqual(afterEdge.slice(0, 12), beforeEdge.slice(0, 12));
   assert.ok(near(await matrix(), afterEdge), 'edge scroll stops away from the border');
   console.log('Axis camera: middle and Ctrl+right pan, arrow tap/hold, Ctrl+arrow rotation, Page Up, wheel and edge scrolling passed.');
+}
+
+async function checkDeveloperPanel(browser) {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  try {
+    await page.goto(rootUrl + '?scene=entrance&dev=1');
+    await page.locator('#status[data-state=ready]').waitFor();
+    await page.keyboard.press('F2');
+    const panel = page.getByRole('region', { name: 'Пульт разработчика' });
+    await panel.waitFor();
+    const input = panel.getByRole('combobox', { name: 'Команда движка' });
+    await input.pressSequentially('unit.stance crouch');
+    assert.equal(await page.locator('#actor-state').getAttribute('data-ap'), '53', 'typing a console command must not trigger gameplay shortcuts');
+    await input.press('Enter');
+    assert.equal(await page.locator('#actor-state').getAttribute('data-ap'), '52');
+    assert.match(await panel.locator('pre').textContent(), /"stance": "crouch"/);
+    await panel.getByRole('button', { name: 'К центру' }).click();
+    assert.match(await panel.locator('pre').textContent(), /"projection": "perspective"/);
+    await page.keyboard.press('Escape');
+    assert.ok(await panel.isHidden());
+    console.log('Developer panel: F2, direct stance call, real AP readback and camera framing passed.');
+  } finally { await page.close(); }
 }
 
 async function changeStartupConfig(page, replacement) {

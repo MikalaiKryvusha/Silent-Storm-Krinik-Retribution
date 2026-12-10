@@ -1,5 +1,9 @@
 {
   "mcpServers": {
+    "sskr-game": {
+      "command": "node",
+      "args": ["tools/game-dev.mjs", "mcp"]
+    },
     "kuips": {
       "command": "node",
       "args": ["D:/work/ai_sandbox/KUIPS/bin/kuips.mjs", "mcp", "--root", "D:/work/ai_sandbox/Silent-Storm-Krinik-Retribution"]

@@ -36,6 +36,6 @@ struct IntroGoal {
     int record, name, state;
     std::vector<IntroGoalTask> tasks;
 };
-void addIntroGoal(IntroCampaign& campaign, int record);
+bool addIntroGoal(IntroCampaign& campaign, int record);
 std::vector<IntroGoal> currentIntroGoals(const IntroCampaign& campaign);
 }

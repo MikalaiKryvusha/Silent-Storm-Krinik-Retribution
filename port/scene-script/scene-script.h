@@ -53,4 +53,5 @@ std::shared_ptr<IntroScriptSession> startIntroScript(SavedWorldIndex world, std:
 bool introSequencePending(const IntroScriptSession& session);
 int introSequenceRequest(const IntroScriptSession& session);
 bool queueIntroInterfaceEvent(IntroScriptSession& session, int request);
+const SavedWorldIndex& introWorld(const IntroScriptSession& session);
 }

@@ -2,6 +2,8 @@
 #include "../../port/scene-script/intro-campaign.h"
 
 #include <webgpu/webgpu_cpp.h>
+#include <map>
+#include <string>
 #include "mission-projection.h"
 #ifdef KR_STATIC_SCENERY
 #include "scenery_view.h"
@@ -23,16 +25,26 @@ class TerrainView {
   wgpu::TextureView depth() const { return depth_; }
   void draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, unsigned width, unsigned height);
   void moveCamera(CameraMotion motion, float elapsedMs = 0);
+  MissionCamera inspectionCamera() const;
+  bool perspectiveView() const { return missionCamera_; }
+  unsigned variant() const { return variant_; }
+  float overviewZoom() const { return zoom_; }
+  bool setInspectionCamera(const MissionCamera& pose);
+  bool frameTarget(const std::string& name);
+  std::map<std::string, std::array<float, 3>> inspectionTargets() const;
+  const std::map<int, MissionCamera>& cameraPresets() const { return cameraPresets_; }
   bool pendingIntroSequence() const;
   int introSequenceRequest() const;
   bool queueIntroInterfaceEvent(int request);
 #ifdef KR_REFERENCE_ACTOR
   void focusActor() {
+    inspectionHold_ = false;
     focused_ = !focused_;
     overviewOffset_ = {};
     missionCamera_ = false;
   }
   void toggleMissionCamera() {
+    inspectionHold_ = false;
     missionCamera_ = !missionCamera_;
     focused_ = false;
   }
@@ -51,13 +63,18 @@ class TerrainView {
   wgpu::Buffer vertices_, indices_, camera_;
   wgpu::TextureView depth_;
   unsigned indexCount_ = 0;
+  unsigned variant_ = 0;
   float centerX_ = 0, centerY_ = 0, centerZ_ = 0, radius_ = 1;
   float angle_ = -0.65F, zoom_ = 1;
   float overviewPitch_ = -0.78539816F;
   MissionCamera savedCamera_{};
+  std::map<int, MissionCamera> cameraPresets_;
+  std::map<std::string, std::array<float, 3>> actorTargets_;
+  std::array<float, 3> terrainCenter_{};
   CameraLimits cameraLimits_{};
   std::array<float, 2> overviewOffset_{};
   bool missionCamera_ = false;
+  bool inspectionHold_ = false;
   bool introTerrain_ = false;
   unsigned visibleFloors_ = 0xffU;
 #ifdef KR_STATIC_SCENERY

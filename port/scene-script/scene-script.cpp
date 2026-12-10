@@ -476,6 +476,7 @@ bool introSequencePending(const IntroScriptSession& session) {
     const auto& state = session.bindings.result;
     return state.startFrozen && state.sequenceRequest != 0 && state.waitingForSequence;
 }
+const SavedWorldIndex& introWorld(const IntroScriptSession& session) { return session.world; }
 
 int introSequenceRequest(const IntroScriptSession& session) {
     return introSequencePending(session) ? session.bindings.result.sequenceRequest : 0;

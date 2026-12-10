@@ -3,3 +3,7 @@ enabled = true
 default_subagent_model = "gpt-6.2-astra"
 default_subagent_reasoning_effort = "high"
 max_concurrent_threads_per_session = 1
+
+[mcp_servers.sskr-game]
+command = "node"
+args = ["tools/game-dev.mjs", "mcp"]

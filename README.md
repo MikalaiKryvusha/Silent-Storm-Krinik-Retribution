@@ -59,6 +59,8 @@ The map tracks gameplay systems and individual source files. Green marks a porte
 
 ### Build and run
 
+The [developer console](docs/developer-console.md) can operate a running game from the terminal or MCP. Start a visible Axis campaign with `npm run dev:game -- start axis` and list the available engine methods with `npm run dev:game -- call help`.
+
 The current Windows toolchain is registered in `tools/toolchain.mjs`. Check it before building:
 
 ```bash
@@ -171,6 +173,8 @@ Chromium рисует рельеф, окружение и трёх бойцов 
 </details>
 
 ### Собрать и запустить
+
+[Пульт разработчика](docs/developer-console.md) даёт доступ к работающей игре из терминала и через MCP. Команда `npm run dev:game -- start axis` открывает видимую кампанию за Ось, а `npm run dev:game -- call help` показывает доступные методы движка.
 
 Текущая цепочка инструментов Windows записана в `tools/toolchain.mjs`. Проверьте её перед сборкой:
 

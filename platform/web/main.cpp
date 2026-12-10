@@ -17,6 +17,10 @@
 #include "grid_renderer.h"
 #include "kr_core.h"
 #include "webgpu_capability.h"
+#ifdef KR_DEV_CONSOLE
+#include "dev-commands.h"
+#include "dev_console.h"
+#endif
 #ifdef KR_ENGINE_STARTUP_CONFIG
 #include "startup-config.h"
 #endif
@@ -47,6 +51,10 @@ kr::web::TerrainMaterial material;
 #elif defined(KR_REFERENCE_TERRAIN)
 kr::web::TerrainView terrain;
 std::shared_ptr<kr::IntroCampaign> activeCampaign;
+#ifdef KR_DEV_CONSOLE
+bool devWorldReady = false;
+unsigned devFrames = 0;
+#endif
 #ifdef KR_REFERENCE_ACTOR
 kr::web::PortraitView portrait;
 void updateActorControls() {
@@ -243,6 +251,9 @@ void renderFrame() {
 #endif
   const wgpu::CommandBuffer commands = encoder.Finish();
   queue.Submit(1, &commands);
+#ifdef KR_DEV_CONSOLE
+  ++devFrames;
+#endif
 }
 
 EM_BOOL onPointer(int type, const EmscriptenMouseEvent* event, void*) {
@@ -352,6 +363,9 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
     setStatus("error", "Could not read the mission height field");
     return;
   }
+#ifdef KR_DEV_CONSOLE
+  devWorldReady = true;
+#endif
   configureSurface(canvasCssSize());
   EM_ASM({ window.dispatchEvent(new Event('kr-camera-ready'));
   });
@@ -423,6 +437,20 @@ void onAdapter(wgpu::RequestAdapterStatus status, wgpu::Adapter value, wgpu::Str
 }
 
 }  // namespace
+
+#ifdef KR_DEV_CONSOLE
+extern "C" EMSCRIPTEN_KEEPALIVE const char* kr_dev_command(const char* line) {
+  return kr::startup::dispatchDeveloperCommand(line, [](const std::vector<std::string>& words) {
+    return kr::web::runDeveloperMethod(words, terrain, activeCampaign, devWorldReady, devFrames,
+#ifdef KR_REFERENCE_ACTOR
+                                       updateActorControls
+#else
+                                                                                                                                    nullptr
+#endif
+    );
+  });
+}
+#endif
 
 #ifdef KR_REFERENCE_TERRAIN
 extern "C" EMSCRIPTEN_KEEPALIVE void kr_move_camera(float side, float forward, float yaw, float pitch, float zoom, float dt) {
@@ -513,6 +541,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command)
 #endif
 
 int main() {
+#ifdef KR_DEV_CONSOLE
+  EM_ASM({ document.documentElement.dataset.devRuntime = 'ready'; });
+#endif
   if (!kr::web::hasWebGPU()) {
     setStatus("error", "WebGPU API is unavailable");
     return 0;

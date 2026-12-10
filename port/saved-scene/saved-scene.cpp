@@ -230,10 +230,14 @@ SavedTerrain read(Bytes file, SavedWorldIndex* worldIndex) {
             const auto key = record(waypoints);
             require(take(waypoints, 1).front() == 2);
             const auto reference = record(waypoints);
-            if (key.size() == 8 && std::memcmp(key.data(), "unithero", 8) == 0 &&
-                scalar<std::uint32_t>(reference)) {
+            if (!scalar<std::uint32_t>(reference)) continue;
+            const auto waypoint = body(reference, waypointType);
+            const auto position = scalar<std::array<float, 3>>(field(waypoint, 5));
+            require(std::all_of(position.begin(), position.end(), [](float v) { return std::isfinite(v); }));
+            const std::string name(reinterpret_cast<const char*>(key.data()), key.size());
+            require(index.waypointPositions.emplace(SavedWorldIndex::unitKey(name), position).second);
+            if (name == "unithero") {
                 require(!index.heroDeployPlace);
-                const auto waypoint = body(reference, waypointType);
                 index.heroDeployPlace = scalar<std::uint32_t>(field(field(waypoint, 3), 1));
             }
         }
