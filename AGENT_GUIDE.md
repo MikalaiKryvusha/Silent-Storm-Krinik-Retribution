@@ -552,9 +552,9 @@ Grow this tooling over time; each command, stand and device gets its row in the 
 
 ## Git workflow
 
-Work ONLY in `main`, no feature branches; commit incrementally and often; undo through history
-(`git revert`, `git checkout <hash> -- file`). Push to `origin` (GitHub, public) on the owner's word and in the
-rituals that push by design (`/end-chat-soft`, `/end-chat-force`, `/dayloop`, `/nightloop`). Third-party trees
+Work in `main`, commit incrementally and verify each change. Push verified work directly to `origin/main`
+under the owner's standing rule R8 in `HOUSE_RULES.md`. Undo through history
+(`git revert`, `git checkout <hash> -- file`). Third-party trees
 the owner keeps in the root (`/Silent-Storm-Reconstruction/`, `/silent-storm-port/`) are separate repositories,
 ignored by `.gitignore` — never stage them.
 
