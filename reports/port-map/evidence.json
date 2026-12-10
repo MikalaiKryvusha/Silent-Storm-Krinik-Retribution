@@ -1,0 +1,359 @@
+{
+  "sources": {
+    "reconstruction": "37357c5bdd414737d0b6f7825fb3d09d4e32a42b",
+    "nival": "ae9231708a0c5e375c67e3bd4615c59fe113cb11"
+  },
+  "mechanics": [
+    {
+      "id": "camera",
+      "title": "Ручное управление тактической камерой",
+      "status": "green",
+      "result": "ПКМ вращает и наклоняет камеру. СКМ и Ctrl + ПКМ сдвигают её. Проверены стрелки, колесо, края окна и ограничение области.",
+      "report": "testcases/reports/2026-12-10_camera_controls.md",
+      "partial": [
+        "n:Complete/cfg/input.cfg",
+        "r:Main/Camera.cpp",
+        "r:Main/Camera.h",
+        "r:Main/Transform.cpp",
+        "r:Main/Transform.h",
+        "r:Main/iMissionUI.cpp",
+        "r:Misc/Geom.h",
+        "r:Misc/Tools.h"
+      ]
+    },
+    {
+      "id": "cinema",
+      "title": "Сценарные камеры и вступительные диалоги",
+      "status": "yellow",
+      "result": "Браузер выводит рамку вступления и принимает событие интерфейса. Первая реплика и движение персонажей остаются открыты.",
+      "report": "testcases/reports/2026-12-10_browser_main_menu.md",
+      "partial": [
+        "n:Complete/Scripts/Common.l",
+        "r:Main/A5Script.cpp",
+        "r:Main/scriptSequence.cpp",
+        "r:Main/wUICommands.cpp"
+      ]
+    },
+    {
+      "id": "start",
+      "title": "Запуск игры и консольные команды",
+      "status": "yellow",
+      "result": "Штатный загрузчик читает start.cfg, обрабатывает вложенный exec и открывает меню. Полный цикл запуска ещё в работе.",
+      "report": "testcases/reports/2026-12-10_browser_startup_config.md",
+      "partial": [
+        "r:Misc/StrProc.cpp",
+        "r:Misc/StrProc.h",
+        "r:MiscDll/Commands.cpp",
+        "r:MiscDll/Commands.h"
+      ],
+      "complete": [
+        "n:Complete/start.cfg"
+      ]
+    },
+    {
+      "id": "campaign",
+      "title": "Меню, выбор стороны и создание героя",
+      "status": "yellow",
+      "result": "Проверены обе стороны, сложность и выбор персонажа. Живая зона кампании и полный интерфейс ещё в работе.",
+      "report": "testcases/reports/2026-12-10_browser_main_menu.md",
+      "partial": [
+        "db:GlobalMaps/3",
+        "db:GlobalMaps/4",
+        "db:ScenarioZones/122",
+        "db:ScenarioZones/123",
+        "n:Complete/game.db",
+        "r:Main/iFaceGen.cpp",
+        "r:Main/iHeroMenu.cpp",
+        "r:Main/iMainMenu.cpp",
+        "r:Main/iSideMenu.cpp"
+      ]
+    },
+    {
+      "id": "party",
+      "title": "Выбор героя для локального Lua-отряда",
+      "status": "green",
+      "result": "Именованный юнит и первый член отряда совпадают с выбором игрока. Проверены три пресета в Chromium и сохранение кампании Win32.",
+      "report": "testcases/reports/2026-12-10_campaign_party.md",
+      "partial": [
+        "r:Main/scriptUnit.cpp",
+        "r:Main/scriptUnitGroup.cpp",
+        "r:Main/wMain.cpp"
+      ]
+    },
+    {
+      "id": "lua",
+      "title": "Исполнение Lua 4.0",
+      "status": "yellow",
+      "result": "Оригинальная виртуальная машина исполняет скрипты в WASM. Мировые команды и сериализация потоков покрыты частично.",
+      "report": "testcases/reports/2026-12-10_browser_main_menu.md",
+      "partial": [
+        "db:Scripts/94",
+        "db:Scripts/95",
+        "n:Complete/Scripts/Constants.l",
+        "r:Script/StdAfx.h",
+        "r:Script/lapi.cpp",
+        "r:Script/lapi.h",
+        "r:Script/lcode.h",
+        "r:Script/ldebug.cpp",
+        "r:Script/ldebug.h",
+        "r:Script/ldo.cpp",
+        "r:Script/ldo.h",
+        "r:Script/lfunc.cpp",
+        "r:Script/lfunc.h",
+        "r:Script/lgc.cpp",
+        "r:Script/lgc.h",
+        "r:Script/llex.h",
+        "r:Script/llimits.h",
+        "r:Script/lmem.cpp",
+        "r:Script/lmem.h",
+        "r:Script/lobject.cpp",
+        "r:Script/lobject.h",
+        "r:Script/lopcodes.h",
+        "r:Script/lparser.h",
+        "r:Script/lsaver.cpp",
+        "r:Script/lsaver.h",
+        "r:Script/lstate.cpp",
+        "r:Script/lstate.h",
+        "r:Script/lstring.h",
+        "r:Script/ltable.h",
+        "r:Script/ltm.cpp",
+        "r:Script/ltm.h",
+        "r:Script/lua.h",
+        "r:Script/luadebug.h",
+        "r:Script/lundump.cpp",
+        "r:Script/lundump.h",
+        "r:Script/lvm.cpp",
+        "r:Script/lvm.h",
+        "r:Script/lzio.cpp",
+        "r:Script/lzio.h"
+      ],
+      "complete": [
+        "r:Script/lcode.cpp",
+        "r:Script/llex.cpp",
+        "r:Script/lparser.cpp",
+        "r:Script/lstring.cpp",
+        "r:Script/ltable.cpp"
+      ]
+    },
+    {
+      "id": "entrance",
+      "title": "Загрузка миссии Entrance и её Lua-скрипта",
+      "status": "yellow",
+      "result": "Chromium читает сохранённый мир и исполняет начальные команды скрипта. Загрузка всей миссии из исходного сценария остаётся открытой.",
+      "report": "testcases/reports/2026-12-10_browser_main_menu.md",
+      "partial": [
+        "db:Scripts/60",
+        "db:TemplVariants/3845",
+        "db:TemplVariants/6102",
+        "db:TemplVariants/6213",
+        "db:Templates/2292",
+        "db:Templates/3646",
+        "db:Templates/3689",
+        "r:Main/RPGObject.cpp",
+        "r:Main/rpgGlobal.h"
+      ]
+    },
+    {
+      "id": "files",
+      "title": "Файловый ввод и чтение сохранённого мира",
+      "status": "yellow",
+      "result": "Файловый слой читает контрольную запись. Чтение снимка переносит рельеф, игроков и группы. Полный цикл сохранения и загрузки ещё открыт.",
+      "report": "testcases/reports/2026-12-06_port_wasm.md",
+      "partial": [
+        "r:FileIO/BasicChunk1.cpp",
+        "r:FileIO/BasicChunk1.h",
+        "r:FileIO/Cruncher.cpp",
+        "r:FileIO/Cruncher.h",
+        "r:FileIO/Streams.cpp",
+        "r:FileIO/Streams.h",
+        "r:Misc/Basic2.cpp",
+        "r:Misc/Basic2.h"
+      ]
+    },
+    {
+      "id": "surface",
+      "title": "Геометрия рельефа и материалы",
+      "status": "yellow",
+      "result": "Есть сетка высот, отверстия и смешивание части материалов. Во вступлении не отрисованы исходные текстурные пятна.",
+      "report": "testcases/reports/2026-12-06_terrain_layout.md",
+      "partial": [
+        "n:Complete/Textures/1716",
+        "n:Complete/Textures/1913",
+        "n:Complete/Textures/1971",
+        "r:Main/GPixelFormat.h",
+        "r:Main/GTerrain.cpp",
+        "r:Main/GTerrainTexture.cpp",
+        "r:Main/Grid.h",
+        "r:Main/PolyUtils.cpp",
+        "r:Main/PolyUtils.h",
+        "r:Main/Render.h",
+        "r:Main/SWRectLayout.h",
+        "r:Main/SWTexture.cpp",
+        "r:Main/mmpFormat.h",
+        "r:Main/wTerrain.cpp",
+        "r:Misc/2Darray.h",
+        "r:Misc/RandomGen.cpp",
+        "r:Misc/RetailSort.h",
+        "r:Misc/Ring.h"
+      ]
+    },
+    {
+      "id": "props",
+      "title": "Объекты окружения",
+      "status": "yellow",
+      "result": "В Entrance нарисованы 224 экземпляра. Вычитаны и проверены отдельные классы обычных декораций.",
+      "report": "testcases/reports/2026-12-10_browser_scenery.md",
+      "partial": [
+        "n:Complete/Geometries/1232",
+        "n:Complete/Geometries/1431",
+        "n:Complete/Geometries/1924",
+        "n:Complete/Geometries/1925",
+        "n:Complete/Geometries/1926",
+        "n:Complete/Geometries/1927",
+        "n:Complete/Geometries/1928",
+        "n:Complete/Geometries/1929",
+        "n:Complete/Geometries/1930",
+        "n:Complete/Geometries/333",
+        "n:Complete/Geometries/335",
+        "n:Complete/Textures/2464",
+        "n:Complete/Textures/3366",
+        "n:Complete/Textures/698",
+        "r:Main/GGeometry.cpp",
+        "r:Main/GGeometry.h"
+      ]
+    },
+    {
+      "id": "actors",
+      "title": "Модели и анимация отряда",
+      "status": "yellow",
+      "result": "В Entrance рендерятся бойцы из сохранения. Вступление кампании требует создания и отображения живых участников.",
+      "report": "testcases/reports/2026-12-10_browser_squad.md",
+      "partial": [
+        "n:Complete/Animations/290",
+        "n:Complete/Animations/685",
+        "n:Complete/Animations/687",
+        "n:Complete/Binds/1792",
+        "n:Complete/Binds/1793",
+        "n:Complete/Binds/1857",
+        "n:Complete/Geometries/132864",
+        "n:Complete/Geometries/132865",
+        "n:Complete/Geometries/132929",
+        "n:Complete/Geometries/1792",
+        "n:Complete/Geometries/1793",
+        "n:Complete/Geometries/1857",
+        "n:Complete/Geometries/198400",
+        "n:Complete/Geometries/198401",
+        "n:Complete/Geometries/67328",
+        "n:Complete/Geometries/67329",
+        "n:Complete/Geometries/67393",
+        "n:Complete/Skeletons/8",
+        "n:Complete/Textures/1882",
+        "n:Complete/Textures/1884",
+        "n:Complete/Textures/1885",
+        "n:Complete/Textures/2005",
+        "n:Complete/Textures/2007",
+        "n:Complete/Textures/2008",
+        "n:Complete/Textures/2151",
+        "n:Complete/Textures/2153",
+        "n:Complete/Textures/2176",
+        "n:Complete/Textures/2181",
+        "n:Complete/Textures/2185",
+        "n:Complete/Textures/2197",
+        "n:Complete/Textures/2198",
+        "n:Complete/Textures/3305",
+        "n:Complete/Textures/6761",
+        "r:Main/GAnimation.cpp",
+        "r:Main/GBind.cpp",
+        "r:Main/GFileSkin.h",
+        "r:Main/GObjectInfo.h"
+      ]
+    },
+    {
+      "id": "stance",
+      "title": "Смена позы и расход очков действий",
+      "status": "yellow",
+      "result": "Проверены приседание и стоимость одного действия для Фрица в Entrance. Другие действия требуют отдельных проверок.",
+      "report": "testcases/reports/2026-12-06_native_stance_ap.md",
+      "partial": [
+        "r:Main/RPGUnit.cpp",
+        "r:Main/RPGUnit.h",
+        "r:Main/RPGUnitInfo.h",
+        "r:Main/RPGUnitMission.cpp",
+        "r:Main/aiPosition.h",
+        "r:Main/rpgCheatConstants.h",
+        "r:Main/rpgPerkConstants.h",
+        "r:Main/wDumbUnit.cpp"
+      ]
+    },
+    {
+      "id": "hud",
+      "title": "Панель миссии, курсор и вкладки отряда",
+      "status": "yellow",
+      "result": "Исходные ресурсы интерфейса отображаются в браузере. Команды окон и управление всем отрядом ещё в работе.",
+      "report": "testcases/reports/2026-12-10_native_cursor_shortcuts.md",
+      "partial": []
+    },
+    {
+      "id": "ngfx",
+      "title": "Графический движок NGfx / WebGPU",
+      "status": "yellow",
+      "result": "Проверены отдельные операции NGfx в браузерной пробе. Полный графический конвейер игры остаётся открытым.",
+      "report": "testcases/reports/2026-12-06_ngfx_render_states.md",
+      "partial": [
+        "r:Main/GfxUtils.cpp",
+        "r:Main/GfxUtils.h"
+      ]
+    },
+    {
+      "id": "codec",
+      "title": "Сжатие ресурсов",
+      "status": "yellow",
+      "result": "Кодек проверен отдельно в Win32 и Chromium. Проверка полного пути всех игровых пакетов остаётся открытой.",
+      "report": "testcases/reports/2026-12-06_port_codec.md",
+      "partial": [
+        "r:third_party/zlib/adler32.c",
+        "r:third_party/zlib/crc32.c"
+      ]
+    },
+    {
+      "id": "movement",
+      "title": "Навигация и приказы перемещения",
+      "status": "yellow",
+      "result": "Для переноса измерены нативный шаг и сетка. Приказ и весь его результат в браузере пока не приняты.",
+      "report": "testcases/reports/2026-12-10_native_movement_control.md",
+      "partial": []
+    }
+  ],
+  "unstarted": {
+    "Тактический ИИ": "Противник замечает бойцов, выбирает действие и завершает свой ход. Для приёмки нужен наблюдаемый ответ ИИ на команду игрока.",
+    "Стрельба, попадания и урон в игровом мире": "Игрок выбирает цель и отдаёт игровую команду атаки. Проверка сверяет результат хода с нативной игрой.",
+    "Инвентарь, экипировка и торговля": "Игрок перемещает предметы между ячейками, снаряжает бойца и покупает или продаёт предметы на базе.",
+    "Разрушение зданий и физика объектов": "Повреждение меняет состояние конструкции, геометрию сцены и доступные для перемещения клетки.",
+    "Стратегическая карта и переходы между миссиями": "Отряд покидает зону, выбирает следующую миссию и входит в неё с сохранённым состоянием кампании.",
+    "Звуки, речь и музыка": "Действия в миссии запускают эффекты, диалог воспроизводит реплики, переход сцены выбирает музыкальную тему.",
+    "Полное сохранение и восстановление кампании": "Пользователь создаёт слот, закрывает игру и восстанавливает отряд, состояние мира, текущую зону и продолжение сценария.",
+    "Пошаговый режим и прерывания": "Переход между свободным временем и боем, передача хода и реакция бойца во время чужого хода.",
+    "Видимость и обнаружение": "Боец видит противника с учётом позиции, линии обзора и препятствий. Полученная информация передаётся игроку и ИИ.",
+    "Мины и гранаты": "Команды установки и броска меняют мир миссии; детонация затрагивает находящихся рядом персонажей и объекты.",
+    "Развитие бойца и способности": "Дерево способностей, получение улучшения и применение его эффекта к характеристикам и игровым действиям.",
+    "Журнал и цели миссии": "Постановка цели создаёт запись в журнале. Выполнение задач обновляет состояние цели и условия выхода из зоны.",
+    "Биография и сведения о персонаже": "Экран бойца показывает данные выбранного персонажа и связанную с ним информацию из кампании.",
+    "Игровые настройки": "Настройки оригинальной игры, их применение и сохранение между запусками."
+  },
+  "mechanicSources": {
+    "Тактический ИИ": ["r:Main/aiAttackAction.cpp", "r:Main/aiMoveAction.cpp", "r:Main/aiVision.cpp"],
+    "Стрельба, попадания и урон в игровом мире": ["r:Main/RPGAttackSession.cpp", "r:Main/wUnitAttackExec.cpp"],
+    "Инвентарь, экипировка и торговля": ["r:Main/RPGInventory.cpp", "r:Main/RPGStore.cpp", "r:Main/iInventoryPanel.cpp"],
+    "Разрушение зданий и физика объектов": ["r:Main/BuildingGrid.cpp", "r:Main/RPGObject.cpp"],
+    "Стратегическая карта и переходы между миссиями": ["r:Main/iGlobalMap.cpp", "r:Main/iChapterMap.cpp"],
+    "Звуки, речь и музыка": ["r:Main/Sound.cpp", "r:Main/SoundEffect.cpp", "r:Main/scriptDialog.cpp"],
+    "Полное сохранение и восстановление кампании": ["r:Main/iSaveLoad.cpp", "r:Main/iSaveManager.cpp"],
+    "Пошаговый режим и прерывания": ["r:Main/wTurnBased.cpp"],
+    "Видимость и обнаружение": ["r:Main/RPGVision.cpp", "r:Main/wVision.cpp"],
+    "Мины и гранаты": ["r:Main/wGrenade.cpp", "r:Main/wMine.cpp"],
+    "Развитие бойца и способности": ["r:Main/rpgPerk.cpp", "r:Main/iPerksPanel.cpp"],
+    "Журнал и цели миссии": ["r:Main/iObjectivesMenu.cpp", "r:Main/iShowObjectives.cpp"],
+    "Биография и сведения о персонаже": ["r:Main/iBiographyPanel.cpp"],
+    "Игровые настройки": ["r:Main/iOptionsMenu.cpp"]
+  }
+}

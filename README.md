@@ -26,6 +26,8 @@ the primary target, with Android as an additional platform. [Master plan](MASTER
 
 ### Current state
 
+[Interactive port map](reports/port-map/index.html) · [Coverage evidence](reports/port-map/evidence.json)
+
 The browser harness checks WebGPU startup and input at DPR 1, 1.25, and 2. Win32 and Chromium agree on the
 SHA-256 of FileIO record 67 and the Lua 4.0 script results for the authored fixtures.
 The staged `ModulateRegister` and `CopyRegister` calls run through EmdawnWebGPU.
@@ -123,6 +125,8 @@ Krinik-Retribution переносит существующий код движк
 браузер, дополнительная — Android. [Мастер-план](MASTER_PLAN.md)
 
 ### Текущее состояние
+
+[Открыть цветную карту переноса](reports/port-map/index.html) · [Реестр подтверждений](reports/port-map/evidence.json)
 
 Браузерный стенд проверяет запуск WebGPU и ввод при DPR 1, 1,25 и 2. В Win32 и Chromium совпали SHA-256
 записи 67 из тестового архива и результаты контрольных скриптов Lua 4.0.

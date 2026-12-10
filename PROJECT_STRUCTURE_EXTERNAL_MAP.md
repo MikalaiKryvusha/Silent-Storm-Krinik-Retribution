@@ -76,6 +76,8 @@ Krinik-Retribution/
 
 ## Entry points
 
+- [Interactive port map](reports/port-map/index.html) — clickable coverage of the original game, pinned source trees and published game data. `reports/port-map/evidence.json` records scope and proof, `tools/build-port-map.py` rebuilds the offline page.
+
 1. `STATUS.md` — where we are. 2. `HOUSE_RULES.md` — tools and machine. 3. `npm run doctor` — is the toolchain alive.
 4. `AGENT_GUIDE.md` — how to work. 5. `MASTER_PLAN.md` — where we are going.
 

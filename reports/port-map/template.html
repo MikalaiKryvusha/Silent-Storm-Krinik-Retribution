@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSKR · Карта переноса Silent Storm</title>
+<style>
+:root{color-scheme:dark;--bg:#181c1d;--surface:#222929;--border:#404a49;--muted:#b0bcb6;--ink:#eff2ed;--red:#cf6863;--yellow:#eabe60;--green:#73bc97}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",sans-serif}main{max-width:1450px;margin:auto;padding:30px clamp(16px,4vw,64px) 48px}header{border-bottom:1px solid var(--border);padding-bottom:18px}h1{font-size:clamp(28px,4vw,49px);line-height:1.12;letter-spacing:-.04em;margin:4px 0 9px}h2{font-size:22px;line-height:1.25;margin:8px 0;overflow-wrap:anywhere}h3{font-size:15px;margin:18px 0 5px}p{margin:7px 0}.muted,small{color:var(--muted)}code,.mono{font:13px/1.5 Consolas,monospace;overflow-wrap:anywhere}a{color:#97cfbb;text-underline-offset:3px}button,input,select{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:5px}button{cursor:pointer}button:disabled{opacity:.42;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:3px}nav{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 12px}nav button{padding:7px 11px;font-size:14px}nav button[aria-pressed=true]{color:#10251c;background:#bbd7c6;border-color:#bbd7c6;font-weight:650}.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.controls input{min-width:190px;flex:1}.controls input,.controls select,.pager button{padding:7px 10px}.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr);gap:22px;align-items:start}.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(23px,1fr));gap:4px;align-content:start;margin-top:12px}.tiles.mechanics{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.tile{background:var(--color);border:0;min-width:0;width:100%;aspect-ratio:1;border-radius:3px}.tile[aria-pressed=true]{outline:2px solid white;outline-offset:1px}.mechanics .tile{aspect-ratio:auto;min-height:84px;border:1px solid var(--border);background:var(--surface);text-align:left;padding:10px;font-size:14px;line-height:1.22}.mechanics .tile:before{content:"";display:block;width:14px;height:14px;margin-bottom:8px;background:var(--color)}.r{--color:var(--red)}.y{--color:var(--yellow)}.g{--color:var(--green)}.legend{display:flex;flex-wrap:wrap;gap:8px 17px;color:var(--muted);font-size:14px;margin-top:12px}.mark:before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:2px;background:var(--color)}.bar{display:flex;height:5px;overflow:hidden;border-radius:2px;background:var(--border);margin:10px 0}.bar span{height:100%;background:var(--color)}.pager{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:12px 0;font-size:14px}.pager button{font-size:13px}aside{background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--color,var(--border));padding:16px 19px;border-radius:5px;position:sticky;top:12px;max-height:85vh;overflow:auto;overflow-wrap:anywhere}aside .links{display:flex;flex-wrap:wrap;gap:5px 12px}aside .links a{font-size:14px}aside .mark{font-size:14px;color:var(--muted)}.scope-note{font-size:14px;color:var(--muted)}details{border-top:1px solid var(--border);margin-top:24px;padding-top:10px;font-size:14px;color:var(--muted)}summary{cursor:pointer;color:var(--ink)}@media(max-width:750px){main{padding-top:18px}.layout{display:flex;flex-direction:column}.layout>section,aside{width:100%}aside{position:static;max-height:none}.controls select{max-width:100%}}
+.mechanics .tile{aspect-ratio:1;border:1px solid color-mix(in srgb,var(--color) 60%,var(--surface));background:color-mix(in srgb,var(--color) 20%,var(--surface));display:flex;flex-direction:column;justify-content:space-between;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:750px){.tiles.mechanics{grid-template-columns:repeat(auto-fit,minmax(122px,1fr))}}
+</style></head>
+<body><main>
+<header><h1>Silent Storm · карта переноса</h1>
+<p>Щёлкните по квадрату, чтобы открыть его карточку. В карточках с результатами есть ссылки на проверки.</p>
+<div class="legend"><span class="mark g">Перенесено</span><span class="mark y">В процессе</span><span class="mark r">Ещё не перенесено</span></div></header>
+<nav id="tabs" aria-label="Разделы карты"></nav>
+<div class="controls"><input id="search" type="search" aria-label="Искать по всей карте" placeholder="Найти по всей карте: камера, Camera.cpp, EFirst…"><select id="state" aria-label="Статус"><option value="">Все цвета</option><option value="0">Красный</option><option value="1">Жёлтый</option><option value="2">Зелёный</option></select><select id="group" aria-label="Группа"></select></div>
+<div class="layout"><section><h2 id="heading">Загрузка карты…</h2><p id="note" class="scope-note"></p><div id="counts" class="legend"></div><div class="bar" id="bar"></div><div id="tiles" class="tiles" aria-label="Пункты карты"></div><div class="pager"><button id="prev">← Назад</button><span id="range"></span><button id="next">Дальше →</button></div></section>
+<aside id="card" aria-live="polite" tabindex="-1"></aside></div>
+<details><summary>Что означает цвет и как обновить карту</summary>
+<p>Зелёный означает, что весь описанный пункт перенесён и для него приведено подтверждение. Жёлтый показывает конкретную выполненную часть или работу по переносу. Красный означает, что в реестре ещё нет подтверждённого переноса этого пункта. У разных файлов одной механики могут быть разные статусы.</p>
+<p>Основное дерево порта — Reconstruction. Исторические версии Nival, внешние программы и игровые ресурсы имеют собственные разделы. Числа относятся к пунктам выбранного раздела. Большое количество файлов ресурсов или вариантов шаблонов не измеряет процент готовности игры.</p>
+<p>Для обновления внесите проверенный результат в <a href="evidence.json">реестр подтверждений</a> и выполните <code>python -B tools/build-port-map.py</code>. Проверка актуальности — <code>python -B tools/build-port-map.py --check</code>.</p>
+<p id="refs" class="mono"></p></details>
+</main><script id="payload" type="application/octet-stream">__PORT_MAP_PAYLOAD__</script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const raw = Uint8Array.from(atob($('payload').textContent.trim()), c => c.charCodeAt(0));
+  const data = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  $('payload').remove();
+  const {rows, facts, proofs, scopes} = data;
+  const byKey = new Map(rows.map(row => [row[0], row]));
+  const ids = ['r','y','g'], colors = ['Ещё не перенесено','В процессе','Перенесено'];
+  const notes = ['Игровые действия и системы, которые можно проверить в запущенной игре.',
+    'Файлы исходного дерева игры и её библиотек. Зелёный файл может входить в частично перенесённую систему.',
+    'Опубликованные Nival версии исходников и скриптов. Статус одноимённого файла Reconstruction наследуется лишь при совпадении текста.',
+    'Записи Lua, шаблонов, вариантов, глобальных карт и зон из подлинной Complete/game.db.',
+    'Файлы каталога Complete, включая графику, звук, ресурсы и конфигурацию.',
+    'Остальные файлы двух закреплённых деревьев, включая редактор карт, средства сборки и архив поставки.'];
+  const status = row => facts[row[0]]?.[0] ?? 0;
+  const nf = n => n.toLocaleString('ru-RU');
+  const size = 240;
+  const newEl = (tag, text, cls) => {const e=document.createElement(tag); if (text) e.textContent=text; if (cls) e.className=cls; return e;};
+  const link = (text, href) => {const a=newEl('a',text); a.href=href; return a;};
+  let scope=0, page=0, filtered=[], selected='', query='';
+  let timer;
+  const groups = scopes.map((_,i) => [...new Set(rows.filter(r=>r[1]===i).map(r=>r[2]))].sort());
+  const sectionSize = scopes.map((_,i) => rows.filter(r=>r[1]===i).length);
+  const remember = row => history.replaceState(null,'','#'+encodeURIComponent(row[0]));
+  function display(row, focus=false) {
+    selected=row[0];
+    const [,section,group,title,about,symbols,related] = row, state=status(row);
+    for (const tile of $('tiles').children) tile.setAttribute('aria-pressed',String(tile.dataset.key===selected));
+    const card=$('card');
+    card.className=ids[state];
+    card.replaceChildren(newEl('span',colors[state],'mark '+ids[state]),newEl('h2',title),newEl('small',scopes[section]+' / '+group));
+    if (about) card.append(newEl('p',about));
+    if (symbols) card.append(newEl('h3',row[0].startsWith('db:')?'Функции скрипта':'Имена в исходнике'),newEl('p',symbols,'mono'));
+    const refs=facts[row[0]]?.[1]||[];
+    if (refs.length) {
+      card.append(newEl('h3','Что проверено'));
+      for (const id of refs) {
+        const [name,result,report]=proofs[id];
+        if (result!==about) card.append(newEl('p',result));
+        card.append(link(name+' · отчёт','../../'+report));
+      }
+    } else card.append(newEl('p','Перенос этого пункта предстоит подтвердить запуском соответствующего сценария в браузере.','muted'));
+    if (/^[rn]:/.test(row[0])) {
+      const path=row[0].slice(2).split('/').map(encodeURIComponent).join('/');
+      const recon=row[0][0]==='r';
+      card.append(newEl('h3','Источник'));
+      const links=newEl('div','','links');
+      links.append(link('Локальный файл','../../'+(recon?'Silent-Storm-Reconstruction/':'upstream/')+path));
+      links.append(link('Закреплённая версия', 'https://github.com/'+(recon?'met-nikita/Silent-Storm-Reconstruction/blob/'+data.revisions.reconstruction:'nival/Silent-Storm/blob/'+data.revisions.nival)+'/'+path));
+      card.append(links);
+    } else if (row[0].startsWith('db:')) card.append(newEl('p','Complete/game.db · '+row[0].slice(3),'mono'));
+    if (related.length) {
+      card.append(newEl('h3','Связанные пункты'));
+      const links=newEl('div','','links');
+      for (const id of related) links.append(link(byKey.get(id)[3],'#'+encodeURIComponent(id)));
+      card.append(links);
+    }
+    if(focus && matchMedia('(max-width:750px)').matches) card.scrollIntoView({block:'start'});
+  }
+  function draw() {
+    const parent=$('tiles'); parent.replaceChildren();
+    const visible=filtered.slice(page*size,(page+1)*size);
+    const named=visible.length>0 && visible.every(r=>r[1]===0);
+    parent.classList.toggle('mechanics',named);
+    for (const row of visible) {
+      const name=row[3]+' — '+colors[status(row)];
+      const tile=newEl('button',named?row[3]:'','tile '+ids[status(row)]);
+      tile.title=name; tile.setAttribute('aria-label',name); tile.dataset.key=row[0];
+      tile.setAttribute('aria-pressed',String(row[0]===selected));
+      tile.onclick=()=>{remember(row);display(row,true);}; parent.append(tile);
+    }
+    $('prev').disabled=!page; $('next').disabled=(page+1)*size>=filtered.length;
+    $('range').textContent=filtered.length?nf(page*size+1)+'–'+nf(page*size+visible.length)+' из '+nf(filtered.length):'Ничего не найдено';
+  }
+  function refresh(keep) {
+    query=$('search').value.trim().toLowerCase();
+    const filter=$('state').value, sub=$('group').value;
+    $('group').disabled=Boolean(query);
+    filtered=rows.filter(r=>(query?(r[0]+' '+r[2]+' '+r[3]+' '+r[4]+' '+r[5]).toLowerCase().includes(query):
+      r[1]===scope && (!sub||r[2]===sub)) && (filter==='' || status(r)===Number(filter)));
+    const counts=[0,0,0]; for(const r of filtered) counts[status(r)]++;
+    $('heading').textContent=query?'Результаты по всей карте':scopes[scope];
+    $('note').textContent=query?'Запрос «'+$('search').value.trim()+'»':notes[scope];
+    $('counts').replaceChildren(); $('bar').replaceChildren();
+    for(const i of [2,1,0]) {
+      $('counts').append(newEl('span',colors[i]+' · '+nf(counts[i]),'mark '+ids[i]));
+      const b=newEl('span','',ids[i]);b.style.width=100*counts[i]/(filtered.length||1)+'%';$('bar').append(b);
+    }
+    let index=keep?filtered.findIndex(r=>r[0]===keep):-1;
+    page=index<0?0:Math.floor(index/size);
+    selected=filtered[index<0?0:index]?.[0]||'';
+    draw(); if(selected) display(byKey.get(selected)); else $('card').replaceChildren(newEl('p','Измените запрос или цвет.'));
+  }
+  function choose(i, key) {
+    scope=i;$('search').value='';$('state').value='';
+    for(const [j,b] of [...$('tabs').children].entries()) b.setAttribute('aria-pressed',String(j===i));
+    const group=$('group');group.replaceChildren(new Option('Все группы',''));
+    for(const name of groups[i]) group.add(new Option(name,name));
+    refresh(key);
+  }
+  scopes.forEach((s,i)=>{const b=newEl('button',s+' · '+nf(sectionSize[i]));b.onclick=()=>{history.replaceState(null,'',location.href.split('#')[0]);choose(i);};$('tabs').append(b);});
+  $('search').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>refresh(),90);});
+  $('state').onchange=$('group').onchange=()=>refresh();
+  $('prev').onclick=()=>{if(page){page--;draw();display(filtered[page*size]);}};
+  $('next').onclick=()=>{if((page+1)*size<filtered.length){page++;draw();display(filtered[page*size]);}};
+  const fromHash=()=>{let id='';try{id=decodeURIComponent(location.hash.slice(1));}catch{}const row=byKey.get(id);choose(row?.[1]??0,row?.[0]);};
+  window.addEventListener('hashchange',fromHash);
+  $('refs').textContent='Reconstruction '+data.revisions.reconstruction.slice(0,12)+' · Nival '+data.revisions.nival.slice(0,12);
+  fromHash();
+})().catch(err=>{document.getElementById('heading').textContent='Не удалось открыть карту';document.getElementById('note').textContent=String(err);});
+</script></body></html>
