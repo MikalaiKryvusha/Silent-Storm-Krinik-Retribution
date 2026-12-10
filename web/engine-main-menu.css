@@ -86,6 +86,21 @@ body.engine-main-menu-visible {
   font: normal 1.8cqw system-ui, sans-serif;
 }
 
+#engine-sequence-frame {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#engine-sequence-frame > div {
+  position: absolute;
+  background: #000;
+}
+
+body:has(#engine-sequence-frame) .viewport-bar {
+  z-index: 1;
+}
+
 .engine-hero-name {
   display: grid;
   place-items: center;

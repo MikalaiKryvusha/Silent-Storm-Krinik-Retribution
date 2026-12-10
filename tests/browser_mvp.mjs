@@ -684,6 +684,16 @@ async function checkIntroTerrains(browser) {
       const state = page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`);
       await state.waitFor();
       assert.match(await state.textContent(), /sequence pending/);
+      const frame = page.locator('#engine-sequence-frame > div');
+      assert.equal(await frame.count(), 2);
+      const [top, bottom] = await frame.evaluateAll(bars => bars.map(bar => {
+        const { y, height, width } = bar.getBoundingClientRect();
+        return [y, height, width];
+      }));
+      const cssTolerance = 1 / 32; // Chromium quantizes the percentage heights in layout units.
+      assert.ok(top[0] === 0 && Math.abs(top[1] - 25) < cssTolerance && top[2] === 800);
+      assert.ok(Math.abs(bottom[0] - 465.625) < cssTolerance &&
+        Math.abs(bottom[1] - 134.375) < cssTolerance && bottom[2] === 800);
       assert.deepEqual(lookups, [
         `[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`,
         `[KR] Intro Lua ${variant}: authored prelude resolved 3 group members`,

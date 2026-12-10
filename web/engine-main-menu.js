@@ -24,7 +24,7 @@ async function showMainMenu() {
   try {
     const response = await fetch('./main-menu/layout.json');
     if (!response.ok) throw new Error(`Menu data request failed (${response.status})`);
-    const { screen, logo, rows, sideRows, heroRows, presets, faceButtons, facePreview } = await response.json();
+    const { screen, logo, rows, sideRows, heroRows, presets, faceButtons, facePreview, sequenceBars } = await response.json();
     const menu = document.createElement('main');
     menu.id = 'engine-main-menu';
     menu.style.aspectRatio = `${screen[0]} / ${screen[1]}`;
@@ -111,6 +111,17 @@ async function showMainMenu() {
     window.addEventListener('kr-engine-enter-world', () => {
       menu.remove();
       document.body.classList.remove('engine-main-menu-visible');
+    }, { once: true });
+    window.addEventListener('kr-engine-sequence-ready', () => {
+      const frame = document.createElement('div');
+      frame.id = 'engine-sequence-frame';
+      frame.setAttribute('aria-hidden', 'true');
+      for (const rect of sequenceBars) {
+        const bar = document.createElement('div');
+        place(bar, rect, screen);
+        frame.append(bar);
+      }
+      document.body.append(frame);
     }, { once: true });
     document.body.append(menu);
     document.body.classList.add('engine-main-menu-visible');

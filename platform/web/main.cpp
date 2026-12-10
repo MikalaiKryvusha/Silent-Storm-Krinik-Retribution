@@ -408,6 +408,9 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   if (activeIntroVariant) {
     setStatus("ready", terrain.pendingIntroSequence() ? "Campaign intro terrain · sequence pending" : "Campaign intro terrain");
     EM_ASM({ document.getElementById('status').dataset.introVariant = String($0); }, activeIntroVariant);
+    if (terrain.pendingIntroSequence()) {
+      EM_ASM({ window.dispatchEvent(new Event('kr-engine-sequence-ready')); });
+    }
   }
 #ifdef KR_REFERENCE_ACTOR
   if (!activeIntroVariant) {

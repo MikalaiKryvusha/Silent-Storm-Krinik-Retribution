@@ -13,6 +13,7 @@ ROOT_CONTAINER = 347  # CMainMenuInterface::Initialize
 SIDE_CONTAINER = 353  # CSideMenuInterface::Initialize
 HERO_CONTAINER = 354  # CHeroMenuInterface::Initialize
 FACE_CONTAINER = 361  # CFaceGenMenuInterface::Initialize
+SEQUENCE_CONTAINER = 344  # CMissionMovieUI::ShowDesktop
 NUMBER = r"(?:0x[0-9a-f]+|\d+)"
 MENU_BUTTON = re.compile(
     rf'pButtonsLine([12]?)->AddHoverButton\(\s*"([^"]+)",\s*{NUMBER},\s*'
@@ -157,9 +158,11 @@ def main():
         (args.output / filename).write_bytes(raster["png_bytes"](width, height, pixels))
         layers.append({"src": filename, "rect": rect(layer, rect(logo)[:2])})
 
+    sequence = [rect(controls[SEQUENCE_CONTAINER, name]) for name in ("top_background", "bottom_background")]
     config = {"screen": [container["Width"], container["Height"]], "logo": layers, "rows": rows, "sideRows": side_rows,
               "heroRows": hero_rows, "presets": preset_views,
-              "faceButtons": face_buttons, "facePreview": rect(controls[FACE_CONTAINER, "unitshow"])}
+              "faceButtons": face_buttons, "facePreview": rect(controls[FACE_CONTAINER, "unitshow"]),
+              "sequenceBars": sequence}
     (args.output / "layout.json").write_text(json.dumps(config, ensure_ascii=False) + "\n", encoding="utf-8")
     (args.output / "hero-presets.txt").write_text(preset_records, encoding="ascii")
     print("Engine menu: containers 347, 353, 354 and 361, six presets and the start zone per side")
