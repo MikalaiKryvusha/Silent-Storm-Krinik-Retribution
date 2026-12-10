@@ -17,7 +17,7 @@ namespace kr::web {
 
 class TerrainView {
  public:
-  bool initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, int introVariant);
+  bool initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, int introVariant, int introScript);
   void resize(const wgpu::Device& device, unsigned width, unsigned height);
   wgpu::TextureView depth() const { return depth_; }
   void draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, unsigned width, unsigned height);

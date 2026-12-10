@@ -76,7 +76,7 @@ wgpu::Buffer upload(const wgpu::Device& device, wgpu::BufferUsage usage, const v
 }
 }
 
-bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, int introVariant) {
+bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, int introVariant, int introScript) {
   // [TESTED: 2026-12-10 · both intro terrains and Entrance in Chromium · testcases/reports/2026-12-10_browser_main_menu.md]
   introTerrain_ = introVariant > 0;
   const std::string scene = introTerrain_ ? "/campaign-intro/" + std::to_string(introVariant) : "/terrain";
@@ -106,16 +106,21 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
     std::printf("[KR] Intro world %d: group %d has %zu members, %zu named members resolved\n",
                 introVariant, groupId, group->second.size(), names.size());
 #ifdef KR_ENTRANCE_SCRIPT
-    int members = 0;
-    int playerUnits = 0;
-    if (!runIntroLookups(world, introVariant, members, playerUnits) || members < 0 ||
-        static_cast<std::size_t>(members) != group->second.size()) return false;
-    std::printf("[KR] Intro Lua %d: GetGroup, GroupGetSize and GetUnit resolved %d members\n", introVariant, members);
+    IntroPrelude prelude;
+    if (!runIntroPrelude(world, introVariant, introScript, prelude) || prelude.memberCount < 0 ||
+        static_cast<std::size_t>(prelude.memberCount) != group->second.size()) return false;
+    std::printf("[KR] Intro Lua %d: authored prelude resolved %d group members\n", introVariant, prelude.memberCount);
     if (!allied) {
       const auto player = world.playerUnits.find(2);
-      if (player == world.playerUnits.end() || playerUnits < 0 ||
-          static_cast<std::size_t>(playerUnits) != player->second.size()) return false;
-      std::printf("[KR] Intro Lua %d: PlayerGetUnits(2) resolved %d units\n", introVariant, playerUnits);
+      if (player == world.playerUnits.end() || prelude.playerUnitCount < 0 ||
+          static_cast<std::size_t>(prelude.playerUnitCount) != player->second.size()) return false;
+      std::printf("[KR] Intro Lua %d: PlayerGetUnits(2) resolved %d units\n", introVariant, prelude.playerUnitCount);
+    }
+    for (const auto& command : prelude.commands) {
+      if (command.kind == IntroUiCommand::floor)
+        std::printf("[KR] Intro Lua %d: queued Floor(%d)\n", introVariant, command.value);
+      else
+        std::printf("[KR] Intro Lua %d: queued SetLeaveZoneMode(%d, %d)\n", introVariant, command.value, command.reason);
     }
 #endif
   }

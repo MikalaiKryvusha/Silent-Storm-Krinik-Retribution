@@ -25,6 +25,18 @@ bool runEntranceStartup(const std::string& code, EntranceScriptState& state, std
 // Parse the stock intro chunk before the world and its Lua bindings are ready.
 bool parseCampaignIntro(int scriptId, std::string& error);
 
-// Run the intro's read-only lookup calls with original world references.
-bool runIntroLookups(const SavedWorldIndex& world, int variant, int& memberCount, int& playerUnitCount);
+struct IntroUiCommand {
+    enum Kind { floor, leaveZone } kind;
+    int value;
+    int reason = -1;
+};
+
+struct IntroPrelude {
+    int memberCount = 0;
+    int playerUnitCount = 0;
+    std::vector<IntroUiCommand> commands;
+};
+
+// Run the authored intro until the delayed cinematic startup boundary.
+bool runIntroPrelude(const SavedWorldIndex& world, int variant, int scriptId, IntroPrelude& result);
 }

@@ -646,7 +646,7 @@ async function checkIntroTerrains(browser) {
     try {
       const lookups = [];
       page.on('console', message => {
-        if (message.text().startsWith('[KR] Intro world') || message.text().startsWith('[KR] Intro Lua')) {
+        if (message.text().startsWith('[KR] Intro world') || message.text().startsWith(`[KR] Intro Lua ${variant}:`)) {
           lookups.push(message.text());
         }
       });
@@ -684,8 +684,10 @@ async function checkIntroTerrains(browser) {
       await page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`).waitFor();
       assert.deepEqual(lookups, [
         `[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`,
-        `[KR] Intro Lua ${variant}: GetGroup, GroupGetSize and GetUnit resolved 3 members`,
+        `[KR] Intro Lua ${variant}: authored prelude resolved 3 group members`,
         ...(variant === 6213 ? ['[KR] Intro Lua 6213: PlayerGetUnits(2) resolved 4 units'] : []),
+        `[KR] Intro Lua ${variant}: queued Floor(3)`,
+        `[KR] Intro Lua ${variant}: queued SetLeaveZoneMode(0, -1)`,
       ]);
       await page.waitForFunction(() => window.introSceneryInstances > 0);
       assert.equal(await page.evaluate(() => window.introSceneryInstances), expectedScenery);

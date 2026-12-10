@@ -112,7 +112,7 @@ struct IntroLookups {
     std::unordered_map<std::uint32_t, CObj<IntroHandle>> units;
     std::unordered_map<int, CObj<IntroHandle>> groups;
     std::vector<CObj<IntroHandle>> playerGroups;
-    int resolved = 0;
+    IntroPrelude result;
 };
 IntroLookups* introLookups = nullptr;
 
@@ -130,7 +130,6 @@ int getIntroUnit(lua_State* lua) {
     auto& unit = introLookups->units[reference];
     if (!unit) unit = new IntroHandle;
     lua_pushusertag(lua, unit.GetPtr(), tagLuaCPtr);
-    ++introLookups->resolved;
     return 1;
 }
 
@@ -168,6 +167,45 @@ int getIntroPlayerUnits(lua_State* lua) {
     introLookups->playerGroups.push_back(group);
     lua_pushusertag(lua, group.GetPtr(), tagLuaCPtr);
     return 1;
+}
+
+int introFloor(lua_State* lua) {
+    introLookups->result.commands.push_back({IntroUiCommand::floor, static_cast<int>(lua_tonumber(lua, 1))});
+    return 0;
+}
+
+int introLeaveZone(lua_State* lua) {
+    const auto allowed = lua_tonumber(lua, 1) != 0;
+    const auto reason = lua_isnumber(lua, 2) ? static_cast<int>(lua_tonumber(lua, 2)) : -1;
+    introLookups->result.commands.push_back({IntroUiCommand::leaveZone, allowed, reason});
+    return 0;
+}
+
+int introOutput(lua_State* lua) {
+    std::printf("[KR] Intro Lua out: %d values\n", lua_gettop(lua));
+    return 0;
+}
+
+int introGroupSize(lua_State* lua, const char* name) {
+    lua_getglobal(lua, name);
+    auto* group = dynamic_cast<IntroHandle*>(lua_touserdata(lua, -1));
+    const auto count = group && group->members ? static_cast<int>(group->members->size()) : -1;
+    lua_pop(lua, 1);
+    return count;
+}
+
+bool readIntroScript(const std::string& path, std::string& source, std::string& error) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        error = "First mission script is missing";
+        return false;
+    }
+    source.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    if (source.empty() || file.bad()) {
+        error = "Cannot read the first mission script";
+        return false;
+    }
+    return true;
 }
 }
 
@@ -244,16 +282,8 @@ bool parseCampaignIntro(int scriptId, std::string& error) {
     // [TESTED: 2026-12-10 · both original intro scripts and syntax failure through the browser menu · testcases/reports/2026-12-10_browser_main_menu.md]
     const std::lock_guard<std::mutex> lock(entryMutex);
     const std::string path = "/campaign-intro/" + std::to_string(scriptId) + ".lua";
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
-        error = "First mission script is missing";
-        return false;
-    }
-    const std::string source((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    if (source.empty() || file.bad()) {
-        error = "Cannot read the first mission script";
-        return false;
-    }
+    std::string source;
+    if (!readIntroScript(path, source, error)) return false;
 
     std::unique_ptr<lua_State, decltype(&lua_close)> vm(lua_open(0), lua_close);
     if (!vm) {
@@ -269,11 +299,17 @@ bool parseCampaignIntro(int scriptId, std::string& error) {
     return true;
 }
 
-bool runIntroLookups(const SavedWorldIndex& world, int variant, int& memberCount, int& playerUnitCount) {
-    // [TESTED: 2026-12-10 · intro group and unit commands in Chromium · testcases/reports/2026-12-10_browser_main_menu.md]
+bool runIntroPrelude(const SavedWorldIndex& world, int variant, int scriptId, IntroPrelude& result) {
+    // [TESTED: 2026-12-10 · executed source prefix in both intro worlds · testcases/reports/2026-12-10_browser_main_menu.md]
     const std::lock_guard<std::mutex> lock(entryMutex);
     if (variant != 6102 && variant != 6213) return false;
-    IntroLookups bindings{world, {}, {}, {}, 0};
+    const auto path = "/campaign-intro/" + std::to_string(scriptId) + ".lua";
+    std::string source, error;
+    if (!readIntroScript(path, source, error)) return false;
+    const auto boundary = source.find("\nDelayGameStart()");
+    if (boundary == std::string::npos) return false;
+
+    IntroLookups bindings{world, {}, {}, {}, {}};
     IntroLookupScope scope(bindings);
     std::unique_ptr<lua_State, decltype(&lua_close)> vm(lua_open(0), lua_close);
     if (!vm || lua_newtag(vm.get()) != tagLuaCPtr) return false;
@@ -281,23 +317,18 @@ bool runIntroLookups(const SavedWorldIndex& world, int variant, int& memberCount
     lua_register(vm.get(), "GetGroup", getIntroGroup);
     lua_register(vm.get(), "GroupGetSize", getIntroGroupSize);
     lua_register(vm.get(), "PlayerGetUnits", getIntroPlayerUnits);
-    const char* queries = variant == 6102 ?
-        "IntroGroupSize=GroupGetSize(GetGroup(123)); GetUnit('en1'); GetUnit('en2'); GetUnit('en3')" :
-        "IntroGroupSize=GroupGetSize(GetGroup(125)); GetUnit('rf1'); GetUnit('rf2'); GetUnit('rf3'); "
-        "IntroPlayerCount=GroupGetSize(PlayerGetUnits(2))";
+    lua_register(vm.get(), "Floor", introFloor);
+    lua_register(vm.get(), "SetLeaveZoneMode", introLeaveZone);
+    lua_register(vm.get(), "out", introOutput);
     NScript::luaLastError.szError.clear();
-    if (lua_dostring(vm.get(), queries) != 0) return false;
+    if (lua_dobuffer(vm.get(), source.data(), boundary + 1, path.c_str()) != 0) return false;
     lua_executeThreads(vm.get());
-    if (!NScript::luaLastError.szError.empty() || bindings.resolved != 3) return false;
-    lua_getglobal(vm.get(), "IntroGroupSize");
-    if (!lua_isnumber(vm.get(), -1)) return false;
-    memberCount = static_cast<int>(lua_tonumber(vm.get(), -1));
-    playerUnitCount = 0;
+    if (!NScript::luaLastError.szError.empty()) return false;
+    bindings.result.memberCount = introGroupSize(vm.get(), variant == 6102 ? "enemy" : "gangmembers");
     if (variant == 6213) {
-        lua_getglobal(vm.get(), "IntroPlayerCount");
-        if (!lua_isnumber(vm.get(), -1)) return false;
-        playerUnitCount = static_cast<int>(lua_tonumber(vm.get(), -1));
+        bindings.result.playerUnitCount = introGroupSize(vm.get(), "robbers");
     }
+    result = std::move(bindings.result);
     return true;
 }
 }

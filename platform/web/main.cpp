@@ -46,6 +46,7 @@ kr::web::TerrainMaterial material;
 #elif defined(KR_REFERENCE_TERRAIN)
 kr::web::TerrainView terrain;
 int activeIntroVariant = 0;
+int activeIntroScript = 0;
 #ifdef KR_REFERENCE_ACTOR
 kr::web::PortraitView portrait;
 void updateActorControls() {
@@ -366,7 +367,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   configureSurface(canvasCssSize());
   setStatus("ready", "Terrain tile 79 · diffuse texture 1971");
 #elif defined(KR_REFERENCE_TERRAIN)
-  if (!terrain.initialize(device, surfaceFormat, activeIntroVariant)) {
+  if (!terrain.initialize(device, surfaceFormat, activeIntroVariant, activeIntroScript)) {
     setStatus("error", "Could not read the mission height field");
     return;
   }
@@ -502,6 +503,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command)
 #ifdef KR_REFERENCE_TERRAIN
   if (introParsed && std::ifstream("/campaign-intro/" + std::to_string(state.variant) + "/mission.sav")) {
     activeIntroVariant = state.variant;
+    activeIntroScript = state.script;
     EM_ASM({ window.dispatchEvent(new Event('kr-engine-enter-world')); });
     setStatus("loading", "Loading campaign intro terrain…");
     instance.RequestAdapter(nullptr, wgpu::CallbackMode::AllowSpontaneous, onAdapter);
