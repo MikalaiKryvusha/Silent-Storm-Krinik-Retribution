@@ -112,6 +112,7 @@ bool ActorView::initializeModel(const wgpu::Device& device, wgpu::TextureFormat 
   depth.depthWriteEnabled = true;
   depth.depthCompare = wgpu::CompareFunction::Less;
   wgpu::RenderPipelineDescriptor descriptor{};
+  if (!model.name.empty()) descriptor.label = model.name.c_str();
   descriptor.vertex.module = shader;
   descriptor.vertex.entryPoint = "vertexMain";
   descriptor.vertex.buffers = &layout;

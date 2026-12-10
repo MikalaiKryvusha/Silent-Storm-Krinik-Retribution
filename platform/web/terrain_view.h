@@ -59,6 +59,7 @@ class TerrainView {
 #endif
 #ifdef KR_REFERENCE_ACTOR
   ActorView actor_;
+  std::vector<ActorView> companions_;
   std::array<float, 3> spawn_{};
   bool focused_ = false;
   StanceState stance_{};

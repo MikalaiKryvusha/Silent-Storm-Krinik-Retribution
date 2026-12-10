@@ -60,7 +60,7 @@
 >      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing,
 >      pass-overwritten-before-readback, density-change-without-css-resize, cross-target-lint-flags,
 >      emulated-density-drift, inline-javascript-tokenization, missing-browser-capability-before-bridge,
->      parallel-full-context-threads, orientation-not-checked -->
+>      parallel-full-context-threads, orientation-not-checked, windows-command-length -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -89,6 +89,7 @@
 > | `missing-browser-capability-before-bridge` | a browser API is absent and the native bridge throws before its callback |
 > | `parallel-full-context-threads` | parallel agent threads each carry the whole conversation, so one hour costs N hours of a long context |
 > | `orientation-not-checked` | decoded pictures handed over without checking which way is up |
+> | `windows-command-length` | repeated command arguments outgrow the Windows shell command line |
 >
 > The `#tags` are **trigger-tags**: before a task, grep by the task's tags and QUOTE the relevant
 > lessons in your report (id + one line) — or state "no relevant lessons". An unquoted recall is
@@ -97,6 +98,17 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0025 · 2026-12-10 · ❌→✅ · #wasm #build #windows
+class: windows-command-length
+**Context:** The browser link command preloaded each generated actor resource with its own long absolute path.
+**Tried / did:** Added the squad files to those flags, then replaced the per-file actor flags with one staged-directory mapping.
+**Result:** The first link failed with `The command line is too long`. The directory mapping linked and Chromium rendered both companions.
+**Lesson:** Bundle a staged resource tree with one Emscripten preload mapping and keep each input as a link dependency. Ninja's response file for the objects does not shorten all separately expanded flags.
+**Repro:** Build the scene and run `node tests/browser_mvp.mjs --squad` in headed Chromium. [Run](testcases/reports/2026-12-10_browser_squad.md)
+**Trigger:** Adding a batch of local WebAssembly resources on Windows.
+**Not for:** Bundling resources that need separate virtual roots or distribution rules.
+mechanized: platform/web/CMakeLists.txt
 
 ### EXP-0024 · 2026-12-10 · ✅ · #browser #webgpu #scenery
 class: graphics-command-without-readback

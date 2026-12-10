@@ -12,7 +12,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(tools.playwright);
 const root = resolve(import.meta.dirname, '..');
 const material = process.argv[2] === '--material';
-const actorView = process.argv[2] === '--entrance';
+const squadView = process.argv[2] === '--squad';
+const actorView = process.argv[2] === '--entrance' || squadView;
 const cadence = process.argv[2] === '--cadence';
 const hud = process.argv[2] === '--hud';
 const nativeHud = process.argv[2] === '--native-hud';
@@ -325,11 +326,17 @@ async function checkTerrain(browser) {
       const { setPipeline, drawIndexed, end } = prototype;
       const submit = GPUQueue.prototype.submit;
       const active = new WeakMap();
+      const activeActor = new WeakMap();
       const draws = new WeakMap();
-      const scenery = globalThis.sceneryProbe = { hidden: false, instances: [] };
+      const companions = new Set(['Rocco', 'Klaus']);
+      const actorsInFrame = new Set();
+      const scenery = globalThis.sceneryProbe = {
+        hidden: false, instances: [], companionsHidden: false, companions: [],
+      };
       const pending = [];
       prototype.setPipeline = function (pipeline) {
         active.set(this, pipeline.label === 'Static scenery');
+        activeActor.set(this, companions.has(pipeline.label) ? pipeline.label : undefined);
         return setPipeline.call(this, pipeline);
       };
       prototype.drawIndexed = function (...args) {
@@ -337,6 +344,11 @@ async function checkTerrain(browser) {
           if (!draws.has(this)) draws.set(this, []);
           draws.get(this).push(args[1] ?? 1);
           if (scenery.hidden) return;
+        }
+        const actor = activeActor.get(this);
+        if (actor) {
+          actorsInFrame.add(actor);
+          if (scenery.companionsHidden) return;
         }
         return drawIndexed.apply(this, args);
       };
@@ -346,6 +358,8 @@ async function checkTerrain(browser) {
       };
       GPUQueue.prototype.submit = function (commands) {
         scenery.instances = pending.splice(0);
+        scenery.companions = [...actorsInFrame].sort();
+        actorsInFrame.clear();
         return submit.call(this, commands);
       };
     });
@@ -381,6 +395,14 @@ async function checkTerrain(browser) {
     })));
     const initial = await read();
     assert.ok(initial.visible > 15000, 'expected a visible terrain mesh');
+    if (squadView) {
+      assert.deepEqual(await page.evaluate(() => sceneryProbe.companions), ['Klaus', 'Rocco']);
+      await page.evaluate(() => { sceneryProbe.companionsHidden = true; });
+      assert.notDeepEqual((await read()).hash, initial.hash, 'the saved companions affect the rendered overview');
+      await page.evaluate(() => { sceneryProbe.companionsHidden = false; });
+      assert.deepEqual((await read()).hash, initial.hash, 'restoring the companions restores the same pixels');
+      await page.screenshot({ path: join(root, 'build', 'entrance-saved-squad.png') });
+    }
     await page.keyboard.press('ArrowRight');
     const turned = await read();
     assert.notDeepEqual(turned.hash, initial.hash, 'orbit must change the displayed ground');

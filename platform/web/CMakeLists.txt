@@ -59,10 +59,13 @@ if(KR_TERRAIN_MESH_SOURCE)
     target_compile_definitions(kr PRIVATE KR_REFERENCE_ACTOR)
     target_sources(kr PRIVATE actor_view.cpp portrait_view.cpp)
     target_link_libraries(kr PRIVATE kr_actor_geometry kr_actor_pose kr_stance kr_scene_squad)
-    foreach(file placement.txt stance.txt Geometries/1793 Geometries/67329 Geometries/132865 Geometries/198401
+    set(actorFiles placement.txt stance.txt Geometries/1793 Geometries/67329 Geometries/132865 Geometries/198401
                  Binds/1793 Skeletons/8 Animations/687 Animations/685 Textures/1882 Textures/6761 Textures/1884 Textures/1885
-                 Fritz/face.geom Fritz/glasses-frame.geom Fritz/glasses-lenses.geom Textures/2176 Textures/2198 Textures/2197)
-      target_link_options(kr PRIVATE "SHELL:--preload-file '${KR_ACTOR_ASSETS}/${file}@/${file}'")
+                 Fritz/face.geom Fritz/glasses-frame.geom Fritz/glasses-lenses.geom Textures/2176 Textures/2198 Textures/2197
+                 ${KR_SQUAD_FILES})
+    list(REMOVE_DUPLICATES actorFiles)
+    target_link_options(kr PRIVATE "SHELL:--preload-file '${KR_ACTOR_ASSETS}@/'")
+    foreach(file IN LISTS actorFiles)
       set_property(TARGET kr APPEND PROPERTY LINK_DEPENDS "${KR_ACTOR_ASSETS}/${file}")
     endforeach()
   endif()

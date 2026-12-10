@@ -246,6 +246,14 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   displayedAP_ = initial.displayedAP;
   clipStart_ = emscripten_get_now() - (crouching() ? progress * (35000.0 / 30.0) : 0);
   if (!actor_.initialize(device, surfaceFormat, camera_, spawn_, yaw)) return false;
+  if (std::ifstream squadFile("/squad.txt"); squadFile) {
+    std::vector<SquadActor> members;
+    if (!readSquad(squadFile, members)) return false;
+    companions_.resize(members.size());
+    for (std::size_t i = 0; i < members.size(); ++i) {
+      if (!companions_[i].initialize(device, surfaceFormat, camera_, members[i])) return false;
+    }
+  }
   missionCamera_ = true;
 #endif
   return true;
@@ -291,6 +299,7 @@ void TerrainView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& 
 #endif
 #ifdef KR_REFERENCE_ACTOR
   actor_.draw(queue, pass, crouching(), static_cast<float>((emscripten_get_now() - clipStart_) / 1000));
+  for (auto& companion : companions_) companion.drawSavedPose(queue, pass);
 #endif
 }
 

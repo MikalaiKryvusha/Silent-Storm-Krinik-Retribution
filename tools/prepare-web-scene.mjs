@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { stageReconstruction } from './stage-reconstruction.mjs';
 import { readSceneAsset, terrainTextures } from './scene-data.mjs';
 import { stageActorGeometry } from './stage-actor-geometry.mjs';
+import { prepareNativeSquad } from './prepare-native-squad.mjs';
 import { bakeNativeHead } from './bake-native-head.mjs';
 import { stageActorPose } from './stage-actor-pose.mjs';
 import { stageStance } from './stage-stance.mjs';
@@ -62,6 +63,7 @@ export function prepareWebScene(command, save, { requireActor = false } = {}) {
     const entrance = tiles.sha256 === '3422212c8d77c6cfb9a01f5930464997ee6e15eaad6fb8ad3715909a0f8439a1';
     if (requireActor && !entrance) throw new Error('The saved terrain is not Entrance');
     let actorAssets = '';
+    let squadFiles = [];
     let sceneScript = '';
     let sceneryAssets = '';
     let sceneryFiles = [];
@@ -101,6 +103,11 @@ export function prepareWebScene(command, save, { requireActor = false } = {}) {
         writeFileSync(join(actorAssets, 'stance.txt'), [s.pose, s.currentAP, s.maxAP, +s.frozenToMax, +s.realTime,
           s.cheatFlags, +s.hasCheapPose, s.cheapPoseParameter, +s.baseCostPresent, s.baseCostAP].join(' ') + '\n');
         bakeNativeHead(join(actorAssets, 'Fritz'), prepared);
+        try {
+          squadFiles = prepareNativeSquad(save, actorAssets, prepared).files;
+        } catch (error) {
+          console.warn('Companion assets unavailable:', error.message);
+        }
         options.push(`-DKR_ACTOR_POSE_SOURCE:PATH=${stageActorPose().staged}`, `-DKR_STANCE_SOURCE:PATH=${stageStance().staged}`);
         nativeUi = join(runDir, 'native-ui');
         execFileSync('python', ['-B', 'tools/prepare-mission-ui.py', join(root, 'upstream/Complete'), nativeUi],
@@ -113,6 +120,7 @@ export function prepareWebScene(command, save, { requireActor = false } = {}) {
     }
     options.push(`-DKR_SCENERY_ASSETS:PATH=${sceneryAssets}`, `-DKR_SCENERY_FILES:STRING=${sceneryFiles.join(';')}`);
     options.push(`-DKR_ACTOR_ASSETS:PATH=${actorAssets}`);
+    options.push(`-DKR_SQUAD_FILES:STRING=${squadFiles.join(';')}`);
     options.push(`-DKR_ENTRANCE_SCRIPT:PATH=${sceneScript}`);
     options.push(`-DKR_TERRAIN_MESH_SOURCE:PATH=${staged}`, `-DKR_TERRAIN_GRIDS:PATH=${grids}`,
       `-DKR_TERRAIN_LAYOUT_SOURCE:PATH=${layout.staged}`, `-DKR_TERRAIN_HOLES_SOURCE:PATH=${holesStage.staged}`,
