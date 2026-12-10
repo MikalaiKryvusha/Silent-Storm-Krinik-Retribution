@@ -56,13 +56,17 @@ The settled Entrance captures have stored place `0x9c010535`, layer 0 and cell (
 
 `CUnitMission` field 30 is a database-reference record with the ID in its inner field 1. Observed ID `0xffffffff` denotes no Panzerklein. `CLayersGroup` readiness and job counts remain separate checks, as do the unit's independently indexed static and dynamic cell locks. [Run report](../testcases/reports/2026-12-10_native_navigation.md)
 
-The export records RPGAP row 26 as absent for this pinned database. `GetBaseActionAP` in `Main/RPGUnitMission.cpp` uses zero for an absent row. Its ordinary standing or crouching step branch then floors the result at one AP, for both cardinal and diagonal steps in this save. `Main/wMainMoves.cpp` classifies the transition before pricing it. This is a source-derived cost and still needs an observed native click and route before browser movement acceptance.
+The export records RPGAP row 26 as absent for this pinned database. `GetBaseActionAP` in `Main/RPGUnitMission.cpp` uses zero for an absent row. Its ordinary standing or crouching step branch then floors the result at one AP, for both cardinal and diagonal steps in this save. `Main/wMainMoves.cpp` classifies the transition before pricing it. The single cardinal step below confirms the one-AP charge on this fixture.
 
 The Win32 movement stand reached the player turn and saved cell (53, 5) with 53 AP. The native projection maps unlocked adjacent cell (52, 5) to client pixel (532, 363) at 1024×768. The calibration uses the real DPI-aware client rectangle. The probe checks the foreground PID before every synthetic mouse or keyboard action. Saved calibration runs: `build/native-reference-79585336b45e49c79a7bfb964d2a6d49` and `build/native-reference-eeb1e75272604deaa6f0372b7df2d774`.
 
-The local projection run did not observe a move. Windows declined the foreground request. A follow-up run played the owner call, waited up to 55 seconds for the native window and exited after the focus timeout. The next repeat uses `build/native-movement-control.ps1`. Its target and cleanup are guarded by the launched game's PID.
+The initial local projection run did not observe a move. Windows declined the foreground request. A follow-up run played the owner call, waited up to 55 seconds for the native window and exited after the focus timeout. The repeat driver is `build/native-movement-control.ps1`. Its target and cleanup are guarded by the launched game's PID.
 
 On 2026-12-10 at 16:50 the probe reached the focused client and sent input. The before/after saves in `build/native-reference-2864e2f97bbe4b23b68ec588e9e0996d` both have cell (53, 5), 53 AP, and the first player tracker selected. The updated probe saves a separate hover observation and reads `CMission` field 21 before clicking. Its tile latch and `SPathPlace` distinguish the engine's resolved tile from the screen projection.
+
+On 2026-12-10 at 18:12 +03:00 the focused repeat requested client pixel (532, 364). The saved ray intersection reprojects to (511.99, 384.02) with the same camera parameters. The engine resolved (51, 5), so the probe withheld the click. The local driver now reads `GetCursorPos` immediately after `SetCursorPos` and again before continuing. `SetCursorPos` can report success when Windows clamps the result to the `ClipCursor` rectangle. [Run report](../testcases/reports/2026-12-10_native_movement_control.md) · [Win32 SetCursorPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setcursorpos)
+
+On 2026-12-10 at 18:15 +03:00 the same fixture started with (53, 5) and 53 AP. The camera for this run projected (52, 5) to (643, 411). Windows reported that position immediately and after settling. The game saved a hover at (52, 5) without a hit object, then saved the actor at (52, 5) with 52 AP after the click. [Run report](../testcases/reports/2026-12-10_native_movement_control.md)
 
 ## Default mission on the Complete dataset
 
