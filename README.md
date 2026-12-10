@@ -33,7 +33,12 @@ Chromium draws the terrain, scenery and three-person party from an Entrance save
 the original interface frames, stance icons and cursor, and renders the selected fighter's portrait in WebGPU.
 Crouching changes Fritz's AP from 53 to 52. The browser checks that the current stance command and its
 animation give the same result at render targets of 30 and 600 FPS on a controlled timeline.
-Native movement remains under verification.
+In the Win32 Entrance mission, a step to an adjacent cell cost one action point. With local game data,
+the browser build reads the original startup config and opens the main menu. After hero selection and appearance confirmation,
+WebGPU renders the terrain and submits scenery for both campaign introductions. Chromium shows the
+cinematic bars and queues interface event 1. The original Lua script waits for the engine to process
+the event. Resuming the script requires the campaign's starting zone.
+[Browser startup and campaign introduction](testcases/reports/2026-12-10_browser_main_menu.md)
 
 [Status](STATUS.md) · [Original interface](testcases/reports/2026-12-10_native_cursor_shortcuts.md) · [Party](testcases/reports/2026-12-10_native_party_tabs.md) · [Frame cadence](testcases/reports/2026-12-10_browser_render_cadence.md) · [Native movement test](testcases/reports/2026-12-10_native_movement_control.md) · [SSKR concepts](design/concepts)
 
@@ -126,7 +131,12 @@ Chromium рисует рельеф, окружение и трёх бойцов 
 оригинальные рамки интерфейса, значки стойки и курсор. Портрет выбранного бойца отрисовывается через WebGPU.
 При приседании очки действия Фрица меняются с 53 на 52. На управляемой временной шкале браузерный тест
 подтверждает одинаковый результат команды и анимации при лимитах 30 и 600 FPS.
-Перемещение в Win32 остаётся на проверке.
+В миссии Entrance в Win32 шаг в соседнюю клетку стоил одного очка действия. Браузерная сборка с локальными
+данными игры читает исходную конфигурацию запуска и открывает главное меню. После выбора героя и подтверждения внешности
+WebGPU отрисовывает рельеф и отправляет на отрисовку окружение вступления обеих кампаний. Chromium
+показывает полосы заставки и ставит событие интерфейса 1 в очередь. Исходный Lua-скрипт ждёт, пока движок
+обработает событие. Для возобновления скрипта нужна стартовая зона кампании.
+[Загрузка и вступление кампании в браузере](testcases/reports/2026-12-10_browser_main_menu.md)
 
 [Статус](STATUS.md) · [Оригинальный интерфейс](testcases/reports/2026-12-10_native_cursor_shortcuts.md) · [Отряд](testcases/reports/2026-12-10_native_party_tabs.md) · [Частота кадров](testcases/reports/2026-12-10_browser_render_cadence.md) · [Проба движения в Win32](testcases/reports/2026-12-10_native_movement_control.md) · [Концепции SSKR](design/concepts)
 

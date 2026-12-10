@@ -60,7 +60,7 @@
 >      graphics-command-without-readback, asynchronous-probe-completion, alpha-transfer-masked-by-compositing,
 >      pass-overwritten-before-readback, density-change-without-css-resize, cross-target-lint-flags,
 >      emulated-density-drift, inline-javascript-tokenization, missing-browser-capability-before-bridge,
->      parallel-full-context-threads, orientation-not-checked, windows-command-length -->
+>      parallel-full-context-threads, orientation-not-checked, windows-command-length, wasm-inline-call-arity -->
 >
 > | Class slug | The failure it names |
 > |---|---|
@@ -98,6 +98,14 @@
 > Skill: `/experience` (capture a lesson · recall relevant lessons).
 
 ## Entries
+
+### EXP-0026 · 2026-12-10 · ❌→✅ · #wasm #browser
+class: wasm-inline-call-arity
+**Context:** The menu's WASM callback sent selection state and the intro-script result through one `EM_ASM` call.
+**Result:** The emitted callback bound `$0` through `$15`. Accessing `$16` interrupted the Campaign transition in Chromium.
+**Lesson:** Send the menu state and script result through separate callbacks when their combined arity exceeds the emitted signature. Re-run the actual menu transition after changing the bridge.
+**Repro:** `node tests/browser_mvp.mjs --intro` in headed Chromium opens Campaign and reads the script result after hero confirmation. [Run](testcases/reports/2026-12-10_browser_main_menu.md)
+mechanized: tests/browser_mvp.mjs
 
 ### EXP-0025 · 2026-12-10 · ❌→✅ · #wasm #build #windows
 class: windows-command-length
