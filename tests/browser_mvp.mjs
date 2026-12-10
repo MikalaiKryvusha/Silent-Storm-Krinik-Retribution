@@ -641,9 +641,13 @@ async function checkEngineMainMenu(browser) {
 }
 
 async function checkIntroTerrains(browser) {
-  for (const [label, variant, expectedScenery] of [['ALLIES', 6102, 72], ['AXIS', 6213, 29]]) {
+  for (const [label, variant, expectedScenery, group] of [['ALLIES', 6102, 72, 123], ['AXIS', 6213, 29, 125]]) {
     const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
     try {
+      const lookups = [];
+      page.on('console', message => {
+        if (message.text().startsWith('[KR] Intro world')) lookups.push(message.text());
+      });
       await page.addInitScript(() => {
         const sceneryPasses = new WeakSet();
         let instances = 0;
@@ -676,6 +680,7 @@ async function checkIntroTerrains(browser) {
       await heroes.getByRole('button', { name: 'NEXT' }).click();
       await page.getByRole('main', { name: 'Character appearance' }).getByRole('button', { name: 'NEXT' }).click();
       await page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`).waitFor();
+      assert.deepEqual(lookups, [`[KR] Intro world ${variant}: group ${group} has 3 members, 3 named members resolved`]);
       await page.waitForFunction(() => window.introSceneryInstances > 0);
       assert.equal(await page.evaluate(() => window.introSceneryInstances), expectedScenery);
       const canvas = page.locator('#canvas');

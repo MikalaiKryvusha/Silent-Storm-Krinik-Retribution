@@ -29,6 +29,7 @@ Windows 11 and headed Chromium. The menu uses the commands from pinned `Main/iMa
 | 2026-12-10 19:31 | `$env:KR_BROWSER_HEADED='1'` then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` | Menu input reached terrain in both intro variants. The separate Entrance run passed its existing checks. |
 | 2026-12-10 19:33 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` with the same `KR_INTRO_ALLIES_SAVE` and `KR_INTRO_AXIS_SAVE` | The build staged per-world static geometry and original diffuse textures. |
 | 2026-12-10 19:35 | `$env:KR_BROWSER_HEADED='1'` then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` | The browser submitted 72 and 29 static instances in the intros and 224 in Entrance. |
+| 2026-12-10 19:40 | `cmake --build build/web-terrain` with the project Emscripten environment, then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` with `KR_BROWSER_HEADED=1` | Browser startup read the expected group and three original named members from each intro world. |
 
 ## 4. Checks
 
@@ -46,6 +47,7 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 | Intro script after confirmation | pass | Next parsed Allied script 94 and Axis script 95. Retrying Allied with invalid Lua produced a parser error. |
 | Intro terrain | pass | The normal menu reached variant 6102 with 382,885 non-background pixels, and variant 6213 with 87,886. The render used the local native height and camera references. |
 | Intro static scenery | pass | Chromium observed 72 submitted instances for 6102 and 29 for 6213. Trees are visible in the Allied frame. |
+| Intro world index | pass | Normal browser loading resolved `en1`–`en3` in group 123 and `rf1`–`rf3` in group 125. |
 | Campaign simulation and main-menu world | skipped | The campaign world and scripts have not yet started executing. |
 
 ## 5. Found
@@ -64,6 +66,7 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 - `build/campaign-intro-web-build.log` and `build/campaign-intro-web-incremental.log`
 - `build/campaign-intro-terrain-web-build.log` and `build/browser-intro-6102.png`, `build/browser-intro-6213.png`.
 - `build/campaign-intro-scenery-web-build.log`.
+- `build/campaign-intro-world-index.log`.
 - Saved intro-world references in `build/native-intro-6102-f08951755fe9408bb28d8942142a6636/intro-world.sav` and `build/native-intro-6213-39817a19479d42408c92a69c9e767987/intro-world.sav`.
 
 ## 7. Verdict

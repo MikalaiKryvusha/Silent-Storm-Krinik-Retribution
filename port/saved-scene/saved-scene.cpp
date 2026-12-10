@@ -1,6 +1,7 @@
 #include "saved-scene.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <span>
@@ -102,9 +103,10 @@ std::vector<std::uint8_t> unpack(Bytes bytes) {
 }
 
 constexpr std::uint32_t missionType = 0xb251121b, worldType = 0x0251101b, holderType = 0xa0562160;
+constexpr std::uint32_t unitType = 0x0251101c, unitGroupType = 0x51402110;
 struct Object { std::uint32_t type; Bytes data; };
 
-SavedTerrain read(Bytes file) {
+SavedTerrain read(Bytes file, SavedWorldIndex* worldIndex) {
     require(file.size() >= 4 && file.size() <= 3 * maxChunk);
     auto magic = scalar<std::uint32_t>(file.first(4));
     if (magic == 0x828CA022 || magic == 0x818B9F21) {
@@ -146,7 +148,7 @@ SavedTerrain read(Bytes file) {
         auto it = objects.find(ref);
         if (it == objects.end()) return;
         const auto type = it->second.type;
-        if (type == missionType || type == worldType || type == holderType) {
+        if (type == missionType || type == worldType || type == holderType || (worldIndex && type == unitGroupType)) {
             require(it->second.data.data() == nullptr);
             it->second.data = field(entry, 1);
         }
@@ -205,13 +207,56 @@ SavedTerrain read(Bytes file) {
         }
         out.holes.push_back(std::move(hole));
     });
+    if (worldIndex) {
+        // [TESTED: 2026-12-10 · both intro world indices in Chromium · testcases/reports/2026-12-10_browser_main_menu.md]
+        // CWorld tags 36 and 43 contain unit groups and the case-normalized name map.
+        SavedWorldIndex index;
+        const auto isUnit = [&](std::uint32_t ref) {
+            const auto found = objects.find(ref);
+            return found != objects.end() && found->second.type == unitType;
+        };
+        each(field(world, 36), [&](unsigned tag, Bytes ref) {
+            require(tag == 1);
+            const auto group = body(ref, unitGroupType);
+            const int id = scalar<int>(field(group, 2));
+            const auto [entry, inserted] = index.unitGroups.emplace(id, std::vector<std::uint32_t>{});
+            require(inserted);
+            each(field(field(group, 3), 2), [&](unsigned unitTag, Bytes unit) {
+                const auto ref = scalar<std::uint32_t>(unit);
+                require(unitTag == 1 && isUnit(ref));
+                entry->second.push_back(ref);
+            });
+        });
+        auto names = field(world, 43);
+        while (!names.empty()) {
+            require(take(names, 1).front() == 1);
+            const auto name = record(names);
+            require(take(names, 1).front() == 2);
+            const auto ref = scalar<std::uint32_t>(record(names));
+            if (!name.empty() && isUnit(ref)) {
+                const auto key = std::string(reinterpret_cast<const char*>(name.data()), name.size());
+                require(index.namedUnits.emplace(key, ref).second);
+            }
+        }
+        *worldIndex = std::move(index);
+    }
     return out;
 }
 }
 
-bool readSavedTerrain(const std::uint8_t* file, std::size_t length, SavedTerrain& output) {
+std::uint32_t SavedWorldIndex::unit(std::string_view name) const {
+    const auto first = name.find_first_not_of(" \t\r\n");
+    if (first == std::string_view::npos) return 0;
+    const auto last = name.find_last_not_of(" \t\r\n");
+    std::string key(name.substr(first, last - first + 1));
+    for (char& character : key) character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
+    const auto found = namedUnits.find(key);
+    return found == namedUnits.end() ? 0 : found->second;
+}
+
+bool readSavedTerrain(const std::uint8_t* file, std::size_t length, SavedTerrain& output, SavedWorldIndex* worldIndex) {
     if (!file || !length) return false;
-    try { output = read(Bytes(file, length)); }
+    try { output = read(Bytes(file, length), worldIndex); }
     catch (const InvalidSave&) { return false; }
     return true;
 }

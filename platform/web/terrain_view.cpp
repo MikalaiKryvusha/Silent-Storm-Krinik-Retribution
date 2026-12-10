@@ -89,8 +89,23 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
   slot.seekg(0);
   SavedTerrain saved;
-  if (!slot.read(reinterpret_cast<char*>(bytes.data()), length) || !readSavedTerrain(bytes.data(), bytes.size(), saved)) return false;
+  SavedWorldIndex world;
+  if (!slot.read(reinterpret_cast<char*>(bytes.data()), length) ||
+      !readSavedTerrain(bytes.data(), bytes.size(), saved, introTerrain_ ? &world : nullptr)) return false;
   if (introTerrain_ && saved.variant != static_cast<unsigned>(introVariant)) return false;
+  if (introTerrain_) {
+    const bool allied = introVariant == 6102;
+    const int groupId = allied ? 123 : 125;
+    const auto group = world.unitGroups.find(groupId);
+    if (group == world.unitGroups.end()) return false;
+    const std::array names = allied ? std::array{"en1", "en2", "en3"} : std::array{"rf1", "rf2", "rf3"};
+    for (const char* name : names) {
+      const auto member = world.unit(name);
+      if (!member || std::find(group->second.begin(), group->second.end(), member) == group->second.end()) return false;
+    }
+    std::printf("[KR] Intro world %d: group %d has %zu members, %zu named members resolved\n",
+                introVariant, groupId, group->second.size(), names.size());
+  }
   const int width = saved.width, height = saved.height;
   if (width % terrainGroupCells || height % terrainGroupCells) return false;
   const auto& heights = saved.heights;
