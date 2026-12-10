@@ -306,6 +306,8 @@ The Kimi adapter therefore measures on `UserPromptSubmit` and `PostToolUse`, kee
 than the latest `context.apply_compaction`; `PostCompact` rearms the steps. Automatic compaction uses `loop_control.reserved_context_size`,
 so its internal trigger need not equal the displayed percentage (Kimi Code configuration docs, `loop_control` and `token_counting`).
 
+In Claude Code, set `contextWindow.claudePolicy` to `"project"` in `.kaif/kaif.json` when a project hook owns the closure policy. The shipped monitor keeps its measurements and liveness records, leaving decisions to the project hook. Its command also accepts `--observe-only` for installations that configure the registration directly. The first measured 75% in a Claude session silences the hourly refresh timer for that session. Explicit refresh commands and the timer in a new session remain available.
+
 **The knowledge hook — `knowledge-moment.mjs` (2.10, epic MM, origin #160 · #159 · #186).** Codex registers it for prompts and tool results. A session
 understood how a part works, or saw a map say otherwise, and the finding stayed in the chat. The hook speaks at the moments a memory is
 written — the owner's word, an error of prediction (a failed call), a recalled document that may now be wrong, the first touch of a
@@ -314,16 +316,17 @@ swallowed every novelty moment it was built for. It never blocks and never stops
 events, not understanding: the canon carries the rest — the `KNOWLEDGE:` line of the closing and loop rituals. A queued message — a
 subagent's hand-back — reaches it as a prompt and is recognised as not the owner's; whether the owner's own mid-turn word reaches it is not yet observed. Without the hook the `KNOWLEDGE:` line stands as written.
 
-**The testing hook — `test-after-code.mjs` (2.10, epic HC, origin #175 · #176).** Codex records source files touched through apply_patch and checks outstanding debt on Stop. Two field
+**The testing hook — `test-after-code.mjs` (2.10, epic HC, origin #175 · #176).** Codex records source files touched through apply_patch. In 2.11 (#224), a tool result carries the testing order as developer context once per thread and turn while there is outstanding debt. Stop keeps the debt and returns silently in Codex. The next active turn can receive its own reminder when a tool returns. Two field
 deployments of one owner built it the same week: a session wrote code, checked its syntax and said "done", or asked the owner whether
 to test it. Every write of a file that changes the product becomes a test debt; only a RUN of its own kind clears it — a build, a
-linter, `--check`, `--help` never do, and the body of a heredoc is data; the stop of a turn with debt is refused once per debt with the
-list (a repeated stop with nothing new written passes, in this turn or a later one — no loop). Without project data one kind `code`
+linter, `--check`, `--help` never do, and the body of a heredoc is data. Claude Code refuses Stop once per debt signature, and Kimi handles that continuation through its dispatcher. Without project data one kind `code`
 (source files, configs excluded) is cleared by a command that runs the file itself — an interpreter with the file as its script; its
 name elsewhere in a command (`git add`, `cat`, a commit tool) is not a run; a project names its kinds, runs, hygiene and deploys in
 `.kaif/kaif.json` → `testHook` (the shape is in the script's header). When no run is possible or the owner forbade it —
 `node .kaif/hooks/test-after-code.mjs --waive "<why>"`: the reason is
 kept for the judge. A subagent's events are not judged (`agent_id`). State — `.kaif/test-debt.json`.
+
+At the framework origin, `node framework/hooks/test-after-code.mjs --run-installed <source> <deployed-copy> [args...]` runs a known installed counterpart from its own project root. It forwards standard input and output, checks byte identity before and after the run, and records the matching source debt only after a successful run. Use this entry for a client whose tool result carries raw stdout.
 
 Reading the table: a ❌ is a statement about that system's published contract, not about the
 module. Where a system carries one hook out of three, wire that one — a partial mechanical

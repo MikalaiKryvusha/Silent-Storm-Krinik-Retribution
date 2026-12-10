@@ -154,17 +154,14 @@ project's working language); **OTHER KAIF documents** — the project's local "h
 
 ## 6. The skill system
 
-Thirty-eight skills — the verbs of project work — deploy to `.kaif/skills-canonical/` (canonical) and are
+Forty skills — the verbs of project work — deploy to `.kaif/skills-canonical/` (canonical) and are
 mirrored into every declared agent system (§7.3). Groups:
 
 - **Session:** `resume` (read ALL canon documents, pick one main thing) · `pause` (soft-park the
   chat: logical stopping point, green tree, local commit, NO pushes) · `end-chat-soft` (the unhurried full closure; since 2.7, epic SF — origin issue #67 — the farewell report answers `Standing falsehood: none` or names the statement and the places it was corrected in; the force closure carries the same line as one phrase) + `end-chat-force` (the urgent capture-and-go closure:
   STATUS handover, judge, commit AND push) · `refresh-context` · `check-backlog`.
-- **Autonomy loops:** `autoloop` · `dayloop` · `nightloop` — grind the backlog; every item ends
-  with a mandatory judge pass; an owner's drive-by note is filed to the backlog, not a task switch —
-  plus `guarded-loop` (2.1): the same loop under a WATCHDOG (external wake-ups every N minutes,
-  a work-proving heartbeat file, a restart policy with an escalation cap).
-- **Knowledge:** `experience` · `report-bug` · `bug-research` · `propose-idea` · `interview`.
+- **Autonomy:** `autoloop` is the procedure for both end conditions in the table below. `dayloop`, `nightloop` and `guarded-loop` are compatibility entries. Every item has a verification and judge pass. The main thread records the owner's decisions and preserves the run's bounds when handing over.
+- **Knowledge:** `experience` · `report-bug` · `bug-research` · `propose-idea` · `interview` · `sleep-project-consolidation` (read-only project review, one report, application after approval).
 - **Owner contour (2.1):** `owner-voice` (a stylometric portrait of the owner's written voice from
   their own texts; portrait and rewrite modes, the skeleton ships as
   `.kaif/_owner-voice-template.md`, and the filled portrait lives at the project root as the
@@ -175,7 +172,7 @@ mirrored into every declared agent system (§7.3). Groups:
   `plan-epic` (the full ladder for heavy work: industry web-recon + local recon → research doc →
   meta-plan with phases → operational plan of the NEXT phase only).
 - **Vision:** `revision` · `fix-vision` · `what-next` · `help-kaif` (reads THIS reference).
-- **Canon writing:** `derive-styleguide` (§13.4).
+- **Writing:** `derive-styleguide` (§13.4) · `russian-writing` (explicit style request, with Russian rules and examples shipped as local references).
 - **Strict code review:** `strict-code-review` enables independent review of each finished code change for the current chat at the owner’s request. After fixes a fresh reviewer checks the revised diff until a round finds no confirmed defects.
 - **Code quality (2.1):** `code-revision` — the periodic reading revision of the codebase by the
   strongest model: zoned parallel reviewers armed with the project's paid-for failure classes
@@ -197,6 +194,16 @@ mirrored into every declared agent system (§7.3). Groups:
   headers state the current mechanical command first: an adopted copy of a lifecycle skill goes
   stale silently, and its staleness breaks the update itself — when prose and machinery disagree,
   the machinery and the origin release notes win.
+
+### Choosing an autonomous run
+
+| How to start | When to use it | When the run ends | Recovery |
+|---|---|---|---|
+| `/autoloop` or `/dayloop` | Work through the approved queue. | No eligible task remains. | The agent preserves the next action at the context-window handover. |
+| `/autoloop` with a time or duration, or `/nightloop` | Work to a stated deadline. The default wake time for `/nightloop` is the next 09:00 local time. | The named time starts closing, or the queue runs out. | The handover keeps the original deadline. |
+| Add an external watchdog to either run, or call `/guarded-loop` | Recover after a hung client or interrupted connection. The compatibility command starts a timed run and defaults to one hour. | The run follows its chosen end condition. The agent disarms the watchdog at completion. | The watchdog checks completed-work pulses and restarts through the local harness within its configured cap. |
+
+The loop starts in one thread. Use `/fable-loop` to execute one substantive item where delegation is permitted.
 
 ## 7. Installation
 

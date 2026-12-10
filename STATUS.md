@@ -21,6 +21,9 @@
 
 ## Где мы сейчас
 
+KAIF 2.11-rc1 установлен из локального пакета 10 декабря 2026 года. `update-verify` прошёл, результат записан в `.kaif/last-update.json`. [Полевой отчёт](reports/KAIF_UPDATES/KRINIK_RETRIBUTION_KAIF_2.11-rc1_UPDATE_REPORT.md).
+Владелец настроил дочерние потоки Codex. Проектный `.codex/config.toml` повторяет пользовательские значения: Sol 6.2, усилие high, один дочерний поток на сессию.
+
 По уточнению Николая от 6 декабря 2026 года, проект до описанного ниже состояния довела Sol 6.2.
 
 **План 17, 6 декабря.** В Win32 на данных `upstream/Complete` открывается карта по умолчанию. На кадрах видны приседание Фрица и изменение его очков действия (53 → 52 AP). После команды `quit` процесс завершился с кодом 0. [Манифест и повтор](researches/13_native_scene_entry.md#default-mission-on-the-complete-dataset)
@@ -149,7 +152,7 @@ KNOWLEDGE: в Chromium на Windows команда колеса Playwright и п
 KNOWLEDGE: при дробном DPR эталон буфера вычисляется из фактически измеренного DPR. После CDP detach Chromium может вернуться к плотности рабочего стола, поэтому живой переход проверяется в конце отдельного контекста. [Отчёт](testcases/reports/2026-12-06_browser_capability.md)
 
 KNOWLEDGE: Codex на Windows учитывает регистр буквы диска в одобрении хуков. Замеры и проверка
-живого сеанса — в `EXPERIENCE.md` (EXP-0006) и отчёте обновления KAIF 2.10.
+живого сеанса — в `EXPERIENCE.md` (EXP-0006) и отчёте обновления KAIF 2.10. <!-- KAIF-VERSION-OK: historical update report for the hooks observed on 2026-12-06 -->
 
 KNOWLEDGE: локальная папка `silent-storm-port/` ведёт к TanghaohanSC. Отдельная ветка `android-port`
 из проекта timskap содержит перечень адаптаций под NDK и ARM64 для будущего исследования WASM-порта.

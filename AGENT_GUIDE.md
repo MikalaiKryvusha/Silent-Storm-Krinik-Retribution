@@ -191,10 +191,10 @@ taxonomy above) is therefore RE-READ, not remembered, at four triggers:
    below) in the same long-lived chat.
 3. **After compaction / pause:** after a context compaction, a return from `/pause`, or a long
    idle gap.
-4. **Ritual points:** `/skill:resume` (the full canon pass), `/refresh-context`, and every iteration of
+4. **Ritual points:** the full resume skill (`/skill:resume` in Kimi Code, `$resume` in Codex), `/refresh-context`, and every iteration of
    the long loops (`/autoloop` · `/dayloop` · `/nightloop` · `/guarded-loop`).
 
-A COMPLETED closure ends automatic refresh for that session. In Codex it ends earlier, at the first measured 75% of the current thread. Continue with the context at hand and consult the relevant sections as needed. Later prompts, idle time and compaction preserve this boundary. New sessions refresh normally, and explicit owner requests to run `/resume` or `/refresh-context` still apply.
+A COMPLETED closure ends automatic refresh for that session. In Codex it ends earlier, at the first measured 75% of the current thread. In Claude Code the first measured 75% also silences the hourly timer for the rest of the session. Continue with the context at hand and consult the relevant sections as needed. Later prompts, idle time and compaction preserve this boundary. New sessions refresh normally, and explicit owner requests to run `/resume` or `/refresh-context` still apply.
 
 A refresh is a VERIFIABLE ACTION, not a claim — recalling the rule does not prove following it. The witness has two parts, both mandatory:
 
@@ -376,9 +376,9 @@ observation — the judge hunts that too (the tested-on-hygiene-alone hunt).
 
 **KAIF adds a sixth obligation — at step 4 (act) and step 7 (report), for a claim ALREADY PUBLISHED:
 A FALSEHOOD IS CORRECTED WHERE IT STANDS.** The fifth obligation bounds a claim at its BIRTH; this one
-bounds how long a born falsehood survives once it is known. The trigger is an EVENT, not a step: the minute a
-past statement of yours is identified as false — by the owner's word, by a measurement, by a later run — <!-- attribution-ok: a trigger of the rule, no decision of the owner is claimed -->
-whatever you are doing at the time. Five steps, in this order, BEFORE the work continues:
+bounds how long a confirmed error survives. A challenge starts a check. Read the exact turn, report or test record and cite its location.
+If the record supports the original statement or the evidence is insufficient, report that finding. A confirmed error triggers the steps below.
+Apply the following five steps in order before continuing work.
 
 1. **Stop the current task.** The truth arrives in the middle of something else, and "right after this task"
    is exactly how the falsehood outlives the session.
@@ -631,13 +631,15 @@ nothing in the tree says so.
 
 1. **The first word of the owner's message is `resume` (`resume`, `/skill:resume`, its Russian
    shorthand) → run `/skill:resume` FIRST, in full, then read the rest as the task.** The ritual is not
-   shortened because a task waits under it. Other skills keep their own trigger rules: a first-word
+   shortened because a task waits under it. An explicit cancellation of the resume command cancels
+   the ritual. A constraint on the task below the command keeps its own scope. Other skills keep their
+   own trigger rules: a first-word
    "continue" is the kick's word (`/kaif-go`), and an alias shared by two skills is resolved by the
    skill whose rule names it.
 2. **The same word mid-sentence stays prose** ("keep reading resume.log") — position decides; an imperative before it is still
    the order ("run resume", its Russian mirror — how two field sessions were opened), the Russian noun as a heading ("Summary:"
-   in that language, a colon after it) stays prose. Any other first word from the family fires — one extra entry ritual is
-   cheaper than one skipped.
+   in that language, a colon after it) stays prose. Run the ritual on the other leading aliases when
+   the owner asks for it.
 3. **The mechanical half — `.kaif/hooks/prompt-resume-word.mjs`** (optional refresh-hooks module,
    wiring in its README) reads the first word of every prompt and injects the order; silent on all
    other messages. The rule is complete without it; the hook makes it hard to forget. `/fable-judge`

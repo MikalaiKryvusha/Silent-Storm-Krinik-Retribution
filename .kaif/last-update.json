@@ -1,78 +1,72 @@
 {
-  "from": "2.9",
-  "to": "2.10",
-  "route": "bootstrap",
+  "from": "2.10",
+  "to": "2.11-rc1",
+  "route": "core-update",
+  "source": "F:/Temp/KAIF-2.11-RC1-2026-12-10/dist",
   "counters": {
-    "replaced": 13,
-    "mergedModules": 7,
-    "added": 8,
-    "kept": 97,
-    "adopted": 43
+    "replaced": 2,
+    "mergedModules": 15,
+    "added": 5,
+    "kept": 114
   },
-  "classified": true,
-  "verdicts": {},
+  "diverged": [
+    ".kaif/hooks/context-window.mjs",
+    ".kaif/hooks/prompt-resume-word.mjs",
+    ".kaif/hooks/test-after-code.mjs"
+  ],
   "divergedModules": {
     "AGENT_GUIDE.md": [
-      "### Context refresh — the re-read rule and its witness",
-      "### Task execution discipline — the fable loop",
-      "## Project identity (CANON — use these, don't invent)",
-      "## Git workflow"
+      "### Context refresh — the re-read rule and its witness"
     ],
     ".kaif/skills-canonical/autoloop/SKILL.md": [
-      "## 🔁 Self-invoke and self-restart (the agent starts itself)"
-    ],
-    ".kaif/skills-canonical/end-chat-force/SKILL.md": [
-      "## Step 1. The handover — only what must not be lost",
-      "## Step 2. Commit and push",
-      "## What this skill refuses to skip",
-      "# /end-chat-force — the urgent closure: save what must not be lost, and go"
-    ],
-    ".kaif/skills-canonical/end-chat-soft/SKILL.md": [
-      "### Step 1. Record status & the handover in STATUS.md",
-      "## Notes"
-    ],
-    ".kaif/skills-canonical/fable-judge/SKILL.md": [
-      "## Default mode: judge the work"
-    ],
-    ".kaif/skills-canonical/fable-loop/SKILL.md": [
       "<preamble>",
-      "# The Fable Loop"
+      "## 🔁 Self-invoke and self-restart (the agent starts itself)",
+      "## The cycle (repeat per task)",
+      "## Self-pacing (so the loop runs LONG)",
+      "## When to STOP the loop (and report to the human)",
+      "# /autoloop — autonomous work"
     ],
-    ".kaif/skills-canonical/help-kaif/SKILL.md": [
-      "## Framing (important)"
+    ".kaif/skills-canonical/dayloop/SKILL.md": [
+      "<preamble>",
+      "## 🛑 STOP CONDITIONS (check at the START of each iteration)",
+      "## 🔁 The cycle (one iteration)",
+      "## ⚙️ Practice",
+      "# /dayloop — compatibility entry for /autoloop"
     ],
-    ".kaif/skills-canonical/kaif-fork/SKILL.md": [
-      "## Procedure"
+    ".kaif/skills-canonical/guarded-loop/SKILL.md": [
+      "<preamble>",
+      "## Step 2 — the HEARTBEAT: pulse = finished work, never a timer",
+      "## Step 3 — the loop itself",
+      "## Step 4 — waking up: restart policy",
+      "## Step 5 — end of the run",
+      "# /guarded-loop — compatibility entry for /autoloop"
     ],
-    ".kaif/skills-canonical/kaif-remove/SKILL.md": [
-      "## Procedure"
-    ],
-    ".kaif/skills-canonical/kaif-update/SKILL.md": [
-      "## Procedure",
-      "# /kaif-update — respectful migration update from origin"
-    ],
-    ".kaif/skills-canonical/refresh-context/SKILL.md": [
-      "## What to do"
-    ],
-    ".kaif/skills-canonical/resume/SKILL.md": [
-      "## Step 1. Read ALL the canon documents of the KAIF framework (in parallel)",
-      "## Step 1b. Run the owner's queue — a command with an exit condition, not a wish",
-      "# /resume — pick up where we left off",
-      "## Step 0. The chat's FIRST `/resume` — read the previous chat's farewell"
-    ],
-    ".kaif/hooks/README.md": [
-      "## Other agent systems"
+    ".kaif/skills-canonical/nightloop/SKILL.md": [
+      "<preamble>",
+      "## 🛑 STOP CONDITIONS (check at the START of each iteration)",
+      "## 🔁 The cycle (one iteration)",
+      "## ⚙️ Practice",
+      "## Finishing (when a stop condition fired)",
+      "# /nightloop — compatibility entry for /autoloop"
     ]
   },
+  "ownerConvention": [],
+  "verdicts": {},
   "newModules": {
-    ".kaif/hooks/README.md": [
-      "### Codex installation and update",
-      "### Work-area knowledge"
+    ".kaif/KAIF_REFERENCE.md": [
+      "### Choosing an autonomous run"
+    ],
+    ".kaif/skills-canonical/nightloop/SKILL.md": [
+      "## 🔁 The cycle"
     ]
   },
   "translatedFiles": [],
-  "date": "2026-12-05T23:47:33+03:00",
+  "deprecations": {
+    "retired": 0,
+    "kept": 0
+  },
+  "date": "2026-12-10T14:23:32+03:00",
   "core": "9a69aed38aeea67bef87b74b5400ad502481ec2d39f0fd8416f9b229e709ae9e",
-  "judgeVerdict": "VERIFIED WITH CAVEATS - Stable KAIF 2.10, project and owner data preserved, mirror and hook checks reproduced. Fresh client trust and live hook delivery were not observed.",
-  "verifiedAt": "2026-12-05T23:53:38+03:00"
+  "judgeVerdict": "VERIFIED WITH CAVEATS — The local 2.10 → 2.11-rc1 migration preserved the owner’s settings and files in the pre-update snapshot. I reproduced 123 managed files and 244 agent artifacts passing the manifest check, 40 passing Kimi skill files, the configured full-window Kimi behavior, Claude’s 75% refresh latch and observe-only mode, Codex-shaped test debt surviving Stop and clearing after a matching shell event, and CRLF tolerance with detection of a text mutation. The cancellation replay passed 34/34 against the deployed hook and failed 14/34 against the unmodified RC1 hook. I verified the Codex agent defaults on disk and reviewed the shared loop and its entry points against R4. Fresh-session hook execution in the native clients and external watchdog recovery were outside this pass. Final update checkpoints and update-verify belong to the main execution.",
+  "verifiedAt": "2026-12-10T14:36:03+03:00"
 }

@@ -85,6 +85,20 @@ function projectRoot(cwd) {
 // by a colon, "Summary: ..." in that language \u2014 is prose, not an order. The verbs: run \u00b7 do \u00b7 execute \u00b7 start and the Russian
 // "execute \u00b7 launch \u00b7 do \u00b7 begin" (Unicode escapes, same invariant). An English "resume:" keeps firing \u2014 the boundary is the noun.
 const LEADING_RESUME = /^\s*(?:(?:run|do|execute|start|\u0432\u044b\u043f\u043e\u043b\u043d\u0438|\u0437\u0430\u043f\u0443\u0441\u0442\u0438|\u0441\u0434\u0435\u043b\u0430\u0439|\u043d\u0430\u0447\u043d\u0438)\s+)?\/?(?:resume|\u0440\u0435\u0437\u044e\u043c[\u0430-\u044f\u0451]*(?![\p{L}\p{N}_])(?!\s*:))(?![\p{L}\p{N}_])/iu;
+// #222: a cancellation on the command line can omit its object. Below the
+// command, it must name the skill so an instruction about the task stays in force.
+const CANCEL_ACTION = /(?:don't|don\u2019t|do[ \t]+not|cancel|stop|\u043e\u0442\u043c\u0435\u043d\u0430|\u043d\u0435[ \t]+(?:\u0434\u0435\u043b\u0430\u0439|\u043d\u0430\u0434\u043e|\u0437\u0430\u043f\u0443\u0441\u043a\u0430\u0439|\u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0439))/u.source;
+const CANCEL_TARGET = /[ \t]+(?:(?:run|execute|start)[ \t]+)?\/?(?:skill:)?(?:resume|\u0440\u0435\u0437\u044e\u043c\u0435?)/u.source;
+const CANCEL_PREAMBLE = /[^\S\r\n]*[:,\u2013\u2014-]?[^\S\r\n]*/u.source;
+const CANCEL_END = /[ \t]*(?:[.!?,\u2026]|[\r\n]|$)/u.source;
+const CANCEL_ON_SAME_LINE = new RegExp('^' + CANCEL_PREAMBLE + CANCEL_ACTION + '(?:' + CANCEL_TARGET + ')?' + CANCEL_END, 'iu');
+const CANCEL_ON_NEXT_LINE = new RegExp('^' + CANCEL_PREAMBLE + '\\r?\\n[ \\t]*' + CANCEL_ACTION + CANCEL_TARGET + CANCEL_END, 'iu');
+function wantsResume(prompt) {
+  const command = LEADING_RESUME.exec(prompt);
+  if (!command) return false;
+  const tail = prompt.slice(command[0].length);
+  return !CANCEL_ON_SAME_LINE.test(tail) && !CANCEL_ON_NEXT_LINE.test(tail);
+}
 // The owner's word mid-turn (2.8, epic OW, OW2; AGENT_GUIDE.md \u2192 "The owner's word mid-turn"): a message that OPENS with "stop"
 // (or its Russian word) is an order to stop \u2014 obeyed even in doubt of its author, the price is asymmetric. An AMPLIFIER of the canon
 // rule, never its base: whether this event fires for a message typed MID-TURN is observed on one system and promised by none
@@ -131,7 +145,7 @@ try {
       `stop costs a minute, an ignored real one costs the owner's trust.`;
     const payload = (ENVELOPES[shape] || ENVELOPES.claude)(order, 'UserPromptSubmit');
     if (order.length <= OUTPUT_CAP) process.stdout.write(shape === 'kimi' ? payload : JSON.stringify(payload));
-  } else if (prompt !== null && LEADING_RESUME.test(prompt)) {
+  } else if (prompt !== null && wantsResume(prompt)) {
     const order =
       `KAIF: the owner's message OPENS with the word "resume" — that is an ORDER, not a topic ` +
       `(AGENT_GUIDE.md → "A leading skill word is an order"; the owner's word: "if I write it, I REQUIRE ` +

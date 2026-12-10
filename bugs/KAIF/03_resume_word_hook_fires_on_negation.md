@@ -36,3 +36,9 @@ The predicate is a first-word match with an anti-noise list (an imperative befor
 ## Local remediation
 
 None: the hook is KAIF machinery and is not edited by hand here. Proposed fix: when the words after the leading `resume` are a negation (`не`, `не надо`, `не делай`, `не запускай`, `отмена`, `no`, `don't`, `do not`, `cancel`, `stop`), stay silent, or inject "the owner CANCELS resume" instead of the order. Add these prompts to the hook's self-test and to the mutants, red on the current version.
+
+## 2026-12-10 · 2.11-rc1 follow-up
+
+The shipped hook suppresses `resume не делай`. It still injected the order on `resume — cancel.` and on a second line that said `cancel resume`. The local hook accepts en and em dash delimiters and recognizes next-line cancellation when it names the resume command. An instruction such as `Do not run tests` on the second line still leaves the resume order active.
+
+To reproduce, pipe a `UserPromptSubmit` JSON event with `cwd` set to the project and `prompt` set to either case into `node .kaif/hooks/prompt-resume-word.mjs`. Repeat with `--emit kimi` for the Kimi envelope. Both cancellation cases should exit silently. The comparative replay gave `34 cases, 14 failures` on the original release hook and `34 cases, 0 failures` after the local patch. [Follow-up delivered to KAIF #222](https://github.com/MikalaiKryvusha/KAIF/issues/222#issuecomment-7584621179).
