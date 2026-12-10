@@ -17,7 +17,8 @@ const actorView = process.argv[2] === '--entrance' || squadView;
 const cadence = process.argv[2] === '--cadence';
 const hud = process.argv[2] === '--hud';
 const nativeHud = process.argv[2] === '--native-hud';
-const terrainView = actorView || cadence || hud || nativeHud || process.argv[2] === '--terrain';
+const introTerrain = process.argv[2] === '--intro';
+const terrainView = actorView || cadence || hud || nativeHud || introTerrain || process.argv[2] === '--terrain';
 assert.ok(process.argv.length === 2 || ((material || terrainView) && process.argv.length === 3));
 const dist = join(root, 'build', material ? 'web-material' : terrainView ? 'web-terrain' : 'web');
 const mime = {
@@ -58,7 +59,9 @@ try {
     await checkStartupConfigFailure(browser);
     await checkStartupConfigExec(browser);
   }
-  if (material) {
+  if (introTerrain) {
+    await checkIntroTerrains(browser);
+  } else if (material) {
     await checkMaterial(browser);
   } else if (cadence) {
     await checkRenderCadence(browser);
@@ -600,6 +603,12 @@ async function checkEngineMainMenu(browser) {
     assert.equal(await appearance.getAttribute('data-mission'), '3646');
     assert.equal(await appearance.getAttribute('data-variant'), '6102');
     assert.equal(await appearance.getAttribute('data-script'), '94');
+    await page.evaluate(() => {
+      for (const variant of [6102, 6213]) {
+        const path = `/campaign-intro/${variant}/mission.sav`;
+        if (window.FS.analyzePath(path).exists) window.FS.unlink(path);
+      }
+    });
     await appearance.getByRole('button', { name: 'NEXT' }).click();
     const intro = appearance.locator('[data-intro-state]');
     await intro.waitFor();
@@ -628,6 +637,40 @@ async function checkEngineMainMenu(browser) {
     console.log('Engine intro scripts: the game parser accepted Allied script 94 and Axis script 95, and rejected the invalid control.');
   } finally {
     await page.close();
+  }
+}
+
+async function checkIntroTerrains(browser) {
+  for (const [label, variant] of [['ALLIES', 6102], ['AXIS', 6213]]) {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    try {
+      await page.goto(rootUrl);
+      await page.getByRole('main', { name: 'Silent Storm main menu' }).getByRole('button', { name: 'CAMPAIGN' }).click();
+      const campaign = page.getByRole('main', { name: 'Campaign options' });
+      await campaign.getByRole('button', { name: label }).click();
+      await campaign.getByRole('button', { name: 'NEXT' }).click();
+      const heroes = page.getByRole('main', { name: 'Character selection' });
+      await heroes.locator('[data-command="n1male"]').click();
+      await heroes.getByRole('button', { name: 'NEXT' }).click();
+      await page.getByRole('main', { name: 'Character appearance' }).getByRole('button', { name: 'NEXT' }).click();
+      await page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`).waitFor();
+      const canvas = page.locator('#canvas');
+      const terrainPixels = await canvas.evaluate(surface => new Promise(resolve => requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const target = new OffscreenCanvas(surface.width, surface.height).getContext('2d');
+          target.drawImage(surface, 0, 0);
+          const pixels = new Uint32Array(target.getImageData(0, 0, surface.width, surface.height).data.buffer);
+          let terrain = 0;
+          for (const pixel of pixels) if (pixel !== pixels[0]) terrain++;
+          resolve(terrain);
+        });
+      })));
+      assert.ok(terrainPixels > 1000, `${variant}: intro terrain has visible pixels`);
+      await page.screenshot({ path: join(root, 'build', `browser-intro-${variant}.png`) });
+      console.log(`Engine intro ${variant}: ${terrainPixels} terrain pixels after the normal menu path.`);
+    } finally {
+      await page.close();
+    }
   }
 }
 

@@ -25,6 +25,8 @@ Windows 11 and headed Chromium. The menu uses the commands from pinned `Main/iMa
 | 2026-12-10 19:20 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` | Built with intro scripts 94 and 95 from Complete. |
 | 2026-12-10 19:22–19:23 | Win32 `console map 6102` and `console map 6213` through `Game.exe -windowed -nosound -harness -cfg idle.cfg` | Both native starts produced a world snapshot before exit. Exported grids were 33×73 and 57×49 vertices. |
 | 2026-12-10 19:25 | `$env:KR_BROWSER_HEADED='1'` then `node tests/browser_mvp.mjs --entrance` | The original Lua VM parsed both selected intro chunks and rejected the invalid in-memory control. |
+| 2026-12-10 19:29 | `node tools/build.mjs web-entrance build/native-reference-49d0aeeff82848d684959db6cebf8772/save/default/kr_entrance/game.sav` with `KR_INTRO_ALLIES_SAVE` and `KR_INTRO_AXIS_SAVE` set to the saved intro worlds below | Both local terrain references and their cameras were included. |
+| 2026-12-10 19:31 | `$env:KR_BROWSER_HEADED='1'` then `node tests/browser_mvp.mjs --intro` and `node tests/browser_mvp.mjs --entrance` | Menu input reached terrain in both intro variants. The separate Entrance run passed its existing checks. |
 
 ## 4. Checks
 
@@ -40,7 +42,8 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 | Hero entry | pass | Next required a side and opened six presets. The first Allied preset selected personage 178 and nationality 14. |
 | Appearance entry | pass | Next brought the selected hero and original campaign start records to the appearance screen. Back preserved the hero. |
 | Intro script after confirmation | pass | Next parsed Allied script 94 and Axis script 95. Retrying Allied with invalid Lua produced a parser error. |
-| Campaign simulation and menu world | skipped | The initial 3D scene and campaign simulation are still open. |
+| Intro terrain | pass | The normal menu reached variant 6102 with 382,885 non-background pixels, and variant 6213 with 87,886. The render used the local native height and camera references. |
+| Campaign simulation and main-menu world | skipped | The campaign world and scripts have not yet started executing. |
 
 ## 5. Found
 
@@ -56,8 +59,9 @@ Functional run: Opened the built page at `/`. Read the engine startup marker, bu
 - `build/native-hero-web-incremental.log`
 - `build/native-face-menu-web-build.log`
 - `build/campaign-intro-web-build.log` and `build/campaign-intro-web-incremental.log`
+- `build/campaign-intro-terrain-web-build.log` and `build/browser-intro-6102.png`, `build/browser-intro-6213.png`.
 - Saved intro-world references in `build/native-intro-6102-f08951755fe9408bb28d8942142a6636/intro-world.sav` and `build/native-intro-6213-39817a19479d42408c92a69c9e767987/intro-world.sav`.
 
 ## 7. Verdict
 
-Pass for the menu flow through hero confirmation and Lua parsing of both intro scripts. World initialization and campaign simulation remain open.
+Pass for the menu flow through hero confirmation, Lua parsing and rendering the selected intro terrain. Campaign simulation remains open.

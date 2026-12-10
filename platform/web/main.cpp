@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -44,6 +45,7 @@ GridRenderer grid;
 kr::web::TerrainMaterial material;
 #elif defined(KR_REFERENCE_TERRAIN)
 kr::web::TerrainView terrain;
+int activeIntroVariant = 0;
 #ifdef KR_REFERENCE_ACTOR
 kr::web::PortraitView portrait;
 void updateActorControls() {
@@ -255,7 +257,7 @@ void renderFrame() {
 #endif
   pass.End();
 #ifdef KR_REFERENCE_ACTOR
-  portrait.draw(device, queue, encoder);
+  if (!activeIntroVariant) portrait.draw(device, queue, encoder);
 #endif
   const wgpu::CommandBuffer commands = encoder.Finish();
   queue.Submit(1, &commands);
@@ -364,7 +366,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   configureSurface(canvasCssSize());
   setStatus("ready", "Terrain tile 79 · diffuse texture 1971");
 #elif defined(KR_REFERENCE_TERRAIN)
-  if (!terrain.initialize(device, surfaceFormat)) {
+  if (!terrain.initialize(device, surfaceFormat, activeIntroVariant)) {
     setStatus("error", "Could not read the mission height field");
     return;
   }
@@ -376,7 +378,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
                                     else if (std::string_view(key->key) == "ArrowRight")
                                       terrain.rotate(0.15F);
 #ifdef KR_REFERENCE_ACTOR
-                                    else if (std::string_view(key->code) == "KeyC" || std::string_view(key->code) == "KeyX") {
+                                    else if (!activeIntroVariant && (std::string_view(key->code) == "KeyC" || std::string_view(key->code) == "KeyX")) {
                                       terrain.setCrouched(std::string_view(key->code) == "KeyC");
                                       updateActorControls();
                                     }
@@ -402,7 +404,12 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
   emscripten_set_touchend_callback("#canvas", nullptr, false, onTerrainTouch);
   emscripten_set_touchcancel_callback("#canvas", nullptr, false, onTerrainTouch);
   setStatus("ready", "Mission height field · drag to rotate · pinch or scroll to zoom");
+  if (activeIntroVariant) {
+    setStatus("ready", "Campaign intro terrain · drag to rotate · pinch or scroll to zoom");
+    EM_ASM({ document.getElementById('status').dataset.introVariant = String($0); }, activeIntroVariant);
+  }
 #ifdef KR_REFERENCE_ACTOR
+  if (!activeIntroVariant) {
   setStatus("ready", "Entrance · drag to rotate · pinch or scroll to zoom");
   emscripten_set_click_callback("#focus-actor", nullptr, false, [](int, const EmscriptenMouseEvent*, void*) -> EM_BOOL {
     terrain.focusActor();
@@ -420,6 +427,7 @@ void onDevice(wgpu::RequestDeviceStatus status, wgpu::Device value, wgpu::String
     return EM_TRUE;
   });
   updateActorControls();
+  }
 #endif
 #else
   grid.initialize(device, surfaceFormat);
@@ -461,6 +469,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE int kr_start_portrait(float x, float y, float z,
 
 #ifdef KR_ENGINE_STARTUP_CONFIG
 extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command) {
+#ifdef KR_REFERENCE_TERRAIN
+  if (activeIntroVariant) return;
+#endif
   const auto state = kr::startup::dispatchMenuCommand(command);
   std::string introError;
   bool introParsed = false;
@@ -488,6 +499,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE void kr_engine_menu_command(const char* command)
       } }));
     }, introParsed, introError.c_str());
   }
+#ifdef KR_REFERENCE_TERRAIN
+  if (introParsed && std::ifstream("/campaign-intro/" + std::to_string(state.variant) + "/mission.sav")) {
+    activeIntroVariant = state.variant;
+    EM_ASM({ window.dispatchEvent(new Event('kr-engine-enter-world')); });
+    setStatus("loading", "Loading campaign intro terrain…");
+    instance.RequestAdapter(nullptr, wgpu::CallbackMode::AllowSpontaneous, onAdapter);
+  }
+#endif
 }
 #endif
 

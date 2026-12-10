@@ -76,17 +76,21 @@ wgpu::Buffer upload(const wgpu::Device& device, wgpu::BufferUsage usage, const v
 }
 }
 
-bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat) {
+bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, int introVariant) {
+  // [TESTED: 2026-12-10 · both intro terrains and Entrance in Chromium · testcases/reports/2026-12-10_browser_main_menu.md]
+  introTerrain_ = introVariant > 0;
+  const std::string scene = introTerrain_ ? "/campaign-intro/" + std::to_string(introVariant) : "/terrain";
 #ifdef KR_ENTRANCE_SCRIPT
-  if (!startEntrance(scriptState_)) return false;
+  if (!introTerrain_ && !startEntrance(scriptState_)) return false;
 #endif
-  std::ifstream slot("/terrain/mission.sav", std::ios::binary | std::ios::ate);
+  std::ifstream slot(scene + "/mission.sav", std::ios::binary | std::ios::ate);
   const auto length = slot.tellg();
   if (length <= 0 || length > 64 * 1024 * 1024) return false;
   std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
   slot.seekg(0);
   SavedTerrain saved;
   if (!slot.read(reinterpret_cast<char*>(bytes.data()), length) || !readSavedTerrain(bytes.data(), bytes.size(), saved)) return false;
+  if (introTerrain_ && saved.variant != static_cast<unsigned>(introVariant)) return false;
   const int width = saved.width, height = saved.height;
   if (width % terrainGroupCells || height % terrainGroupCells) return false;
   const auto& heights = saved.heights;
@@ -217,7 +221,7 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   bind.entryCount = 3;
   bind.entries = entries;
   binding_ = device.CreateBindGroup(&bind);
-  std::ifstream cameraFile("/terrain/camera.txt");
+  std::ifstream cameraFile(scene + "/camera.txt");
   auto& c = savedCamera_;
   if (!(cameraFile >> c.anchor[0] >> c.anchor[1] >> c.anchor[2] >> c.rod >> c.pitch >> c.yaw >> c.roll >>
         c.fov >> c.nearClip >> c.farClip)) return false;
@@ -225,6 +229,10 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
     if (!(cameraFile >> value)) return false;
   for (auto& value : c.shake)
     if (!(cameraFile >> value)) return false;
+  if (introTerrain_) {
+    missionCamera_ = true;
+    return true;
+  }
 #ifdef KR_STATIC_SCENERY
   if (!scenery_.initialize(device, surfaceFormat, camera_)) {
     emscripten_log(EM_LOG_ERROR, "[KR] Could not load the saved scenery");
@@ -294,6 +302,7 @@ void TerrainView::draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& 
   pass.SetVertexBuffer(0, vertices_);
   pass.SetIndexBuffer(indices_, wgpu::IndexFormat::Uint32);
   pass.DrawIndexed(indexCount_);
+  if (introTerrain_) return;
 #ifdef KR_STATIC_SCENERY
   scenery_.draw(pass);
 #endif

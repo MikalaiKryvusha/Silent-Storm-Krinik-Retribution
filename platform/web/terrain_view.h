@@ -17,7 +17,7 @@ namespace kr::web {
 
 class TerrainView {
  public:
-  bool initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat);
+  bool initialize(const wgpu::Device& device, wgpu::TextureFormat surfaceFormat, int introVariant);
   void resize(const wgpu::Device& device, unsigned width, unsigned height);
   wgpu::TextureView depth() const { return depth_; }
   void draw(const wgpu::Queue& queue, const wgpu::RenderPassEncoder& pass, unsigned width, unsigned height);
@@ -51,6 +51,7 @@ class TerrainView {
   float angle_ = -0.65F, zoom_ = 1;
   MissionCamera savedCamera_{};
   bool missionCamera_ = false;
+  bool introTerrain_ = false;
 #ifdef KR_STATIC_SCENERY
   SceneryView scenery_;
 #endif

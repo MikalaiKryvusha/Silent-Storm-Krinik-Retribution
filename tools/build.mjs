@@ -1,7 +1,7 @@
 // Native and web builds for the vertical slice; all machine paths come from toolchain.mjs.
 // [TESTED: 2026-11-21 · native/web build commands · testcases/reports/2026-11-21_browser_mvp.md]
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { emscriptenEnv, tools } from './toolchain.mjs';
 import { stageReconstruction } from './stage-reconstruction.mjs';
@@ -81,6 +81,15 @@ if (command === 'check') {
       '--side-source', join(staged, 'Main/iSideMenu-original.cpp'),
       '--hero-source', join(staged, 'Main/iHeroMenu-original.cpp'),
       '--face-source', join(staged, 'Main/iFaceGen.cpp')]);
+    for (const [variant, source] of [[6102, process.env.KR_INTRO_ALLIES_SAVE], [6213, process.env.KR_INTRO_AXIS_SAVE]]) {
+      if (!source) continue;
+      const terrain = join(mainMenu, 'intro', String(variant));
+      mkdirSync(terrain);
+      copyFileSync(resolve(source), join(terrain, 'mission.sav'));
+      const camera = execFileSync('python', ['-B', 'tools/export-native-projection.py', resolve(source)],
+        { cwd: root, encoding: 'utf8' });
+      writeFileSync(join(terrain, 'camera.txt'), camera);
+    }
     options.push('-DKR_HERO_PRESETS:FILEPATH=' + join(mainMenu, 'hero-presets.txt'));
     options.push('-DKR_CAMPAIGN_INTRO:PATH=' + join(mainMenu, 'intro'));
   }

@@ -108,6 +108,10 @@ async function showMainMenu() {
       output.textContent = detail.parsed ? 'First mission script checked' : detail.error;
       menu.append(output);
     });
+    window.addEventListener('kr-engine-enter-world', () => {
+      menu.remove();
+      document.body.classList.remove('engine-main-menu-visible');
+    }, { once: true });
     document.body.append(menu);
     document.body.classList.add('engine-main-menu-visible');
     status.dataset.state = 'menu';
