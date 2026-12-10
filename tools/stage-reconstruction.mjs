@@ -34,7 +34,7 @@ const sourceSuites = {
   terrain: ['FileIO/StdAfx.h', 'FileIO/Streams.cpp', 'FileIO/Streams.h', 'Main/GPixelFormat.h',
     'Main/mmpFormat.h', 'Main/SWTexture.cpp', 'Misc/2Darray.h', 'Misc/Basic2.h'],
   terrainMesh: ['Main/Grid.h', 'Main/GTerrain.cpp', 'Main/wTerrain.cpp', 'Misc/Geom.h'],
-  terrainLayout: ['Main/GTerrainTexture.cpp', 'Main/SWRectLayout.h', 'Main/Render.h',
+  terrainLayout: ['Main/GTerrainTexture.cpp', 'Main/SWRectLayout.h', 'Main/Render.h', 'Main/2DSceneSW.cpp',
     'Misc/Geom.h', 'Misc/RandomGen.cpp', 'Misc/RetailSort.h'],
 };
 const ngfxAdaptations = [
@@ -248,8 +248,17 @@ function transform(name, original) {
     }
     case 'Main/Render.h': {
       const mapping = retain('STextureMapping', /^struct STextureMapping\n\{[\s\S]*?^\};\n/gm);
-      text = `#pragma once\nnamespace kr_layout {\nstruct CVec4 { float x,y,z,w; };\n${mapping}}\n`;
+      const gradient = retain('spot triangle gradients', /^struct SGradientMatrix\n[\s\S]*?^inline void PrepareGradientMatrix\([^\n]*\n\{[\s\S]*?^\}\n/gm);
+      const raster = retain('fixed-point triangle edge walk', /^struct SFloatZIterator\n[\s\S]*?(?=^\tfloat ClipDistance\()/gm);
+      const submit = retain('RasterNoClip', /^\tvoid RasterNoClip\([^\n]*\n\t\{[\s\S]*?^\t\}\n/gm);
+      text = `#pragma once\n#include "spot-native.h"\nnamespace kr_layout {\nstruct CVec4 { float x,y,z,w; };\n${mapping}${gradient}${raster}public:\n${submit}};\n}\n`;
       rules.push('retain-software-texel-center-mapping');
+      break;
+    }
+    case 'Main/2DSceneSW.cpp': {
+      const quad = retain('CSWSpot::DrawSpot geometry', /^\t\tfloat fCos = cos\( fAngle \), fSin = sin\( fAngle \);\n[\s\S]*?^\t\tvGeom\[3\] = ptCenter \+ ptRight;\n/gm);
+      text = `#include "spot-native.h"\nnamespace kr_layout {\nvoid spotQuad(CVec3 (&vGeom)[4], CVec2 ptPos, CVec2 ptSize, float fAngle) {\n${quad}}\n}\n`;
+      rules.push('retain-native-terrain-spot-quad');
       break;
     }
     case 'Main/GTerrainTexture.cpp': {

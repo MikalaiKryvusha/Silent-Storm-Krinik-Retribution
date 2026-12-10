@@ -174,12 +174,34 @@
       "id": "surface",
       "title": "Геометрия рельефа и материалы",
       "status": "yellow",
-      "result": "Есть сетка высот, отверстия и смешивание части материалов. Во вступлении не отрисованы исходные текстурные пятна.",
-      "report": "testcases/reports/2026-12-06_terrain_layout.md",
+      "result": "Проверены сетка высот, отверстия и смешивание части материалов. В двух вступлениях исходный растеризатор рисует пятна дороги, тротуара и травы. Контрольные тексели сверены с ресурсами игры.",
+      "report": "testcases/reports/2026-12-11_intro_ground_spots.md",
       "partial": [
         "n:Complete/Textures/1716",
         "n:Complete/Textures/1913",
         "n:Complete/Textures/1971",
+        "n:Complete/Textures/2109",
+        "n:Complete/Textures/3099",
+        "n:Complete/Textures/3143",
+        "n:Complete/Textures/3158",
+        "n:Complete/Textures/3161",
+        "n:Complete/Textures/3221",
+        "n:Complete/Textures/3242",
+        "n:Complete/Textures/3244",
+        "n:Complete/Textures/6260",
+        "n:Complete/Textures/6263",
+        "n:Complete/Textures/6286",
+        "n:Complete/Textures/6297",
+        "n:Complete/Textures/6298",
+        "n:Complete/Textures/7132",
+        "n:Complete/Textures/7133",
+        "n:Complete/Textures/7134",
+        "n:Complete/Textures/7135",
+        "n:Complete/Textures/7136",
+        "n:Complete/Textures/7137",
+        "n:Complete/Textures/7138",
+        "n:Complete/Textures/7139",
+        "r:Main/2DSceneSW.cpp",
         "r:Main/GPixelFormat.h",
         "r:Main/GTerrain.cpp",
         "r:Main/GTerrainTexture.cpp",
@@ -189,6 +211,8 @@
         "r:Main/Render.h",
         "r:Main/SWRectLayout.h",
         "r:Main/SWTexture.cpp",
+        "r:Main/TerrainInfo.cpp",
+        "r:Main/TerrainInfo.h",
         "r:Main/mmpFormat.h",
         "r:Main/wTerrain.cpp",
         "r:Misc/2Darray.h",
@@ -341,19 +365,61 @@
     "Игровые настройки": "Настройки оригинальной игры, их применение и сохранение между запусками."
   },
   "mechanicSources": {
-    "Тактический ИИ": ["r:Main/aiAttackAction.cpp", "r:Main/aiMoveAction.cpp", "r:Main/aiVision.cpp"],
-    "Стрельба, попадания и урон в игровом мире": ["r:Main/RPGAttackSession.cpp", "r:Main/wUnitAttackExec.cpp"],
-    "Инвентарь, экипировка и торговля": ["r:Main/RPGInventory.cpp", "r:Main/RPGStore.cpp", "r:Main/iInventoryPanel.cpp"],
-    "Разрушение зданий и физика объектов": ["r:Main/BuildingGrid.cpp", "r:Main/RPGObject.cpp"],
-    "Стратегическая карта и переходы между миссиями": ["r:Main/iGlobalMap.cpp", "r:Main/iChapterMap.cpp"],
-    "Звуки, речь и музыка": ["r:Main/Sound.cpp", "r:Main/SoundEffect.cpp", "r:Main/scriptDialog.cpp"],
-    "Полное сохранение и восстановление кампании": ["r:Main/iSaveLoad.cpp", "r:Main/iSaveManager.cpp"],
-    "Пошаговый режим и прерывания": ["r:Main/wTurnBased.cpp"],
-    "Видимость и обнаружение": ["r:Main/RPGVision.cpp", "r:Main/wVision.cpp"],
-    "Мины и гранаты": ["r:Main/wGrenade.cpp", "r:Main/wMine.cpp"],
-    "Развитие бойца и способности": ["r:Main/rpgPerk.cpp", "r:Main/iPerksPanel.cpp"],
-    "Журнал и цели миссии": ["r:Main/iObjectivesMenu.cpp", "r:Main/iShowObjectives.cpp"],
-    "Биография и сведения о персонаже": ["r:Main/iBiographyPanel.cpp"],
-    "Игровые настройки": ["r:Main/iOptionsMenu.cpp"]
+    "Тактический ИИ": [
+      "r:Main/aiAttackAction.cpp",
+      "r:Main/aiMoveAction.cpp",
+      "r:Main/aiVision.cpp"
+    ],
+    "Стрельба, попадания и урон в игровом мире": [
+      "r:Main/RPGAttackSession.cpp",
+      "r:Main/wUnitAttackExec.cpp"
+    ],
+    "Инвентарь, экипировка и торговля": [
+      "r:Main/RPGInventory.cpp",
+      "r:Main/RPGStore.cpp",
+      "r:Main/iInventoryPanel.cpp"
+    ],
+    "Разрушение зданий и физика объектов": [
+      "r:Main/BuildingGrid.cpp",
+      "r:Main/RPGObject.cpp"
+    ],
+    "Стратегическая карта и переходы между миссиями": [
+      "r:Main/iGlobalMap.cpp",
+      "r:Main/iChapterMap.cpp"
+    ],
+    "Звуки, речь и музыка": [
+      "r:Main/Sound.cpp",
+      "r:Main/SoundEffect.cpp",
+      "r:Main/scriptDialog.cpp"
+    ],
+    "Полное сохранение и восстановление кампании": [
+      "r:Main/iSaveLoad.cpp",
+      "r:Main/iSaveManager.cpp"
+    ],
+    "Пошаговый режим и прерывания": [
+      "r:Main/wTurnBased.cpp"
+    ],
+    "Видимость и обнаружение": [
+      "r:Main/RPGVision.cpp",
+      "r:Main/wVision.cpp"
+    ],
+    "Мины и гранаты": [
+      "r:Main/wGrenade.cpp",
+      "r:Main/wMine.cpp"
+    ],
+    "Развитие бойца и способности": [
+      "r:Main/rpgPerk.cpp",
+      "r:Main/iPerksPanel.cpp"
+    ],
+    "Журнал и цели миссии": [
+      "r:Main/iObjectivesMenu.cpp",
+      "r:Main/iShowObjectives.cpp"
+    ],
+    "Биография и сведения о персонаже": [
+      "r:Main/iBiographyPanel.cpp"
+    ],
+    "Игровые настройки": [
+      "r:Main/iOptionsMenu.cpp"
+    ]
   }
 }

@@ -46,7 +46,8 @@ if (flags.length) {
     [6, 14, '420d508d8f541c73090d1c8f206fb9fd1fb41dad22df24823406abe85389c817'],
   ]) cases.push({ name: 'map3845_' + x + '_' + y, tiles, dimensions: [56, 120], group: [x, y], ids: [1913, 1971, 1716], digest });
 }
-const adapters = ['CMakeLists.txt', 'terrain-layout.cpp', 'terrain-layout.h', 'layout-native.h', 'probe.cpp'];
+const adapters = ['CMakeLists.txt', 'terrain-layout.cpp', 'terrain-layout.h', 'layout-native.h',
+  'terrain-spots.cpp', 'terrain-spots.h', 'spot-native.h', 'probe.cpp'];
 const { runDir, staged } = stageReconstruction('terrainLayout', [...adapters.map(f => 'port/terrain-layout/' + f), 'tools/test-terrain-layout.mjs']);
 const texture = stageReconstruction('terrain', ['port/terrain-texture/CMakeLists.txt', 'port/terrain-texture/terrain-texture.cpp',
   'port/terrain-texture/terrain-texture.h', 'port/terrain-texture/terrain-storage.h', 'port/fileio-probe/compat.h']);

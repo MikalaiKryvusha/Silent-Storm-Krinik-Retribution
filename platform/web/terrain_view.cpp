@@ -157,20 +157,33 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
   const auto& holes = saved.variant == 3845 ? saved.holes : empty;
   std::printf("[KR] Native save variant %u: %dx%d cells, %zu heights, %zu holes\n", saved.variant, width, height, count, holes.size());
   const unsigned layers = (width / terrainGroupCells) * (height / terrainGroupCells);
-  const bool supported = layers <= 256 && std::all_of(tiles.begin(), tiles.end(), [](auto tile) {
-                           return tile == 74 || tile == 76 || tile == 79;
-                         });
+  const bool spotGround = introTerrain_ && layers <= 256 && !saved.spots.empty() &&
+                          std::all_of(tiles.begin(), tiles.end(), [](auto tile) { return tile == 11; });
+  const bool supported = spotGround || (layers <= 256 && std::all_of(tiles.begin(), tiles.end(), [](auto tile) {
+                                          return tile == 74 || tile == 76 || tile == 79;
+                                        }));
   const std::array<int, 3> ids{1913, 1971, 1716};
   std::array<TerrainTexture, 3> images;
-  std::array<TerrainAtlasView, 3> atlases;
-  if (supported) {
+  std::vector<TerrainAtlasView> atlases;
+  std::map<int, int> spotMaterials;
+  std::map<int, SpotTexture> spotTextures;
+  if (spotGround) {
+    // Both authored intros use tile 11. Its DXT1 base goes through CSWTexture's checker fallback.
+    images[0] = terrainChecker();
+    atlases.push_back({10, images[0].width, images[0].height, images[0].rgba.data(), images[0].rgba.size()});
+    if (!loadTerrainSpotTextures(scene + "/spots", spotMaterials, spotTextures)) {
+      emscripten_log(EM_LOG_ERROR, "[KR] Could not load terrain spot materials for variant %u", saved.variant);
+      return false;
+    }
+  } else if (supported) {
     for (std::size_t i = 0; i < ids.size(); ++i) {
       if (!loadTerrainTexture(ids[i], ids[i] == 1716 ? 1 : 0, images[i])) return false;
-      atlases[i] = {ids[i], images[i].width, images[i].height, images[i].rgba.data(), images[i].rgba.size()};
+      atlases.push_back({ids[i], images[i].width, images[i].height, images[i].rgba.data(), images[i].rgba.size()});
     }
   }
   // WebGPU guarantees at least 256 array layers. Other maps retain their stored average colors.
   wgpu::TextureDescriptor texture{};
+  texture.label = spotGround ? "Campaign ground" : "Terrain materials";
   texture.format = wgpu::TextureFormat::RGBA8Unorm;
   texture.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
   texture.size = supported ? wgpu::Extent3D{256, 256, layers} : wgpu::Extent3D{1, 1, 1};
@@ -193,6 +206,7 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
       if (supported) {
         std::vector<std::uint8_t> baked;
         if (!bakeTerrainGroup(tiles.data(), count, width, height, gx, gy, atlases.data(), atlases.size(), baked)) return false;
+        if (spotGround && !bakeTerrainSpots(gx, gy, saved.spots, spotMaterials, spotTextures, baked)) return false;
         destination.origin.z = layer;
         device.GetQueue().WriteTexture(&destination, baked.data(), baked.size(), &row, &oneGroup);
       }
@@ -205,6 +219,7 @@ bool TerrainView::initialize(const wgpu::Device& device, wgpu::TextureFormat sur
     }
   }
   if (indices.empty()) return false;
+  if (spotGround) std::printf("[KR] Terrain spots %u: %zu records, %zu materials, %u diffuse layers\n", saved.variant, saved.spots.size(), spotMaterials.size(), layers);
   const auto [low, high] = std::minmax_element(vertices.begin(), vertices.end(), [](const auto& a, const auto& b) { return a.z < b.z; });
   const auto [left, right] = std::minmax_element(vertices.begin(), vertices.end(), [](const auto& a, const auto& b) { return a.x < b.x; });
   const auto [near, far] = std::minmax_element(vertices.begin(), vertices.end(), [](const auto& a, const auto& b) { return a.y < b.y; });

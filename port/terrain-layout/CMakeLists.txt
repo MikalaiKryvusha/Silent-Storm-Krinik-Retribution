@@ -4,10 +4,14 @@ project(KrinikTerrainLayout LANGUAGES CXX)
 if(NOT IS_DIRECTORY "${KR_TERRAIN_LAYOUT_SOURCE}")
   message(FATAL_ERROR "Prepare the pinned terrainLayout sources with stageReconstruction")
 endif()
-add_library(kr_terrain_layout STATIC terrain-layout.cpp
+add_library(kr_terrain_layout STATIC terrain-layout.cpp terrain-spots.cpp "${KR_TERRAIN_LAYOUT_SOURCE}/Main/2DSceneSW.cpp"
   "${KR_TERRAIN_LAYOUT_SOURCE}/Main/GTerrainTexture.cpp" "${KR_TERRAIN_LAYOUT_SOURCE}/Misc/RandomGen.cpp")
 target_include_directories(kr_terrain_layout PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${KR_TERRAIN_LAYOUT_SOURCE}")
 target_compile_features(kr_terrain_layout PUBLIC cxx_std_14)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  # The retained Win32 rasterizer accumulates signed 16.16 edges with 32-bit wrap.
+  set_source_files_properties(terrain-spots.cpp PROPERTIES COMPILE_OPTIONS -fwrapv)
+endif()
 if(PROJECT_IS_TOP_LEVEL)
   add_subdirectory("../terrain-texture" texture)
   add_executable(kr_layout_probe probe.cpp)

@@ -187,6 +187,17 @@ SavedTerrain read(Bytes file, SavedWorldIndex* worldIndex) {
     out.heights.resize(samples);
     std::memcpy(out.heights.data(), h.data(), h.size());
     out.tiles.assign(t.begin(), t.end());
+    // STerrainInfo tag 8. The native DrawSpots pass traverses this ordered vector.
+    if (worldIndex) each(field(terrain, 8), [&](unsigned tag, Bytes entry) {
+        require(tag == 1);
+        const auto xy = scalar<std::array<float, 2>>(field(entry, 3));
+        const auto size = scalar<std::array<float, 2>>(field(entry, 4));
+        TerrainSpot spot{scalar<int>(field(field(entry, 2), 1)), xy[0], xy[1], size[0], size[1],
+                         scalar<float>(field(entry, 5))};
+        require(std::isfinite(spot.x) && std::isfinite(spot.y) && std::isfinite(spot.width) &&
+                std::isfinite(spot.height) && std::isfinite(spot.angle));
+        out.spots.push_back(spot);
+    });
     out.average.resize(samples);
     for (std::size_t i = 0; i < samples; i++) out.average[i] = {bgra[i*4+2], bgra[i*4+1], bgra[i*4], bgra[i*4+3]};
     each(field(terrain, 3), [&](unsigned tag, Bytes entry) {

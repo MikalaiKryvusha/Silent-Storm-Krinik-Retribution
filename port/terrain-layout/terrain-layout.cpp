@@ -98,7 +98,9 @@ bool bakeTerrainGroup(const std::uint8_t* tiles, std::size_t tileCount, int cell
     std::vector<std::uint8_t> result(side * side * 4);
     for (const Layer& layer : layers) {
         const auto* diffuse = findAtlas(atlases, atlasCount, layer.texture);
-        if (!diffuse || diffuse->width != 256 || diffuse->height != (layer.texture == 10 ? 256 : 64)) return false;
+        if (!diffuse) return false;
+        const bool checker = layer.texture == 10 && diffuse->width == 128 && diffuse->height == 128;
+        if (!checker && (diffuse->width != 256 || diffuse->height != (layer.texture == 10 ? 256 : 64))) return false;
         for (const auto& rect : layer.baseRects) {
             const Sampler color(*diffuse, rect.diffuse, 0);
             for (int y = 0; y < cellPixels; ++y) {

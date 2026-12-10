@@ -91,6 +91,7 @@ if (command === 'check') {
         { cwd: root, encoding: 'utf8' });
       writeFileSync(join(terrain, 'camera.txt'), camera);
       scenePreparation.stageScenery(resolve(source), join(terrain, 'scenery'), variant);
+      run('python', ['-B', 'tools/stage-intro-spots.py', resolve(source), join(terrain, 'spots')]);
     }
     options.push('-DKR_HERO_PRESETS:FILEPATH=' + join(mainMenu, 'hero-presets.txt'));
     options.push('-DKR_CAMPAIGN_INTRO:PATH=' + join(mainMenu, 'intro'));

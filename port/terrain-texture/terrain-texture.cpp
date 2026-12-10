@@ -8,7 +8,8 @@ bool decodeTerrainTexture(const std::uint8_t* bytes, std::size_t size, TerrainTe
     return decodeTerrainTextureMip(bytes, size, 0, image);
 }
 
-bool decodeTerrainTextureMip(const std::uint8_t* bytes, std::size_t size, int mip, TerrainTexture& image)
+namespace {
+bool readTexture(const std::uint8_t* bytes, std::size_t size, KrTerrainStage::CSWTextureData& texture)
 {
     // Keep malformed dimensions out of the legacy row allocator. This bounds all mip data
     // plus the RGBA copy used by the browser for the selected terrain texture.
@@ -22,7 +23,7 @@ bool decodeTerrainTextureMip(const std::uint8_t* bytes, std::size_t size, int mi
     CFixedMemStream stream(bytes, static_cast<int>(size));
     SMMPFileHeader header;
     stream.Read(&header, sizeof(header));
-    if (header.dwSignature != MMP_SIGNATURE || mip < 0 || mip >= header.nNumMipLevels) return false;
+    if (header.dwSignature != MMP_SIGNATURE || header.nNumMipLevels <= 0) return false;
     std::size_t remaining = size - sizeof(header);
     int width = header.nSizeX;
     int height = header.nSizeY;
@@ -36,13 +37,17 @@ bool decodeTerrainTextureMip(const std::uint8_t* bytes, std::size_t size, int mi
     }
     if (remaining != 0) return false;
 
-    KrTerrainStage::CSWTextureData texture;
     KrTerrainStage::LoadTextureData<NGfx::SPixel8888>(&texture, header.nNumMipLevels, header.nSizeX, header.nSizeY, &stream);
+    return true;
+}
+
+TerrainTexture copyMip(const KrTerrainStage::CSWTextureData& texture, int level)
+{
     TerrainTexture decoded;
-    const auto& pixels = texture.mips[mip];
+    const auto& pixels = texture.mips[level];
     decoded.width = pixels.GetXSize();
     decoded.height = pixels.GetYSize();
-    decoded.mipLevels = header.nNumMipLevels;
+    decoded.mipLevels = static_cast<int>(texture.mips.size());
     decoded.rgba.reserve(std::size_t(decoded.width) * decoded.height * 4);
     for (int y = 0; y < decoded.height; ++y) {
         for (int x = 0; x < decoded.width; ++x) {
@@ -53,7 +58,25 @@ bool decodeTerrainTextureMip(const std::uint8_t* bytes, std::size_t size, int mi
             decoded.rgba.push_back(static_cast<std::uint8_t>(pixel.a));
         }
     }
-    image = std::move(decoded);
+    return decoded;
+}
+}
+
+bool decodeTerrainTextureMip(const std::uint8_t* bytes, std::size_t size, int mip, TerrainTexture& image)
+{
+    KrTerrainStage::CSWTextureData texture;
+    if (mip < 0 || !readTexture(bytes, size, texture) || static_cast<std::size_t>(mip) >= texture.mips.size()) return false;
+    image = copyMip(texture, mip);
+    return true;
+}
+
+bool decodeTerrainTextureMips(const std::uint8_t* bytes, std::size_t size, std::vector<TerrainTexture>& levels)
+{
+    KrTerrainStage::CSWTextureData texture;
+    if (!readTexture(bytes, size, texture)) return false;
+    std::vector<TerrainTexture> result;
+    for (std::size_t i = 0; i < texture.mips.size(); ++i) result.push_back(copyMip(texture, static_cast<int>(i)));
+    levels = std::move(result);
     return true;
 }
 }

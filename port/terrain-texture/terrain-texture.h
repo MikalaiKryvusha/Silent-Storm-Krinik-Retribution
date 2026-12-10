@@ -17,4 +17,5 @@ struct TerrainTexture {
 bool decodeTerrainTexture(const std::uint8_t* bytes, std::size_t size, TerrainTexture& image);
 // Return the selected level's dimensions and RGBA pixels, retaining the file's total mip count.
 bool decodeTerrainTextureMip(const std::uint8_t* bytes, std::size_t size, int mip, TerrainTexture& image);
+bool decodeTerrainTextureMips(const std::uint8_t* bytes, std::size_t size, std::vector<TerrainTexture>& levels);
 }

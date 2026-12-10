@@ -673,10 +673,25 @@ async function checkIntroTerrains(browser) {
           lookups.push(message.text());
         }
       });
-      await page.addInitScript(() => {
+      await page.addInitScript(columns => {
         window.addEventListener('kr-engine-sequence-ready', ({ detail: request }) => {
           window.foreignIntroEvent = Module._kr_post_intro_interface_event(request + 1);
         }, { once: true });
+        const samples = [columns === 4 ? [55, 71] : [363, 470], [654, 962], [823, 185], [562, 667]];
+        window.spotPixels = [];
+        const writeTexture = GPUQueue.prototype.writeTexture;
+        GPUQueue.prototype.writeTexture = function(destination, data, layout, size) {
+          if (destination.texture.label === 'Campaign ground') {
+            const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
+            const layer = destination.origin?.z ?? destination.origin?.[2] ?? 0;
+            samples.forEach(([x, y], i) => {
+              if ((x >> 8) + (y >> 8) * columns !== layer) return;
+              const start = (layout.offset ?? 0) + (y & 255) * layout.bytesPerRow + 4 * (x & 255);
+              window.spotPixels[i] = Array.from(bytes.subarray(start, start + 3));
+            });
+          }
+          return writeTexture.call(this, destination, data, layout, size);
+        };
         const writeBuffer = GPUQueue.prototype.writeBuffer;
         GPUQueue.prototype.writeBuffer = function(buffer, offset, data, ...rest) {
           if (buffer.label === 'Mission view projection') {
@@ -706,7 +721,7 @@ async function checkIntroTerrains(browser) {
           instances = 0;
           return submit.call(this, commands);
         };
-      });
+      }, variant === 6102 ? 4 : 7);
       await page.goto(rootUrl);
       await page.getByRole('main', { name: 'Silent Storm main menu' }).getByRole('button', { name: 'CAMPAIGN' }).click();
       const campaign = page.getByRole('main', { name: 'Campaign options' });
@@ -730,6 +745,10 @@ async function checkIntroTerrains(browser) {
           '  or GetUnit("Fritz") or GetUnit("Rocco") or GetUnit("Klaus") then invalid_campaign_party() end',
         ].join('\n');
         window.FS.writeFile(path, check + '\n' + original);
+        const materials = '/campaign-intro/6213/spots/materials.txt';
+        const manifest = window.FS.readFile(materials, { encoding: 'utf8' });
+        if (!/^1935 3143$/m.test(manifest)) throw Error('Missing Axis road control');
+        window.FS.writeFile(materials, manifest.replace(/^1935 3143$/m, '1935 0'));
       }, variant === 6102 ? 94 : 95);
       await page.getByRole('main', { name: 'Character appearance' }).getByRole('button', { name: 'NEXT' }).click();
       const state = page.locator(`#status[data-state=ready][data-intro-variant="${variant}"]`);
@@ -760,6 +779,18 @@ async function checkIntroTerrains(browser) {
         `[KR] Intro Lua ${variant}: startup frozen, sequence request 1 pending, skip fade-out 1`,
       ]);
       await page.waitForFunction(() => window.introSceneryInstances > 0);
+      const pixels = await page.evaluate(() => window.spotPixels);
+      // Independent reads of the pinned BGRA MMP texels at these world coordinates.
+      // An opaque native MMX blend over a non-zero base may add one channel level.
+      const expected = variant === 6102 ? [[10,8,5],[43,33,14],[46,51,10],[27,39,9]] :
+        [preset === 'n2female' ? [35,36,35] : [38,40,39],[50,51,51],[34,43,13],[28,30,8]];
+      assert.equal(pixels.length, expected.length, 'actual diffuse array uploads');
+      for (let i = 0; i < pixels.length; ++i) {
+        assert.equal(pixels[i].length, 3, 'three uploaded RGB channels');
+        const match = pixels[i].every((v, j) => Math.abs(v - expected[i][j]) <= 1);
+        assert.ok(match, `variant ${variant}, texel ${i}: ${pixels[i]} expected ${expected[i]}`);
+      }
+      console.log(`Terrain spots ${variant} (${preset}): ${JSON.stringify(pixels)}`);
       assert.equal(await page.evaluate(() => window.introSceneryInstances), expectedScenery);
       const canvas = page.locator('#canvas');
       const terrainPixels = await canvas.evaluate(surface => new Promise(resolve => requestAnimationFrame(() => {

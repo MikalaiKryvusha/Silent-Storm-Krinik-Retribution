@@ -1,6 +1,7 @@
 #pragma once
 
 #include "terrain-holes.h"
+#include "../terrain-layout/terrain-spots.h"
 #include "saved-world-index.h"
 #include <array>
 #include <cstddef>
@@ -9,6 +10,7 @@
 
 namespace kr {
 struct SavedTerrain {
+    std::vector<TerrainSpot> spots;
     std::uint32_t variant = 0;
     int width = 0, height = 0;
     std::vector<std::uint16_t> heights;

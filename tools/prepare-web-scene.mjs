@@ -48,7 +48,8 @@ export function prepareWebScene(command, save, { requireActor = false } = {}) {
     const holesStage = stageTerrainHoles();
     const { runDir, meshStaged: staged } = holesStage;
     const layout = stageReconstruction('terrainLayout', ['port/terrain-layout/terrain-layout.cpp',
-      'port/terrain-layout/layout-native.h']);
+      'port/terrain-layout/layout-native.h', 'port/terrain-layout/terrain-spots.h',
+      'port/terrain-layout/terrain-spots.cpp', 'port/terrain-layout/spot-native.h']);
     const grids = join(runDir, 'terrain');
     execFileSync('python', ['tools/export-native-terrain.py', save, grids], { cwd: root, stdio: 'inherit' });
     copyFileSync(save, join(grids, 'mission.sav'));
